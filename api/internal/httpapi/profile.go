@@ -214,6 +214,13 @@ func (s *server) ChangePassword(ctx context.Context, req oapi.ChangePasswordRequ
 	}); err != nil {
 		return nil, fmt.Errorf("delete other sessions: %w", err)
 	}
+	// Ожидающая смена e-mail отменяется: её мог начать тот, чью сессию мы
+	// только что завершили (уведомление на старый адрес советует сменить
+	// пароль). Иначе он подтвердил бы свой адрес по ссылке и забрал аккаунт
+	// через сброс пароля.
+	if err := q.DeleteEmailTokens(ctx, dbgen.DeleteEmailTokensParams{UserID: p.UserID, Purpose: dbgen.EmailTokenPurposeChangeEmail}); err != nil {
+		return nil, fmt.Errorf("delete change email tokens: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit password change: %w", err)
 	}

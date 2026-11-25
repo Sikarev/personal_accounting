@@ -167,6 +167,49 @@ func TestEmailChangeTokenRules(t *testing.T) {
 	}
 }
 
+// Смену e-mail начал злоумышленник с сессией и паролем; владелец по совету
+// из уведомления меняет или сбрасывает пароль — ссылка смены гаснет.
+func TestPasswordChangeCancelsEmailChange(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	start := func() (email string, cookie *http.Cookie, token string) {
+		t.Helper()
+		email = uniqueEmail()
+		cookie, _ = e.register(t, email)
+		attacker := uniqueEmail()
+		if rec := e.send(http.MethodPost, "/api/v1/me/email", emailChangeBody(attacker, testPassword), withCookie(cookie)); rec.Code != http.StatusAccepted {
+			t.Fatalf("запрос смены: %d %s", rec.Code, rec.Body)
+		}
+		_, token = e.lastLink(t, attacker)
+		return email, cookie, token
+	}
+
+	t.Run("смена пароля", func(t *testing.T) {
+		email, cookie, token := start()
+		if rec := e.send(http.MethodPost, "/api/v1/me/password", passwordChangeBody(testPassword, "new password 1"), withCookie(cookie)); rec.Code != http.StatusNoContent {
+			t.Fatalf("смена пароля: %d %s", rec.Code, rec.Body)
+		}
+		expectInvalidToken(t, e.confirmEmailChange(token))
+		if got := e.meUser(t, cookie); got["email"] != email {
+			t.Fatalf("адрес: %v", got["email"])
+		}
+	})
+
+	t.Run("сброс пароля", func(t *testing.T) {
+		email, _, token := start()
+		if rec := e.requestReset(email); rec.Code != http.StatusAccepted {
+			t.Fatalf("запрос сброса: %d", rec.Code)
+		}
+		_, resetToken := e.lastLink(t, email)
+		if rec := e.confirmReset(resetToken, "new password 1"); rec.Code != http.StatusOK {
+			t.Fatalf("сброс: %d %s", rec.Code, rec.Body)
+		}
+		expectInvalidToken(t, e.confirmEmailChange(token))
+		if n := queryInt(t, e.pool, `SELECT count(*) FROM users WHERE email = $1`, email); n != 1 {
+			t.Fatal("адрес сменился")
+		}
+	})
+}
+
 func TestEmailChangeErrors(t *testing.T) {
 	e := newAuthEnv(t, Options{})
 	email := uniqueEmail()

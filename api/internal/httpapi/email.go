@@ -182,6 +182,11 @@ func (s *server) ConfirmPasswordReset(ctx context.Context, req oapi.ConfirmPassw
 	if err := q.DeleteUserSessions(ctx, tok.UserID); err != nil {
 		return nil, fmt.Errorf("delete sessions: %w", err)
 	}
+	// И ожидающая смена e-mail: её мог начать тот, из-за кого сбрасывают
+	// пароль, — иначе он подтвердил бы свой адрес уже после сброса.
+	if err := q.DeleteEmailTokens(ctx, dbgen.DeleteEmailTokensParams{UserID: tok.UserID, Purpose: dbgen.EmailTokenPurposeChangeEmail}); err != nil {
+		return nil, fmt.Errorf("delete change email tokens: %w", err)
+	}
 	m, err := q.GetMembership(ctx, tok.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("get membership: %w", err)

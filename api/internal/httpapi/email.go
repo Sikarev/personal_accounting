@@ -24,10 +24,12 @@ const (
 	// (internal/mail/templates.go) — меняются вместе.
 	verifyEmailTokenTTL   = 24 * time.Hour
 	resetPasswordTokenTTL = time.Hour
+	changeEmailTokenTTL   = 24 * time.Hour
 
 	// Маршруты фронтенда, на которые ведут ссылки из писем.
 	verifyEmailPath   = "/verify-email"
 	resetPasswordPath = "/reset-password"
+	changeEmailPath   = "/confirm-email"
 )
 
 // invalidToken — ответ на неверный, просроченный, использованный токен или
@@ -231,8 +233,11 @@ func (s *server) issueEmailToken(ctx context.Context, userID uuid.UUID, email st
 // Токен привязан к адресу: если адрес сменится, токен перестанет действовать.
 func (s *server) createEmailToken(ctx context.Context, q *dbgen.Queries, userID uuid.UUID, email string, purpose dbgen.EmailTokenPurpose, now time.Time) (string, error) {
 	ttl := verifyEmailTokenTTL
-	if purpose == dbgen.EmailTokenPurposeResetPassword {
+	switch purpose {
+	case dbgen.EmailTokenPurposeResetPassword:
 		ttl = resetPasswordTokenTTL
+	case dbgen.EmailTokenPurposeChangeEmail:
+		ttl = changeEmailTokenTTL
 	}
 	if err := q.LockUserForEmailToken(ctx, userID); err != nil {
 		return "", fmt.Errorf("lock user: %w", err)

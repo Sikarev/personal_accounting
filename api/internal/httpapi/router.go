@@ -64,13 +64,18 @@ type Limits struct {
 	// PasswordResetPerEmail — письма сброса пароля на один адрес. Превышение
 	// ответ не меняет (всё равно 202), письмо просто не отправляется.
 	PasswordResetPerEmail ratelimit.Rule
-	// EmailTokenPerIP — запросы с токеном из письма (подтверждение e-mail
-	// и новый пароль) с одного IP.
+	// EmailTokenPerIP — запросы с токеном из письма (подтверждение e-mail,
+	// новый пароль, смена e-mail) с одного IP.
 	EmailTokenPerIP ratelimit.Rule
 	// ResendPerMinute и ResendPerHour — повторная отправка письма подтверждения
 	// одним пользователем.
 	ResendPerMinute ratelimit.Rule
 	ResendPerHour   ratelimit.Rule
+	// PasswordCheckPerUser — проверки пароля вошедшего пользователя (смена
+	// e-mail и пароля, удаление аккаунта). Успешная проверка сбрасывает счёт.
+	PasswordCheckPerUser ratelimit.Rule
+	// EmailChangePerUser — письма смены e-mail одного пользователя.
+	EmailChangePerUser ratelimit.Rule
 }
 
 // defaultLimits — лимиты по умолчанию (docs/api.md, «Ограничение частоты»).
@@ -83,6 +88,8 @@ var defaultLimits = Limits{
 	EmailTokenPerIP:       ratelimit.Rule{Limit: 20, Window: time.Minute},
 	ResendPerMinute:       ratelimit.Rule{Limit: 1, Window: time.Minute},
 	ResendPerHour:         ratelimit.Rule{Limit: 5, Window: time.Hour},
+	PasswordCheckPerUser:  ratelimit.Rule{Limit: 5, Window: 15 * time.Minute},
+	EmailChangePerUser:    ratelimit.Rule{Limit: 3, Window: time.Hour},
 }
 
 // Операции (operationId), к которым применяются лимиты по IP.
@@ -92,7 +99,7 @@ var (
 	// passwordResetRateLimitedOps — лимит PasswordResetPerIP.
 	passwordResetRateLimitedOps = map[string]bool{"requestPasswordReset": true}
 	// emailTokenRateLimitedOps — лимит EmailTokenPerIP.
-	emailTokenRateLimitedOps = map[string]bool{"verifyEmail": true, "confirmPasswordReset": true}
+	emailTokenRateLimitedOps = map[string]bool{"verifyEmail": true, "confirmPasswordReset": true, "confirmEmailChange": true}
 )
 
 func (o Options) withDefaults() Options {
@@ -115,6 +122,8 @@ func (o Options) withDefaults() Options {
 		{&o.Limits.EmailTokenPerIP, &defaultLimits.EmailTokenPerIP},
 		{&o.Limits.ResendPerMinute, &defaultLimits.ResendPerMinute},
 		{&o.Limits.ResendPerHour, &defaultLimits.ResendPerHour},
+		{&o.Limits.PasswordCheckPerUser, &defaultLimits.PasswordCheckPerUser},
+		{&o.Limits.EmailChangePerUser, &defaultLimits.EmailChangePerUser},
 	} {
 		if r.rule.Limit == 0 {
 			*r.rule = *r.def

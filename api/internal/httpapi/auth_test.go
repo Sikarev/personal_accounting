@@ -574,6 +574,9 @@ func TestContractSecurity(t *testing.T) {
 		// Ссылку из письма могут открыть в другом браузере, без сессии.
 		"verifyEmail": true, "requestPasswordReset": true, "confirmPasswordReset": true,
 		"resendVerificationEmail": false,
+		// Подтверждение смены e-mail — тоже по ссылке из письма; остальной профиль — со входом.
+		"confirmEmailChange": true,
+		"updateMe":           false, "deleteMe": false, "requestEmailChange": false, "changePassword": false,
 		// Счета — только со входом.
 		"listAccounts": false, "createAccount": false, "updateAccount": false, "deleteAccount": false,
 		"archiveAccount": false, "unarchiveAccount": false, "reorderAccounts": false,

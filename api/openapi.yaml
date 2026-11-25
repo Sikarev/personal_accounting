@@ -25,6 +25,8 @@ tags:
     description: Справочники
   - name: auth
     description: Регистрация, вход, выход, текущий пользователь
+  - name: profile
+    description: Профиль, смена e-mail и пароля, удаление аккаунта
   - name: accounts
     description: Счета
   - name: categories
@@ -239,6 +241,128 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateMe
+      summary: Изменить имя и часовой пояс
+      description: |
+        Меняет переданные поля, остальные не трогает. Имя — по правилам регистрации
+        (пробелы по краям обрезаются, пустое — `required`, управляющие символы —
+        `invalid_format`); пояс — имя IANA, неизвестный — `invalid_value`.
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: Профиль изменён.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMe
+      summary: Удалить аккаунт
+      description: |
+        Необратимо удаляет пользователя, его сессии, личные счета и операции по ним.
+        Единственный участник семьи удаляется вместе с семьёй и всеми её данными.
+        Единственный владелец при других участниках — 409 `owner_must_transfer`
+        (сначала передать роль владельца). Иначе переводы между его личными
+        и общими счетами становятся доходом или расходом общего счёта (остатки
+        общих счетов не меняются), его операции на общих счетах остаются без автора.
+        Неверный пароль — 422, `invalid_password` у поля `password`; лимит неудачных
+        проверок пароля — 5 за 15 минут на пользователя (429).
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteMeRequest"
+      responses:
+        "204":
+          description: Аккаунт удалён, cookie стёрта.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearSessionCookie"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me/email:
+    post:
+      operationId: requestEmailChange
+      summary: Запросить смену e-mail
+      description: |
+        Отправляет письмо со ссылкой подтверждения (действует 24 часа) на **новый**
+        адрес и уведомление — на прежний. До подтверждения адрес не меняется;
+        новый запрос гасит ссылку из прежнего письма. Неверный пароль — 422,
+        `invalid_password` у поля `password` (5 неудачных проверок за 15 минут
+        на пользователя, затем 429); адрес занят — `email_taken`, совпадает
+        с текущим — `same_email` у поля `email`. Не больше 3 писем в час
+        на пользователя (429 `too_many_requests`).
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChangeRequest"
+      responses:
+        "202":
+          description: Письмо поставлено на отправку.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me/password:
+    post:
+      operationId: changePassword
+      summary: Сменить пароль
+      description: |
+        Меняет пароль и завершает все **остальные** сессии пользователя; текущая
+        остаётся. Неверный текущий пароль — 422, `invalid_password` у поля
+        `currentPassword` (5 неудачных проверок за 15 минут на пользователя, затем 429).
+      tags: [profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChangeRequest"
+      responses:
+        "204":
+          description: Пароль изменён.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/confirm-email:
+    post:
+      operationId: confirmEmailChange
+      summary: Подтвердить смену e-mail по токену из письма
+      description: |
+        Публичная: ссылку из письма могут открыть в другом браузере, без сессии.
+        Меняет e-mail на адрес, на который ушло письмо, и отмечает его подтверждённым;
+        остальные ссылки из писем пользователя перестают действовать. Сессию
+        не открывает и данных пользователя не возвращает. Неверный, просроченный
+        или использованный токен — `invalid_token` у поля `token`; адрес за это
+        время заняли — `email_taken` у поля `token`. Лимит — 20 запросов в минуту
+        с одного IP (общий с `verifyEmail`, 429 `too_many_requests`).
+      tags: [auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "204":
+          description: E-mail изменён.
         default:
           $ref: "#/components/responses/Problem"
 
@@ -1089,7 +1213,7 @@ components:
             `bad_request`, `validation_failed`, `unauthorized`, `invalid_credentials`,
             `forbidden_origin`, `not_found`, `method_not_allowed`, `too_many_requests`, `internal`,
             `account_has_transactions`, `account_archived`, `transaction_readonly`,
-            `adjustment_readonly`.
+            `adjustment_readonly`, `owner_must_transfer`.
           example: not_found
         errors:
           type: array
@@ -1301,6 +1425,71 @@ components:
           $ref: "#/components/schemas/MeUser"
         family:
           $ref: "#/components/schemas/MeFamily"
+
+    UserName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Имя; пробелы по краям обрезаются, пустое после обрезки — ошибка.
+      example: Иван
+
+    Timezone:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: Часовой пояс IANA.
+      example: Europe/Moscow
+
+    CurrentPassword:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Текущий пароль — подтверждение действия.
+
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "#/components/schemas/UserName"
+        timezone:
+          $ref: "#/components/schemas/Timezone"
+
+    EmailChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          # Обычная строка, а не openapi_types.Email (см. RegisterRequest).
+          x-go-type: string
+          example: new@example.com
+        password:
+          $ref: "#/components/schemas/CurrentPassword"
+
+    PasswordChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          $ref: "#/components/schemas/CurrentPassword"
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Новый пароль, 8–128 символов (те же правила, что при регистрации).
+
+    DeleteMeRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          $ref: "#/components/schemas/CurrentPassword"
 
     # -------------------------------------------------------------------
     # Счета

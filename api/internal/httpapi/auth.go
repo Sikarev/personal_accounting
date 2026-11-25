@@ -41,14 +41,11 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 	// Здесь — то, что схемой не выразить.
 	// Управляющие символы в e-mail отклоняет уже валидатор контракта (format: email).
 	var errs []problem.FieldError
-	switch {
-	case name == "":
-		errs = append(errs, problem.FieldError{Field: "name", Code: "required", Message: "Укажите имя."})
-	case hasControlChars(name):
-		errs = append(errs, problem.FieldError{Field: "name", Code: "invalid_format", Message: "Имя содержит недопустимые символы."})
+	if fe := userNameError(name); fe != nil {
+		errs = append(errs, *fe)
 	}
 	if !validTimezone(b.Timezone) {
-		errs = append(errs, problem.FieldError{Field: "timezone", Code: "invalid_value", Message: "Неизвестный часовой пояс."})
+		errs = append(errs, timezoneError())
 	}
 	if len(errs) > 0 {
 		return nil, problem.Validation(errs...)
@@ -274,6 +271,22 @@ func (s *server) createSession(ctx context.Context, q *dbgen.Queries, userID uui
 // Ivan@Example.com и ivan@example.com — один аккаунт.
 func normalizeEmail(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// userNameError проверяет имя пользователя (уже обрезанное от пробелов) —
+// при регистрации и в профиле. Длину проверяет валидатор контракта.
+func userNameError(name string) *problem.FieldError {
+	switch {
+	case name == "":
+		return &problem.FieldError{Field: "name", Code: "required", Message: "Укажите имя."}
+	case hasControlChars(name):
+		return &problem.FieldError{Field: "name", Code: "invalid_format", Message: "Имя содержит недопустимые символы."}
+	}
+	return nil
+}
+
+func timezoneError() problem.FieldError {
+	return problem.FieldError{Field: "timezone", Code: "invalid_value", Message: "Неизвестный часовой пояс."}
 }
 
 // validTimezone проверяет имя часового пояса IANA («Europe/Moscow»).

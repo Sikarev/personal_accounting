@@ -193,6 +193,7 @@ type EmailTokenPurpose string
 const (
 	EmailTokenPurposeVerifyEmail   EmailTokenPurpose = "verify_email"
 	EmailTokenPurposeResetPassword EmailTokenPurpose = "reset_password"
+	EmailTokenPurposeChangeEmail   EmailTokenPurpose = "change_email"
 )
 
 func (e *EmailTokenPurpose) Scan(src interface{}) error {

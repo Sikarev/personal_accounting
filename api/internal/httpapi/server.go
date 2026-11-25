@@ -36,6 +36,10 @@ type server struct {
 	// на одного пользователя.
 	resendPerMinute *ratelimit.Limiter
 	resendPerHour   *ratelimit.Limiter
+	// passwordChecks — проверки пароля вошедшего пользователя (по user_id).
+	passwordChecks *ratelimit.Limiter
+	// emailChanges — письма смены e-mail (по user_id).
+	emailChanges *ratelimit.Limiter
 	// dummyHash — хеш для проверки пароля, когда пользователя нет (см. checkPassword).
 	// Считается сразу при создании сервера: если считать лениво, первый вход
 	// с несуществующим e-mail был бы дольше остальных и выдавал бы это по времени.
@@ -59,6 +63,8 @@ func newServer(pool *pgxpool.Pool, opts Options) *server {
 		resetPerEmail:   ratelimit.New(opts.Limits.PasswordResetPerEmail, opts.Now),
 		resendPerMinute: ratelimit.New(opts.Limits.ResendPerMinute, opts.Now),
 		resendPerHour:   ratelimit.New(opts.Limits.ResendPerHour, opts.Now),
+		passwordChecks:  ratelimit.New(opts.Limits.PasswordCheckPerUser, opts.Now),
+		emailChanges:    ratelimit.New(opts.Limits.EmailChangePerUser, opts.Now),
 		dummyHash:       auth.HashPassword("dummy password for timing equalization"),
 	}
 }

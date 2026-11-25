@@ -35,6 +35,10 @@ tags:
     description: Операции (расходы, доходы, переводы, корректировки)
   - name: reports
     description: Отчёты в базовой валюте семьи
+  - name: family
+    description: Участники семьи и роли
+  - name: export
+    description: Выгрузка данных в CSV (для Excel)
 
 paths:
   /currencies:
@@ -1012,6 +1016,155 @@ paths:
           $ref: "#/components/responses/Problem"
   # --- /Отчёты ---------------------------------------------------------------
 
+  # ---------------------------------------------------------------------
+  # Семья. Участник другой семьи и несуществующий пользователь — 404.
+  # Менять роли и исключать может только owner (иначе 403 `not_owner`);
+  # в семье всегда остаётся хотя бы один владелец (иначе 409 `last_owner`).
+  # ---------------------------------------------------------------------
+  /family/members:
+    get:
+      operationId: listFamilyMembers
+      summary: Участники семьи
+      description: |
+        Все участники семьи текущего пользователя, включая его самого. Имя и
+        e-mail видят все участники. Порядок: владельцы, затем остальные; внутри —
+        по дате вступления.
+      tags: [family]
+      responses:
+        "200":
+          description: Участники.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyMemberList"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /family/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    delete:
+      operationId: removeFamilyMember
+      summary: Исключить участника
+      description: |
+        Только для owner (иначе 403 `not_owner`). Исключить можно и другого
+        владельца. Себя исключить нельзя — 409 `cannot_remove_self` (для этого
+        есть `POST /family/leave`). Исключённому создаётся новая семья; его личные
+        счета остаются в этой семье в архиве и не видны никому.
+      tags: [family]
+      responses:
+        "204":
+          description: Участник исключён.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /family/members/{userId}/role:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    put:
+      operationId: setFamilyMemberRole
+      summary: Сменить роль участника
+      description: |
+        Только для owner (иначе 403 `not_owner`). Понизить себя можно, если в семье
+        есть другой владелец, иначе 409 `last_owner`. Та же роль — 200 без изменений.
+      tags: [family]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFamilyRoleRequest"
+      responses:
+        "200":
+          description: Участник с новой ролью.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyMember"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /family/leave:
+    post:
+      operationId: leaveFamily
+      summary: Покинуть семью
+      description: |
+        Пользователь выходит из семьи, ему создаётся новая семья «Семья» (он в ней
+        owner, категории по умолчанию). Личные счета остаются в прежней семье
+        в архиве и не видны никому. Сессия не меняется.
+        Единственный участник — 409 `sole_member`; единственный владелец при других
+        участниках — 409 `last_owner` (сначала назначьте другого владельца).
+      tags: [family]
+      responses:
+        "200":
+          description: Пользователь и его новая семья.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
+  # --- /Семья ----------------------------------------------------------------
+  # --- Экспорт (docs/api.md → «Экспорт») -------------------------------------
+  /export/transactions:
+    get:
+      operationId: exportTransactions
+      summary: Операции в CSV
+      description: |
+        Видимые неудалённые операции под теми же фильтрами, что у ленты (без
+        курсора и лимита), в том же порядке. CSV для Excel по-русски: UTF-8
+        с BOM, разделитель `;`, строки через CRLF, десятичная запятая, даты
+        `ДД.ММ.ГГГГ`. Файл отдаётся потоком: ошибка посреди выгрузки обрывает
+        соединение (файл не скачается целиком), а не дописывает JSON.
+      tags: [export]
+      parameters:
+        - $ref: "#/components/parameters/TransactionFrom"
+        - $ref: "#/components/parameters/TransactionTo"
+        - $ref: "#/components/parameters/TransactionKindFilter"
+        - $ref: "#/components/parameters/TransactionAccountFilter"
+        - $ref: "#/components/parameters/TransactionCategoryFilter"
+        - $ref: "#/components/parameters/TransactionAuthorFilter"
+        - $ref: "#/components/parameters/TransactionSearch"
+      responses:
+        "200":
+          description: CSV-файл `operations-<дата>.csv`.
+          headers:
+            Content-Disposition:
+              $ref: "#/components/headers/ExportContentDisposition"
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /export/all:
+    get:
+      operationId: exportAll
+      summary: Все видимые данные (zip)
+      description: |
+        Zip-архив `export-<дата>.zip` с файлами `accounts.csv` (видимые счета,
+        включая архивные), `categories.csv` (оба дерева, включая архивные)
+        и `transactions.csv` (все видимые неудалённые операции, формат —
+        как у `/export/transactions`). Лимит частоты на пользователя —
+        429 `too_many_requests` с `Retry-After`.
+      tags: [export]
+      responses:
+        "200":
+          description: Zip-архив.
+          headers:
+            Content-Disposition:
+              $ref: "#/components/headers/ExportContentDisposition"
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Problem"
+  # --- /Экспорт --------------------------------------------------------------
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1035,6 +1188,10 @@ components:
       description: "Стирает cookie сессии: `pa_session=; Path=/api; Max-Age=0; ...`."
       schema:
         type: string
+    ExportContentDisposition:
+      description: '`attachment; filename="operations-2026-11-25.csv"` — дата «сегодня» в поясе пользователя.'
+      schema:
+        type: string
 
   parameters:
     AccountId:
@@ -1055,6 +1212,14 @@ components:
 
     TransactionId:
       name: transactionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    UserId:
+      name: userId
       in: path
       required: true
       schema:
@@ -1213,7 +1378,8 @@ components:
             `bad_request`, `validation_failed`, `unauthorized`, `invalid_credentials`,
             `forbidden_origin`, `not_found`, `method_not_allowed`, `too_many_requests`, `internal`,
             `account_has_transactions`, `account_archived`, `transaction_readonly`,
-            `adjustment_readonly`, `owner_must_transfer`.
+            `adjustment_readonly`,
+            `not_owner`, `last_owner`, `cannot_remove_self`, `sole_member`, `owner_must_transfer`.
           example: not_found
         errors:
           type: array
@@ -2191,3 +2357,44 @@ components:
         missingRates:
           $ref: "#/components/schemas/MissingRates"
     # --- /Отчёты ---------------------------------------------------------------
+
+    # -------------------------------------------------------------------
+    # Семья
+    # -------------------------------------------------------------------
+    FamilyMember:
+      type: object
+      required: [userId, name, email, role, joinedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Иван
+        email:
+          type: string
+          example: ivan@example.com
+        role:
+          $ref: "#/components/schemas/FamilyRole"
+        joinedAt:
+          type: string
+          format: date-time
+          description: Когда пользователь вступил в семью (для создателя — регистрация).
+
+    FamilyMemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FamilyMember"
+
+    SetFamilyRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/FamilyRole"
+    # --- /Семья ----------------------------------------------------------------

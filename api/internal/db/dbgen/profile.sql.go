@@ -147,25 +147,6 @@ func (q *Queries) EmailExists(ctx context.Context, email string) (bool, error) {
 	return exists, err
 }
 
-const familyMemberCounts = `-- name: FamilyMemberCounts :one
-SELECT count(*)::integer AS members,
-       (count(*) FILTER (WHERE role = 'owner'))::integer AS owners
-FROM family_members
-WHERE family_id = $1
-`
-
-type FamilyMemberCountsRow struct {
-	Members int32
-	Owners  int32
-}
-
-func (q *Queries) FamilyMemberCounts(ctx context.Context, familyID uuid.UUID) (FamilyMemberCountsRow, error) {
-	row := q.db.QueryRow(ctx, familyMemberCounts, familyID)
-	var i FamilyMemberCountsRow
-	err := row.Scan(&i.Members, &i.Owners)
-	return i, err
-}
-
 const findTopCategory = `-- name: FindTopCategory :one
 SELECT id
 FROM categories
@@ -271,22 +252,6 @@ func (q *Queries) ListPersonalAccountFamilies(ctx context.Context, userID uuid.U
 	return items, nil
 }
 
-const lockFamily = `-- name: LockFamily :exec
-
-SELECT pg_advisory_xact_lock(hashtextextended('family:' || $1::uuid::text, 0))
-`
-
-// ---------------------------------------------------------------------------
-// Удаление аккаунта
-// ---------------------------------------------------------------------------
-// Блокировка состава семьи до конца транзакции: удаление аккаунта (и любые
-// изменения участников и ролей) идут по очереди, проверка «последний
-// владелец» не устаревает до коммита.
-func (q *Queries) LockFamily(ctx context.Context, familyID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockFamily, familyID)
-	return err
-}
-
 const lockPersonalAccounts = `-- name: LockPersonalAccounts :many
 SELECT id
 FROM accounts
@@ -325,11 +290,19 @@ func (q *Queries) LockPersonalAccounts(ctx context.Context, arg LockPersonalAcco
 }
 
 const lockUser = `-- name: LockUser :exec
+
+
 SELECT id FROM users
 WHERE id = $1
 FOR UPDATE
 `
 
+// ---------------------------------------------------------------------------
+// Удаление аккаунта
+// ---------------------------------------------------------------------------
+// Состав семьи блокирует LockFamilyMembers (family.sql), участников и
+// владельцев считает CountFamilyMembers — те же, что у ролей, исключения
+// и выхода: удаление аккаунта идёт с ними по очереди.
 // Строка пользователя FOR UPDATE: новый личный счёт или операция с его
 // created_by (внешний ключ берёт KEY SHARE на эту строку) будут ждать
 // конца удаления и после него не пройдут — иначе DELETE пользователя

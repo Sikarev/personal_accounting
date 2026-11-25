@@ -50,11 +50,9 @@ WHERE user_id = @user_id AND token_hash <> @keep_token_hash;
 -- Удаление аккаунта
 -- ---------------------------------------------------------------------------
 
--- name: LockFamily :exec
--- Блокировка состава семьи до конца транзакции: удаление аккаунта (и любые
--- изменения участников и ролей) идут по очереди, проверка «последний
--- владелец» не устаревает до коммита.
-SELECT pg_advisory_xact_lock(hashtextextended('family:' || sqlc.arg(family_id)::uuid::text, 0));
+-- Состав семьи блокирует LockFamilyMembers (family.sql), участников и
+-- владельцев считает CountFamilyMembers — те же, что у ролей, исключения
+-- и выхода: удаление аккаунта идёт с ними по очереди.
 
 -- name: LockUser :exec
 -- Строка пользователя FOR UPDATE: новый личный счёт или операция с его
@@ -74,12 +72,6 @@ SELECT DISTINCT family_id
 FROM accounts
 WHERE owner_user_id = @user_id::uuid
 ORDER BY family_id;
-
--- name: FamilyMemberCounts :one
-SELECT count(*)::integer AS members,
-       (count(*) FILTER (WHERE role = 'owner'))::integer AS owners
-FROM family_members
-WHERE family_id = @family_id;
 
 -- name: LockPersonalAccounts :many
 -- Личные счета пользователя, FOR UPDATE: правка, удаление и восстановление

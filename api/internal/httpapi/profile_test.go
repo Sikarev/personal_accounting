@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -540,6 +541,39 @@ func TestDeleteMeMemberConvertsTransfers(t *testing.T) {
 	}
 	if n := queryInt(t, e.pool, `SELECT count(*) FROM categories WHERE family_id = $1 AND name IN ('Перевод от участника', 'Перевод участнику')`, stranger.familyID); n != 0 {
 		t.Fatal("категории созданы в чужой семье")
+	}
+}
+
+// Владелец A удаляет аккаунт, а второй владелец B одновременно понижает себя:
+// оба проверяют «останется ли владелец» под одной блокировкой состава семьи,
+// поэтому проходит ровно один запрос и семья не остаётся без владельца.
+func TestDeleteMeOwnershipRace(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	for range 5 {
+		a := e.newUser(t)
+		b := e.addOwner(t, a)
+		e.addMember(t, a)
+		codes := make([]int, 2)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			codes[0] = e.send(http.MethodDelete, "/api/v1/me", passwordBody(testPassword), withCookie(a.cookie)).Code
+		})
+		wg.Go(func() {
+			codes[1] = e.as(b, http.MethodPut, "/family/members/"+b.id+"/role", roleBody("member")).Code
+		})
+		wg.Wait()
+		owners := queryInt(t, e.pool, `SELECT count(*) FROM family_members WHERE family_id = $1 AND role = 'owner'`, a.familyID)
+		ok := 0
+		for _, c := range codes {
+			if c < 300 {
+				ok++
+			} else if c != http.StatusConflict {
+				t.Fatalf("неожиданный статус: %v", codes)
+			}
+		}
+		if ok != 1 || owners != 1 {
+			t.Fatalf("удаление ∥ понижение: %v, владельцев %d", codes, owners)
+		}
 	}
 }
 

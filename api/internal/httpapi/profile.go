@@ -262,8 +262,8 @@ func (s *server) deleteAccount(ctx context.Context, p Principal) error {
 	}
 	families := sortedFamilies(p.FamilyID, other)
 	for _, f := range families {
-		if err := q.LockFamily(ctx, f); err != nil {
-			return fmt.Errorf("lock family: %w", err)
+		if err := q.LockFamilyMembers(ctx, f); err != nil {
+			return fmt.Errorf("lock family members: %w", err)
 		}
 	}
 	// Членство перечитываем под блокировкой: роль могли сменить, а самого
@@ -299,7 +299,7 @@ func (s *server) deleteAccount(ctx context.Context, p Principal) error {
 			return fmt.Errorf("personal accounts appeared in family %s during account deletion", f)
 		}
 	}
-	counts, err := q.FamilyMemberCounts(ctx, p.FamilyID)
+	counts, err := q.CountFamilyMembers(ctx, p.FamilyID)
 	if err != nil {
 		return fmt.Errorf("count members: %w", err)
 	}

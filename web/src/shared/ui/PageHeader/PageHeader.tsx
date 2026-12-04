@@ -16,12 +16,24 @@ export type PageHeaderProps = {
    * меню). `label` — доступное имя: «Назад к настройкам».
    */
   back?: { to: string; label: string }
+  /**
+   * Переносить действия под заголовок, если вместе не помещаются (крупный шрифт на телефоне).
+   * Для коротких действий вроде кнопки-иконки: заголовок рядом с ними не сужается, и без
+   * переноса строка выходила бы за экран.
+   */
+  wrapActions?: boolean
 }
 
 /** Заголовок экрана с одинаковыми отступами на всех страницах. */
-export function PageHeader({ title, actions, back }: PageHeaderProps) {
+export function PageHeader({ title, actions, back, wrapActions = false }: PageHeaderProps) {
   return (
-    <Group justify="space-between" align="center" gap="md" mb="lg" wrap="nowrap">
+    <Group
+      justify="space-between"
+      align="center"
+      gap="md"
+      mb="lg"
+      wrap={wrapActions ? 'wrap' : 'nowrap'}
+    >
       <Group
         gap="xs"
         align="center"

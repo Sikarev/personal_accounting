@@ -409,6 +409,8 @@ export function TransactionsPage() {
       <PageHeader
         title={t.nav.transactions}
         actions={canExport ? <ExportFeedButton params={params} mobile={mobile} /> : undefined}
+        // «Ещё действия» при шрифте 200 % не помещается рядом с «Операции» — уходит под заголовок.
+        wrapActions
       />
       <div className={classes.stack}>
         {!firstRun && (

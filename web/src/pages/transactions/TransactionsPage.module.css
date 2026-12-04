@@ -16,6 +16,8 @@
   height: var(--app-touch-target);
   min-width: var(--app-touch-target);
   min-height: var(--app-touch-target);
+  /* При переносе под заголовок (крупный шрифт) остаётся у правого края. */
+  margin-inline-start: auto;
   margin-inline-end: calc(var(--mantine-spacing-sm) * -1);
   color: var(--mantine-color-text);
 }

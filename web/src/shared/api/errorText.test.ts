@@ -56,6 +56,7 @@ describe('apiErrorText', () => {
     ['account_archived', apiError(409, 'account_archived'), t.errors.accountArchived],
     ['transaction_readonly', apiError(403, 'transaction_readonly'), t.errors.transactionReadonly],
     ['adjustment_readonly', apiError(409, 'adjustment_readonly'), t.errors.adjustmentReadonly],
+    ['owner_must_transfer', apiError(409, 'owner_must_transfer'), t.errors.ownerMustTransfer],
     ['internal', apiError(500, 'internal'), t.errors.server],
     // Неизвестный код — по статусу.
     ['неизвестный код, 502', apiError(502, UNKNOWN_ERROR_CODE), t.errors.server],
@@ -122,6 +123,21 @@ describe('fieldErrorTexts', () => {
       categoryId: t.errors.field.invalidCategory,
       toAmount: t.errors.field.toAmountMismatch,
       categoryId2: t.errors.field.notAllowed,
+    })
+  })
+
+  it('коды полей профиля', () => {
+    const error = validation([
+      { field: 'password', code: 'invalid_password', message: '' },
+      { field: 'email', code: 'same_email', message: '' },
+      { field: 'newEmail', code: 'email_taken', message: '' },
+      { field: 'token', code: 'invalid_token', message: '' },
+    ])
+    expect(fieldErrorTexts(error, t)).toEqual({
+      password: t.errors.field.invalidPassword,
+      email: t.errors.field.sameEmail,
+      newEmail: t.errors.field.emailTaken,
+      token: t.errors.field.invalidToken,
     })
   })
 

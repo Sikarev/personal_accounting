@@ -24,6 +24,7 @@ export const paths = {
   accounts: '/accounts',
   settings: '/settings',
   settingsCategories: '/settings/categories',
+  settingsProfile: '/settings/profile',
   settingsData: '/settings/data',
   more: '/more',
   login: '/login',
@@ -31,6 +32,7 @@ export const paths = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   verifyEmail: '/verify-email',
+  confirmEmail: '/confirm-email',
   legalPrivacy: '/legal/privacy',
   legalTerms: '/legal/terms',
 } as const
@@ -46,6 +48,7 @@ export const publicPaths: readonly string[] = [
   paths.forgotPassword,
   paths.resetPassword,
   paths.verifyEmail,
+  paths.confirmEmail,
   paths.legalPrivacy,
   paths.legalTerms,
 ]

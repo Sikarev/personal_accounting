@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 
 import { RedirectIfAuthenticated, RequireAuth } from '../features/auth/RouteGuards'
 import { AuthPage } from '../pages/auth/AuthPage'
+import { ConfirmEmailPage } from '../pages/auth/ConfirmEmailPage'
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
@@ -19,7 +20,8 @@ import { paths } from './navigation'
 // (React.lazy), чтобы не тратить бюджет JS первой загрузки (ux.md, раздел 8):
 // «Счета» и «Категории» — с перетаскиванием (@dnd-kit) и формами, «Операции» — с лентой
 // и фильтрами, «Отчёты» — с библиотекой графиков (@mantine/charts и recharts — только
-// в чанке отчётов), «Данные» — редкий экран экспорта. Загрузку и ошибку загрузки чанка обрабатывает RouteBoundary — для всех
+// в чанке отчётов), «Данные» — редкий экран экспорта, «Профиль» — с формами и списком
+// часовых поясов. Загрузку и ошибку загрузки чанка обрабатывает RouteBoundary — для всех
 // ленивых экранов сразу, свой Suspense не нужен.
 const AccountsPage = lazy(() =>
   import('../pages/accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })),
@@ -29,6 +31,9 @@ const CategoriesPage = lazy(() =>
 )
 const DataPage = lazy(() =>
   import('../pages/settings/DataPage').then((m) => ({ default: m.DataPage })),
+)
+const ProfilePage = lazy(() =>
+  import('../pages/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
 const TransactionsPage = lazy(() =>
   import('../pages/transactions/TransactionsPage').then((m) => ({
@@ -58,6 +63,7 @@ export function App() {
       <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
       <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
       <Route path={paths.verifyEmail} element={<VerifyEmailPage />} />
+      <Route path={paths.confirmEmail} element={<ConfirmEmailPage />} />
       <Route path={paths.legalPrivacy} element={<LegalPage doc="privacy" />} />
       <Route path={paths.legalTerms} element={<LegalPage doc="terms" />} />
 
@@ -75,6 +81,7 @@ export function App() {
             <Route path={paths.settings} element={<SettingsPage />} />
             <Route path={paths.settingsCategories} element={<CategoriesPage />} />
             <Route path={paths.settingsData} element={<DataPage />} />
+            <Route path={paths.settingsProfile} element={<ProfilePage />} />
             <Route path={paths.more} element={<MorePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

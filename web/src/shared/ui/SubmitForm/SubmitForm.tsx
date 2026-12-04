@@ -1,4 +1,4 @@
-import { Alert, Button, Stack } from '@mantine/core'
+import { Alert, Button, Stack, type MantineColor } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 
@@ -39,6 +39,11 @@ export type SubmitFormProps = {
    * быстрый ввод на телефоне — «Сохранить» видна, даже когда чипы и комментарий ниже экрана.
    */
   stickySubmit?: boolean
+  /**
+   * Цвет кнопки отправки. По умолчанию основной; `red.9` — необратимое действие
+   * («Удалить аккаунт навсегда»): белый на red.9 — 5,5:1 в обеих темах.
+   */
+  submitColor?: MantineColor
   children: ReactNode
 }
 
@@ -51,6 +56,7 @@ export function SubmitForm({
   pending,
   loading = pending,
   stickySubmit = false,
+  submitColor,
   children,
 }: SubmitFormProps) {
   const t = useT()
@@ -93,7 +99,7 @@ export function SubmitForm({
         )}
         {children}
         <div className={stickySubmit ? classes.sticky : undefined}>
-          <Button type="submit" size="md" fullWidth loading={loading}>
+          <Button type="submit" size="md" fullWidth loading={loading} color={submitColor}>
             {submitLabel}
           </Button>
         </div>

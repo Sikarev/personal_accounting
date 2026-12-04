@@ -24,8 +24,14 @@ export { PageHeader, type PageHeaderProps } from './PageHeader/PageHeader'
 export { PeriodField, type PeriodFieldProps } from './PeriodField/PeriodField'
 export { PasswordField, type PasswordFieldProps } from './PasswordField/PasswordField'
 export { ResponsiveSheet, type ResponsiveSheetProps } from './ResponsiveSheet/ResponsiveSheet'
+export {
+  SegmentedChoice,
+  type SegmentedChoiceOption,
+  type SegmentedChoiceProps,
+} from './SegmentedChoice/SegmentedChoice'
 export { SortableList, type SortableListProps } from './SortableList/SortableList'
 export { SubmitForm, type SubmitFormProps } from './SubmitForm/SubmitForm'
+export { TimezoneSelect, type TimezoneSelectProps } from './TimezoneSelect/TimezoneSelect'
 export {
   TransactionDayHeader,
   type TransactionDayHeaderProps,

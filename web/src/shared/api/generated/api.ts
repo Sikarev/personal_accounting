@@ -45,6 +45,8 @@ import type {
   CreateAccountRequest,
   CreateCategoryRequest,
   CurrencyList,
+  DeleteMeRequest,
+  EmailChangeRequest,
   ExportTransactionsParams,
   FamilyMember,
   FamilyMemberList,
@@ -58,6 +60,7 @@ import type {
   MergeCategoryRequest,
   MonthlyReport,
   MoveCategoryRequest,
+  PasswordChangeRequest,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
   ProblemResponse,
@@ -71,6 +74,7 @@ import type {
   TransactionSummary,
   UpdateAccountRequest,
   UpdateCategoryRequest,
+  UpdateMeRequest,
   VerifyEmailRequest,
 } from './model'
 
@@ -983,6 +987,491 @@ export function useGetMe<
   }
 
   return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUpdateMeUrl = () => {
+  return `/api/v1/me`
+}
+
+/**
+ * Меняет переданные поля, остальные не трогает. Имя — по правилам регистрации
+ * (пробелы по краям обрезаются, пустое — `required`, управляющие символы —
+ * `invalid_format`); пояс — имя IANA, неизвестный — `invalid_value`.
+ * @summary Изменить имя и часовой пояс
+ */
+export const updateMe = async (
+  updateMeRequest: UpdateMeRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<Me> => {
+  return apiFetch<Me>(getUpdateMeUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateMeRequest),
+  })
+}
+
+export const getUpdateMeMutationKey = () => ['updateMe'] as const
+
+export const getUpdateMeMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMe>>,
+    TError,
+    UpdateMeMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMe>>,
+  TError,
+  UpdateMeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateMeMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMe>>,
+    UpdateMeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return updateMe(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateMeMutationResult = NonNullable<Awaited<ReturnType<typeof updateMe>>>
+export type UpdateMeMutationBody = UpdateMeRequest
+export type UpdateMeMutationError = ErrorType<ProblemResponse>
+export type UpdateMeMutationVariables = { data: UpdateMeRequest }
+
+/**
+ * Меняет переданные поля, остальные не трогает. Имя — по правилам регистрации
+ * (пробелы по краям обрезаются, пустое — `required`, управляющие символы —
+ * `invalid_format`); пояс — имя IANA, неизвестный — `invalid_value`.
+ * @summary Изменить имя и часовой пояс
+ */
+export const useUpdateMe = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateMe>>,
+      TError,
+      UpdateMeMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateMe>>,
+  TError,
+  UpdateMeMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateMeMutationOptions(options), queryClient)
+}
+
+export const getDeleteMeUrl = () => {
+  return `/api/v1/me`
+}
+
+/**
+ * Необратимо удаляет пользователя, его сессии, личные счета и операции по ним.
+ * Единственный участник семьи удаляется вместе с семьёй и всеми её данными.
+ * Единственный владелец при других участниках — 409 `owner_must_transfer`
+ * (сначала передать роль владельца). Иначе переводы между его личными
+ * и общими счетами становятся доходом или расходом общего счёта (остатки
+ * общих счетов не меняются), его операции на общих счетах остаются без автора.
+ * Неверный пароль — 422, `invalid_password` у поля `password`; лимит неудачных
+ * проверок пароля — 5 за 15 минут на пользователя (429).
+ * @summary Удалить аккаунт
+ */
+export const deleteMe = async (
+  deleteMeRequest: DeleteMeRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getDeleteMeUrl(), {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deleteMeRequest),
+  })
+}
+
+export const getDeleteMeMutationKey = () => ['deleteMe'] as const
+
+export const getDeleteMeMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMe>>,
+    TError,
+    DeleteMeMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMe>>,
+  TError,
+  DeleteMeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteMeMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMe>>,
+    DeleteMeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return deleteMe(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteMeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMe>>>
+export type DeleteMeMutationBody = DeleteMeRequest
+export type DeleteMeMutationError = ErrorType<ProblemResponse>
+export type DeleteMeMutationVariables = { data: DeleteMeRequest }
+
+/**
+ * Необратимо удаляет пользователя, его сессии, личные счета и операции по ним.
+ * Единственный участник семьи удаляется вместе с семьёй и всеми её данными.
+ * Единственный владелец при других участниках — 409 `owner_must_transfer`
+ * (сначала передать роль владельца). Иначе переводы между его личными
+ * и общими счетами становятся доходом или расходом общего счёта (остатки
+ * общих счетов не меняются), его операции на общих счетах остаются без автора.
+ * Неверный пароль — 422, `invalid_password` у поля `password`; лимит неудачных
+ * проверок пароля — 5 за 15 минут на пользователя (429).
+ * @summary Удалить аккаунт
+ */
+export const useDeleteMe = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteMe>>,
+      TError,
+      DeleteMeMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMe>>,
+  TError,
+  DeleteMeMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteMeMutationOptions(options), queryClient)
+}
+
+export const getRequestEmailChangeUrl = () => {
+  return `/api/v1/me/email`
+}
+
+/**
+ * Отправляет письмо со ссылкой подтверждения (действует 24 часа) на **новый**
+ * адрес и уведомление — на прежний. До подтверждения адрес не меняется;
+ * новый запрос гасит ссылку из прежнего письма. Неверный пароль — 422,
+ * `invalid_password` у поля `password` (5 неудачных проверок за 15 минут
+ * на пользователя, затем 429); адрес занят — `email_taken`, совпадает
+ * с текущим — `same_email` у поля `email`. Не больше 3 писем в час
+ * на пользователя (429 `too_many_requests`).
+ * @summary Запросить смену e-mail
+ */
+export const requestEmailChange = async (
+  emailChangeRequest: EmailChangeRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getRequestEmailChangeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailChangeRequest),
+  })
+}
+
+export const getRequestEmailChangeMutationKey = () => ['requestEmailChange'] as const
+
+export const getRequestEmailChangeMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestEmailChange>>,
+    TError,
+    RequestEmailChangeMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestEmailChange>>,
+  TError,
+  RequestEmailChangeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRequestEmailChangeMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestEmailChange>>,
+    RequestEmailChangeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return requestEmailChange(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RequestEmailChangeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestEmailChange>>
+>
+export type RequestEmailChangeMutationBody = EmailChangeRequest
+export type RequestEmailChangeMutationError = ErrorType<ProblemResponse>
+export type RequestEmailChangeMutationVariables = { data: EmailChangeRequest }
+
+/**
+ * Отправляет письмо со ссылкой подтверждения (действует 24 часа) на **новый**
+ * адрес и уведомление — на прежний. До подтверждения адрес не меняется;
+ * новый запрос гасит ссылку из прежнего письма. Неверный пароль — 422,
+ * `invalid_password` у поля `password` (5 неудачных проверок за 15 минут
+ * на пользователя, затем 429); адрес занят — `email_taken`, совпадает
+ * с текущим — `same_email` у поля `email`. Не больше 3 писем в час
+ * на пользователя (429 `too_many_requests`).
+ * @summary Запросить смену e-mail
+ */
+export const useRequestEmailChange = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof requestEmailChange>>,
+      TError,
+      RequestEmailChangeMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof requestEmailChange>>,
+  TError,
+  RequestEmailChangeMutationVariables,
+  TContext
+> => {
+  return useMutation(getRequestEmailChangeMutationOptions(options), queryClient)
+}
+
+export const getChangePasswordUrl = () => {
+  return `/api/v1/me/password`
+}
+
+/**
+ * Меняет пароль и завершает все **остальные** сессии пользователя; текущая
+ * остаётся. Неверный текущий пароль — 422, `invalid_password` у поля
+ * `currentPassword` (5 неудачных проверок за 15 минут на пользователя, затем 429).
+ * @summary Сменить пароль
+ */
+export const changePassword = async (
+  passwordChangeRequest: PasswordChangeRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getChangePasswordUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passwordChangeRequest),
+  })
+}
+
+export const getChangePasswordMutationKey = () => ['changePassword'] as const
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangePasswordMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    ChangePasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return changePassword(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ChangePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>
+export type ChangePasswordMutationBody = PasswordChangeRequest
+export type ChangePasswordMutationError = ErrorType<ProblemResponse>
+export type ChangePasswordMutationVariables = { data: PasswordChangeRequest }
+
+/**
+ * Меняет пароль и завершает все **остальные** сессии пользователя; текущая
+ * остаётся. Неверный текущий пароль — 422, `invalid_password` у поля
+ * `currentPassword` (5 неудачных проверок за 15 минут на пользователя, затем 429).
+ * @summary Сменить пароль
+ */
+export const useChangePassword = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof changePassword>>,
+      TError,
+      ChangePasswordMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options), queryClient)
+}
+
+export const getConfirmEmailChangeUrl = () => {
+  return `/api/v1/auth/confirm-email`
+}
+
+/**
+ * Публичная: ссылку из письма могут открыть в другом браузере, без сессии.
+ * Меняет e-mail на адрес, на который ушло письмо, и отмечает его подтверждённым;
+ * остальные ссылки из писем пользователя перестают действовать. Сессию
+ * не открывает и данных пользователя не возвращает. Неверный, просроченный
+ * или использованный токен — `invalid_token` у поля `token`; адрес за это
+ * время заняли — `email_taken` у поля `token`. Лимит — 20 запросов в минуту
+ * с одного IP (общий с `verifyEmail`, 429 `too_many_requests`).
+ * @summary Подтвердить смену e-mail по токену из письма
+ */
+export const confirmEmailChange = async (
+  verifyEmailRequest: VerifyEmailRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getConfirmEmailChangeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(verifyEmailRequest),
+  })
+}
+
+export const getConfirmEmailChangeMutationKey = () => ['confirmEmailChange'] as const
+
+export const getConfirmEmailChangeMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmEmailChange>>,
+    TError,
+    ConfirmEmailChangeMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmEmailChange>>,
+  TError,
+  ConfirmEmailChangeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getConfirmEmailChangeMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmEmailChange>>,
+    ConfirmEmailChangeMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return confirmEmailChange(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ConfirmEmailChangeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmEmailChange>>
+>
+export type ConfirmEmailChangeMutationBody = VerifyEmailRequest
+export type ConfirmEmailChangeMutationError = ErrorType<ProblemResponse>
+export type ConfirmEmailChangeMutationVariables = { data: VerifyEmailRequest }
+
+/**
+ * Публичная: ссылку из письма могут открыть в другом браузере, без сессии.
+ * Меняет e-mail на адрес, на который ушло письмо, и отмечает его подтверждённым;
+ * остальные ссылки из писем пользователя перестают действовать. Сессию
+ * не открывает и данных пользователя не возвращает. Неверный, просроченный
+ * или использованный токен — `invalid_token` у поля `token`; адрес за это
+ * время заняли — `email_taken` у поля `token`. Лимит — 20 запросов в минуту
+ * с одного IP (общий с `verifyEmail`, 429 `too_many_requests`).
+ * @summary Подтвердить смену e-mail по токену из письма
+ */
+export const useConfirmEmailChange = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof confirmEmailChange>>,
+      TError,
+      ConfirmEmailChangeMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof confirmEmailChange>>,
+  TError,
+  ConfirmEmailChangeMutationVariables,
+  TContext
+> => {
+  return useMutation(getConfirmEmailChangeMutationOptions(options), queryClient)
 }
 
 export const getListAccountsUrl = () => {

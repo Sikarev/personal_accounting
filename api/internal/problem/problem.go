@@ -34,6 +34,9 @@ const (
 	CodeAccountHasTransactions = "account_has_transactions"
 	CodeAccountArchived        = "account_archived"
 	CodeAdjustmentReadonly     = "adjustment_readonly"
+	// CodeOwnerMustTransfer — удаление аккаунта единственного владельца семьи,
+	// в которой есть другие участники: сначала нужно передать роль владельца.
+	CodeOwnerMustTransfer = "owner_must_transfer"
 
 	// CodeTransactionReadonly (403) — операция видна, но пользователь видит
 	// не все её счета (перевод с чужого личного счёта): править, удалять и

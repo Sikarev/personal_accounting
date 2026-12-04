@@ -24,10 +24,12 @@ const (
 	// (internal/mail/templates.go) — меняются вместе.
 	verifyEmailTokenTTL   = 24 * time.Hour
 	resetPasswordTokenTTL = time.Hour
+	changeEmailTokenTTL   = 24 * time.Hour
 
 	// Маршруты фронтенда, на которые ведут ссылки из писем.
 	verifyEmailPath   = "/verify-email"
 	resetPasswordPath = "/reset-password"
+	changeEmailPath   = "/confirm-email"
 )
 
 // invalidToken — ответ на неверный, просроченный, использованный токен или
@@ -180,6 +182,11 @@ func (s *server) ConfirmPasswordReset(ctx context.Context, req oapi.ConfirmPassw
 	if err := q.DeleteUserSessions(ctx, tok.UserID); err != nil {
 		return nil, fmt.Errorf("delete sessions: %w", err)
 	}
+	// И ожидающая смена e-mail: её мог начать тот, из-за кого сбрасывают
+	// пароль, — иначе он подтвердил бы свой адрес уже после сброса.
+	if err := q.DeleteEmailTokens(ctx, dbgen.DeleteEmailTokensParams{UserID: tok.UserID, Purpose: dbgen.EmailTokenPurposeChangeEmail}); err != nil {
+		return nil, fmt.Errorf("delete change email tokens: %w", err)
+	}
 	m, err := q.GetMembership(ctx, tok.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("get membership: %w", err)
@@ -231,8 +238,11 @@ func (s *server) issueEmailToken(ctx context.Context, userID uuid.UUID, email st
 // Токен привязан к адресу: если адрес сменится, токен перестанет действовать.
 func (s *server) createEmailToken(ctx context.Context, q *dbgen.Queries, userID uuid.UUID, email string, purpose dbgen.EmailTokenPurpose, now time.Time) (string, error) {
 	ttl := verifyEmailTokenTTL
-	if purpose == dbgen.EmailTokenPurposeResetPassword {
+	switch purpose {
+	case dbgen.EmailTokenPurposeResetPassword:
 		ttl = resetPasswordTokenTTL
+	case dbgen.EmailTokenPurposeChangeEmail:
+		ttl = changeEmailTokenTTL
 	}
 	if err := q.LockUserForEmailToken(ctx, userID); err != nil {
 		return "", fmt.Errorf("lock user: %w", err)

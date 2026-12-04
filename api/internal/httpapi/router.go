@@ -60,7 +60,10 @@ const exportWriteTimeout = 30 * time.Second
 
 // Limits — ограничения частоты запросов (в памяти процесса).
 type Limits struct {
-	// AuthPerIP — запросы к регистрации и входу с одного IP.
+	// AuthPerIP — запросы с одного IP к операциям, которые считают хеш
+	// пароля (argon2id, ~19 МиБ на проверку): регистрация, вход и проверка
+	// пароля в профиле. Бакет общий: он ограничивает, сколько хешей в минуту
+	// может заказать один адрес, как бы он их ни распределял.
 	AuthPerIP ratelimit.Rule
 	// LoginPerEmailIP — попытки входа в один аккаунт с одного IP (IPv6 — сеть /64).
 	// Успешный вход сбрасывает счёт.
@@ -73,13 +76,18 @@ type Limits struct {
 	// PasswordResetPerEmail — письма сброса пароля на один адрес. Превышение
 	// ответ не меняет (всё равно 202), письмо просто не отправляется.
 	PasswordResetPerEmail ratelimit.Rule
-	// EmailTokenPerIP — запросы с токеном из письма (подтверждение e-mail
-	// и новый пароль) с одного IP.
+	// EmailTokenPerIP — запросы с токеном из письма (подтверждение e-mail,
+	// новый пароль, смена e-mail) с одного IP.
 	EmailTokenPerIP ratelimit.Rule
 	// ResendPerMinute и ResendPerHour — повторная отправка письма подтверждения
 	// одним пользователем.
 	ResendPerMinute ratelimit.Rule
 	ResendPerHour   ratelimit.Rule
+	// PasswordCheckPerUser — проверки пароля вошедшего пользователя (смена
+	// e-mail и пароля, удаление аккаунта). Успешная проверка сбрасывает счёт.
+	PasswordCheckPerUser ratelimit.Rule
+	// EmailChangePerUser — письма смены e-mail одного пользователя.
+	EmailChangePerUser ratelimit.Rule
 	// ExportAllPerUser — полные выгрузки одного пользователя: каждая читает
 	// все данные семьи, а нужна она редко (резервная копия, переезд).
 	ExportAllPerUser ratelimit.Rule
@@ -95,17 +103,24 @@ var defaultLimits = Limits{
 	EmailTokenPerIP:       ratelimit.Rule{Limit: 20, Window: time.Minute},
 	ResendPerMinute:       ratelimit.Rule{Limit: 1, Window: time.Minute},
 	ResendPerHour:         ratelimit.Rule{Limit: 5, Window: time.Hour},
+	PasswordCheckPerUser:  ratelimit.Rule{Limit: 5, Window: 15 * time.Minute},
+	EmailChangePerUser:    ratelimit.Rule{Limit: 3, Window: time.Hour},
 	ExportAllPerUser:      ratelimit.Rule{Limit: 10, Window: time.Hour},
 }
 
 // Операции (operationId), к которым применяются лимиты по IP.
 var (
-	// authRateLimitedOps — лимит AuthPerIP.
-	authRateLimitedOps = map[string]bool{"register": true, "login": true}
+	// authRateLimitedOps — лимит AuthPerIP. Профильные операции здесь же:
+	// лимит по пользователю (PasswordCheckPerUser) верный пароль сбрасывает,
+	// и знающий свой пароль иначе мог бы заказывать хеши без ограничений.
+	authRateLimitedOps = map[string]bool{
+		"register": true, "login": true,
+		"requestEmailChange": true, "changePassword": true, "deleteMe": true,
+	}
 	// passwordResetRateLimitedOps — лимит PasswordResetPerIP.
 	passwordResetRateLimitedOps = map[string]bool{"requestPasswordReset": true}
 	// emailTokenRateLimitedOps — лимит EmailTokenPerIP.
-	emailTokenRateLimitedOps = map[string]bool{"verifyEmail": true, "confirmPasswordReset": true}
+	emailTokenRateLimitedOps = map[string]bool{"verifyEmail": true, "confirmPasswordReset": true, "confirmEmailChange": true}
 )
 
 func (o Options) withDefaults() Options {
@@ -131,6 +146,8 @@ func (o Options) withDefaults() Options {
 		{&o.Limits.EmailTokenPerIP, &defaultLimits.EmailTokenPerIP},
 		{&o.Limits.ResendPerMinute, &defaultLimits.ResendPerMinute},
 		{&o.Limits.ResendPerHour, &defaultLimits.ResendPerHour},
+		{&o.Limits.PasswordCheckPerUser, &defaultLimits.PasswordCheckPerUser},
+		{&o.Limits.EmailChangePerUser, &defaultLimits.EmailChangePerUser},
 		{&o.Limits.ExportAllPerUser, &defaultLimits.ExportAllPerUser},
 	} {
 		if r.rule.Limit == 0 {

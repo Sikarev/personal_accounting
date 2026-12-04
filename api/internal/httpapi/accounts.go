@@ -255,6 +255,16 @@ func (s *server) AdjustAccountBalance(ctx context.Context, req oapi.AdjustAccoun
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
 
+	// Разделяемая блокировка категорий — первой, как у всей записи операций.
+	// Категорию корректировка не трогает, но удаление аккаунта держит эту
+	// блокировку исключительно и лишь потом берёт строку пользователя и его
+	// личные счета; корректировка же берёт счёт, а затем (внешний ключ
+	// created_by, журнал) — строку пользователя. Без общей первой блокировки
+	// порядок был бы обратным — взаимоблокировка.
+	if err := q.LockFamilyCategoriesShared(ctx, p.FamilyID); err != nil {
+		return nil, fmt.Errorf("lock categories shared: %w", err)
+	}
+
 	// Блокировка счёта — до чтения остатка: иначе две одновременные
 	// корректировки посчитали бы разницу от одного и того же остатка.
 	locked, err := q.LockAccount(ctx, dbgen.LockAccountParams{ID: req.AccountId, FamilyID: p.FamilyID, UserID: p.UserID})

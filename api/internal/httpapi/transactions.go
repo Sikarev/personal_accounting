@@ -811,8 +811,14 @@ func (s *server) DeleteTransaction(ctx context.Context, req oapi.DeleteTransacti
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
-	// Блокировка категорий не нужна: удаление категорию не проверяет, а
-	// слияние переносит и удалённые операции.
+	// Удаление категорию не проверяет (слияние переносит и удалённые
+	// операции), но разделяемую блокировку категорий берёт первой, как вся
+	// запись операций: удаление аккаунта держит её исключительно и только
+	// потом блокирует строку пользователя и личные счета. Без неё порядок
+	// был бы обратным (операция → счета → users через журнал) — взаимоблокировка.
+	if err := q.LockFamilyCategoriesShared(ctx, p.FamilyID); err != nil {
+		return nil, fmt.Errorf("lock categories shared: %w", err)
+	}
 	old, err := lockForWrite(ctx, q, p, req.TransactionId, false)
 	if err != nil {
 		return nil, err

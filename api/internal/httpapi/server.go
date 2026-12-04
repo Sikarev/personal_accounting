@@ -36,6 +36,10 @@ type server struct {
 	// на одного пользователя.
 	resendPerMinute *ratelimit.Limiter
 	resendPerHour   *ratelimit.Limiter
+	// passwordChecks — проверки пароля вошедшего пользователя (по user_id).
+	passwordChecks *ratelimit.Limiter
+	// emailChanges — письма смены e-mail (по user_id).
+	emailChanges *ratelimit.Limiter
 	// exportAllPerUser — полные выгрузки (GET /export/all) одного пользователя.
 	exportAllPerUser *ratelimit.Limiter
 	// exportGate — одновременные выгрузки (всего и по пользователю), см. export.go.
@@ -73,6 +77,8 @@ func newServer(pool *pgxpool.Pool, opts Options) *server {
 		exportAllPerUser:   ratelimit.New(opts.Limits.ExportAllPerUser, opts.Now),
 		exportGate:         newExportGate(exportSlots),
 		exportWriteTimeout: opts.ExportWriteTimeout,
+		passwordChecks:     ratelimit.New(opts.Limits.PasswordCheckPerUser, opts.Now),
+		emailChanges:       ratelimit.New(opts.Limits.EmailChangePerUser, opts.Now),
 		dummyHash:          auth.HashPassword("dummy password for timing equalization"),
 	}
 }

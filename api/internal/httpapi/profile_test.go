@@ -305,6 +305,31 @@ func TestProfileRateLimits(t *testing.T) {
 	})
 }
 
+// Проверка пароля в профиле — в общем лимите по IP с регистрацией и входом:
+// верный пароль сбрасывает лимит по пользователю, а по IP — нет.
+func TestProfilePasswordChecksLimitedByIP(t *testing.T) {
+	e := newAuthEnv(t, Options{Limits: Limits{AuthPerIP: ratelimit.Rule{Limit: 4, Window: time.Minute}}})
+	ip := withRemote("203.0.113.9:1234")
+	rec := e.send(http.MethodPost, "/api/v1/auth/register", registerBody(uniqueEmail(), testPassword), ip) // 1
+	cookie := mustSessionCookie(t, rec)
+	same := passwordChangeBody(testPassword, testPassword)
+	for i, r := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/v1/me/password", same},                                      // 2
+		{http.MethodPost, "/api/v1/me/email", emailChangeBody(uniqueEmail(), testPassword)}, // 3
+		{http.MethodPost, "/api/v1/me/password", same},                                      // 4
+	} {
+		if rec := e.send(r.method, r.path, r.body, withCookie(cookie), ip); rec.Code >= 300 {
+			t.Fatalf("запрос %d: %d %s", i+2, rec.Code, rec.Body)
+		}
+	}
+	decodeProblem(t, e.send(http.MethodDelete, "/api/v1/me", passwordBody(testPassword), withCookie(cookie), ip),
+		http.StatusTooManyRequests, "too_many_requests")
+	// С другого адреса — можно.
+	if rec := e.send(http.MethodPost, "/api/v1/me/password", same, withCookie(cookie), withRemote("203.0.113.10:1234")); rec.Code != http.StatusNoContent {
+		t.Fatalf("другой IP: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestChangePassword(t *testing.T) {
 	e := newAuthEnv(t, Options{})
 	email := uniqueEmail()

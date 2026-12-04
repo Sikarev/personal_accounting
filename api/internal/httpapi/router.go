@@ -60,7 +60,10 @@ const exportWriteTimeout = 30 * time.Second
 
 // Limits — ограничения частоты запросов (в памяти процесса).
 type Limits struct {
-	// AuthPerIP — запросы к регистрации и входу с одного IP.
+	// AuthPerIP — запросы с одного IP к операциям, которые считают хеш
+	// пароля (argon2id, ~19 МиБ на проверку): регистрация, вход и проверка
+	// пароля в профиле. Бакет общий: он ограничивает, сколько хешей в минуту
+	// может заказать один адрес, как бы он их ни распределял.
 	AuthPerIP ratelimit.Rule
 	// LoginPerEmailIP — попытки входа в один аккаунт с одного IP (IPv6 — сеть /64).
 	// Успешный вход сбрасывает счёт.
@@ -107,8 +110,13 @@ var defaultLimits = Limits{
 
 // Операции (operationId), к которым применяются лимиты по IP.
 var (
-	// authRateLimitedOps — лимит AuthPerIP.
-	authRateLimitedOps = map[string]bool{"register": true, "login": true}
+	// authRateLimitedOps — лимит AuthPerIP. Профильные операции здесь же:
+	// лимит по пользователю (PasswordCheckPerUser) верный пароль сбрасывает,
+	// и знающий свой пароль иначе мог бы заказывать хеши без ограничений.
+	authRateLimitedOps = map[string]bool{
+		"register": true, "login": true,
+		"requestEmailChange": true, "changePassword": true, "deleteMe": true,
+	}
 	// passwordResetRateLimitedOps — лимит PasswordResetPerIP.
 	passwordResetRateLimitedOps = map[string]bool{"requestPasswordReset": true}
 	// emailTokenRateLimitedOps — лимит EmailTokenPerIP.

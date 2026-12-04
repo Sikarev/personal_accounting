@@ -8,8 +8,10 @@ import {
   expectNoAxeViolations,
   fontsReady,
   horizontalOverflow,
+  ivan,
   meFixture,
   mockReportsApi,
+  mockFamilyMembers,
   mockSignedIn,
   problem,
   type Category,
@@ -108,6 +110,7 @@ async function setup(page: Page, options: { respond?: typeof respond; memberCoun
   const me = meFixture()
   me.family.memberCount = options.memberCount ?? 1
   await mockSignedIn(page, me)
+  await mockFamilyMembers(page)
   return mockReportsApi(page, { respond: options.respond ?? respond, accounts, categories })
 }
 
@@ -178,6 +181,26 @@ test.describe('по категориям', () => {
     await expect(names).toHaveCount(9)
   })
 
+  test('«Чьи операции»: участник по имени, запрос и чип', { tag: '@a11y' }, async ({ page }) => {
+    const api = await setup(page, { memberCount: 2 })
+    await openReports(page)
+    await reportReady(page)
+    const mobile = (page.viewportSize()?.width ?? 0) < 600
+    if (mobile) await page.getByRole('button', { name: t.reports.filters.open }).click()
+    await page.getByRole('combobox', { name: t.feed.filters.authors }).click()
+    await page.getByRole('option', { name: 'Иван' }).click()
+    await expect(page).toHaveURL(new RegExp(`authorId=${ivan.userId}`))
+    await expect.poll(() => api.requests.at(-1)?.getAll('authorId')).toEqual([ivan.userId])
+    // Список участников ещё открыт поверх «Показать отчёт» — закрываем окно клавишей.
+    if (mobile) {
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: t.reports.filters.title })).toBeHidden()
+    }
+    await expect(page.getByRole('button', { name: t.feed.filters.remove('Иван') })).toBeVisible()
+    await expectNoAxeViolations(page)
+  })
+
   test('строка таблицы ведёт в ленту с теми же фильтрами', { tag: '@a11y' }, async ({ page }) => {
     await setup(page, { memberCount: 2 })
     const me = meFixture().user.id
@@ -202,7 +225,7 @@ test.describe('по категориям', () => {
     ])
     // Лента показывает автора чипом — фильтр не спрятан.
     await expect(
-      page.getByRole('button', { name: t.feed.filters.remove(t.feed.filters.mine) }),
+      page.getByRole('button', { name: t.feed.filters.remove(t.feed.filters.memberYou('Анна')) }),
     ).toBeVisible()
   })
 

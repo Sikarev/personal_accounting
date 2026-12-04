@@ -26,6 +26,7 @@ export const paths = {
   settingsCategories: '/settings/categories',
   settingsProfile: '/settings/profile',
   settingsData: '/settings/data',
+  settingsFamily: '/settings/family',
   more: '/more',
   login: '/login',
   register: '/register',
@@ -33,6 +34,7 @@ export const paths = {
   resetPassword: '/reset-password',
   verifyEmail: '/verify-email',
   confirmEmail: '/confirm-email',
+  invite: '/invite',
   legalPrivacy: '/legal/privacy',
   legalTerms: '/legal/terms',
 } as const
@@ -49,6 +51,7 @@ export const publicPaths: readonly string[] = [
   paths.resetPassword,
   paths.verifyEmail,
   paths.confirmEmail,
+  paths.invite,
   paths.legalPrivacy,
   paths.legalTerms,
 ]
@@ -67,6 +70,20 @@ export function isPublicPath(pathname: string): boolean {
 export function loginPath(next?: string): string {
   if (!next || next === paths.home) return paths.login
   return `${paths.login}?${new URLSearchParams({ next })}`
+}
+
+/** Экран приглашения в семью по ссылке (`/invite?token=…`, ссылку формирует API). */
+export function invitePath(token: string): string {
+  return `${paths.invite}?${new URLSearchParams({ token })}`
+}
+
+/**
+ * Параметры входа и регистрации по приглашению: `invite` — токен для регистрации сразу
+ * в семью, `next` — куда вернуться после входа (к приглашению). Оба в одном адресе, поэтому
+ * переключатель «Вход / Регистрация» (он сохраняет параметры) токен не теряет.
+ */
+export function inviteAuthSearch(token: string): string {
+  return `?${new URLSearchParams({ invite: token, next: invitePath(token) })}`
 }
 
 export type NavItem = {

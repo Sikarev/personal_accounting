@@ -13,7 +13,7 @@ import { useT } from '../../i18n'
 import { CATEGORY_PATH_SEPARATOR } from '../../lib/categoryTree'
 import { Money } from '../Money/Money'
 import { icons } from '../../../theme'
-import { describeTransaction } from './describeTransaction'
+import { authorLabel, describeTransaction } from './describeTransaction'
 import classes from './TransactionRow.module.css'
 
 export type TransactionRowProps = {
@@ -25,8 +25,11 @@ export type TransactionRowProps = {
   accountNames: ReadonlyMap<string, string> | null
   /** Категории по id — все, включая архивные (у подкатегории нужен родитель). */
   categories: ReadonlyMap<string, Category>
-  /** Показать автора — только если в семье больше одного человека (ux.md, «Лента»). */
-  showAuthor?: boolean
+  /**
+   * Текущий пользователь: у операции другого автора (или удалённого) показывается автор.
+   * Не задан — автор не показывается (`authorLabel`).
+   */
+  currentUserId?: string
   /** Действия справа (меню «⋯»). */
   actions?: ReactNode
   /**
@@ -68,7 +71,7 @@ export function TransactionRow({
   transaction,
   accountNames,
   categories,
-  showAuthor = false,
+  currentUserId,
   actions,
   onActivate,
   opensDialog,
@@ -76,7 +79,7 @@ export function TransactionRow({
   const t = useT()
   const view = describeTransaction(transaction, { accountNames, categories }, t)
   const KindIcon = kindIcons[transaction.kind]
-  const author = showAuthor ? (transaction.author?.name ?? t.feed.row.deletedAuthor) : null
+  const author = authorLabel(transaction, currentUserId, t)
   const secondary = [author, transaction.comment].filter(Boolean).join(' · ')
 
   const content = (

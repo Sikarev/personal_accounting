@@ -225,7 +225,8 @@ export function reportFilterChips(
   lookups: {
     accountNames: ReadonlyMap<string, string>
     today: string
-    meId?: string
+    /** Подписи участников по id (`memberLabels`): чип автора — именем. */
+    memberLabels?: ReadonlyMap<string, string>
     defaultPreset?: ReportDefaultPreset
   },
   t: Messages,
@@ -252,7 +253,7 @@ export function reportFilterChips(
   for (const id of filters.authorId) {
     chips.push({
       key: `author:${id}`,
-      label: id === lookups.meId ? t.feed.filters.mine : t.feed.filters.otherAuthor,
+      label: lookups.memberLabels?.get(id) ?? t.feed.filters.otherAuthor,
       without: { authorId: filters.authorId.filter((a) => a !== id) },
     })
   }

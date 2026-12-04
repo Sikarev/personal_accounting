@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text } from '@mantine/core'
+import { Anchor, Button, Group, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconDownload } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { paths } from '../../../app/navigation'
 import { resetVerifyBannerDismissal } from '../../../features/auth/verifyBannerDismissal'
-import { useDeleteMe, useListFamilyMembers, type MeFamily } from '../../../shared/api'
+import { ApiError, useDeleteMe, useListFamilyMembers, type MeFamily } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import { submitErrorState } from '../../../shared/lib/submitErrorState'
 import { useFormState } from '../../../shared/lib/useFormState'
@@ -58,8 +58,10 @@ export function DeleteAccountSection({ family }: { family: MeFamily }) {
         </Button>
       </Stack>
       {soleOwner ? (
-        // Сюда следующая ветка (feat/web-family) добавит ссылку на «Настройки → Семья».
-        <Text fw={500}>{t.profile.delete.soleOwner}</Text>
+        <Stack gap="xs" align="flex-start">
+          <Text fw={500}>{t.profile.delete.soleOwner}</Text>
+          <FamilyLink />
+        </Stack>
       ) : (
         <Group>
           <Button
@@ -94,7 +96,12 @@ function DeleteAccountForm() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const form = useFormState({ password: '' })
-  const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
+  const [formError, setFormError] = useState<{
+    text: string
+    retryable: boolean
+    /** Ошибка `owner_must_transfer`: со ссылкой на «Семью», где назначают владельца. */
+    toFamily?: boolean
+  } | null>(null)
   // gcTime: 0 — пароль из variables не остаётся в кэше мутаций после закрытия формы.
   const remove = useDeleteMe({ mutation: { gcTime: 0 } })
 
@@ -123,7 +130,13 @@ function DeleteAccountForm() {
           })
           form.showErrors(state.fieldErrors)
           setFormError(
-            state.formError ? { text: state.formError, retryable: state.retryable } : null,
+            state.formError
+              ? {
+                  text: state.formError,
+                  retryable: state.retryable,
+                  toFamily: error instanceof ApiError && error.code === 'owner_must_transfer',
+                }
+              : null,
           )
         },
       },
@@ -136,7 +149,16 @@ function DeleteAccountForm() {
       <SubmitForm
         onSubmit={submit}
         errorsShown={form.errorsShown}
-        error={formError?.text ?? null}
+        error={
+          formError?.toFamily ? (
+            <>
+              <Text inherit>{formError.text}</Text>
+              <FamilyLink fromSheet />
+            </>
+          ) : (
+            (formError?.text ?? null)
+          )
+        }
         retryable={formError?.retryable}
         submitLabel={t.profile.delete.submit}
         submitColor="red.9"
@@ -153,5 +175,26 @@ function DeleteAccountForm() {
         />
       </SubmitForm>
     </Stack>
+  )
+}
+
+/**
+ * Ссылка на «Настройки → Семья», где назначают другого владельца. Из открытого окна —
+ * с заменой записи истории (см. `ResponsiveSheet`).
+ */
+function FamilyLink({ fromSheet = false }: { fromSheet?: boolean }) {
+  const t = useT()
+  return (
+    <Anchor
+      component={Link}
+      to={paths.settingsFamily}
+      replace={fromSheet}
+      underline="always"
+      // В сообщении об ошибке — цвет его текста: цвет ссылки на красной подложке ниже AA.
+      c={fromSheet ? 'inherit' : undefined}
+      className={classes.link}
+    >
+      {t.profile.delete.toFamily}
+    </Anchor>
   )
 }

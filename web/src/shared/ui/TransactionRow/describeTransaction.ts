@@ -97,3 +97,23 @@ export function transactionTitle(
   const { parent, name } = describeTransaction(tx, lookups, t).title
   return parent ? `${parent}${CATEGORY_PATH_SEPARATOR}${name}` : name
 }
+
+/**
+ * Кто внёс операцию — для строки ленты. Автор показывается, если он не текущий пользователь
+ * или удалён («Удалённый участник»), а не по числу участников семьи: после ухода участника
+ * семья может снова стать «из одного», а его операции останутся (ux.md, «Лента»).
+ * Свои операции подписи не получают — так строка не шумит; перевод с чужим личным счётом
+ * тоже, если его внёс владелец этого счёта (имя уже в названии).
+ */
+export function authorLabel(
+  transaction: Pick<Transaction, 'author' | 'counterparty'>,
+  currentUserId: string | undefined,
+  t: Messages,
+): string | null {
+  if (currentUserId === undefined) return null
+  if (transaction.author === null) return t.feed.row.deletedAuthor
+  if (transaction.author.id === currentUserId) return null
+  // «Пополнение: Анна» уже называет её — второй раз имя не повторяем.
+  if (transaction.counterparty?.id === transaction.author.id) return null
+  return transaction.author.name
+}

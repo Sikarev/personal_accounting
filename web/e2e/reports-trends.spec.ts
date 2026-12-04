@@ -9,6 +9,7 @@ import {
   horizontalOverflow,
   meFixture,
   mockReportsApi,
+  mockFamilyMembers,
   mockSignedIn,
   monthsOf,
   problem,
@@ -113,6 +114,7 @@ async function setup(
   const me = meFixture()
   me.family.memberCount = options.memberCount ?? 1
   await mockSignedIn(page, me)
+  await mockFamilyMembers(page)
   return mockReportsApi(page, {
     monthly: options.monthly ?? ((params) => monthly(params)),
     balance: options.balance ?? ((params) => balance(params)),
@@ -429,9 +431,9 @@ test.describe('баланс', () => {
     expect(request.get('to')).toBe('2026-11-24')
     expect(request.getAll('accountId')).toEqual([card.id])
     expect(request.has('authorId')).toBe(false)
-    await expect(page.getByLabel(t.reports.filters.author)).toHaveCount(0)
+    await expect(page.getByLabel(t.feed.filters.authors)).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: t.feed.filters.remove(t.feed.filters.mine) }),
+      page.getByRole('button', { name: t.feed.filters.remove(t.feed.filters.memberYou('Анна')) }),
     ).toHaveCount(0)
     await expect(page.getByRole('button', { name: t.feed.filters.remove('Карта') })).toBeVisible()
     // На «По месяцам» автор из адреса снова действует.

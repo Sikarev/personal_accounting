@@ -20,7 +20,8 @@ export type TransactionDaysProps = {
   /** `null` — счета не загружены: подпись счёта в строках не показывается. */
   accountNames: ReadonlyMap<string, string> | null
   categories: ReadonlyMap<string, Category>
-  showAuthor: boolean
+  /** Текущий пользователь: у чужих операций показывается автор (`TransactionRow`). */
+  currentUserId: string | undefined
   onAction: (action: RowAction, transaction: Transaction) => void
   /** Операция, раскрытая в форму правки на месте (лента на desktop), и сама форма. */
   editing?: { id: string; form: ReactNode } | null
@@ -92,7 +93,7 @@ const DayRow = memo(function DayRow({
   transaction,
   accountNames,
   categories,
-  showAuthor,
+  currentUserId,
   onAction,
   opensDialog,
 }: Omit<TransactionDaysProps, 'groups' | 'today' | 'editing' | 'headingOrder'> & {
@@ -104,7 +105,7 @@ const DayRow = memo(function DayRow({
       transaction={transaction}
       accountNames={accountNames}
       categories={categories}
-      showAuthor={showAuthor}
+      currentUserId={currentUserId}
       onActivate={() => onAction('open', transaction)}
       opensDialog={opensDialog}
       actions={

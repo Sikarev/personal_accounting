@@ -43,8 +43,8 @@ type RecentTransactionsProps = {
    * подпись счёта в строках не показывается.
    */
   accounts: readonly Account[] | null
-  /** Показать автора — в семье больше одного человека. */
-  showAuthor: boolean
+  /** Текущий пользователь: у чужих операций показывается автор. */
+  currentUserId: string | undefined
   /**
    * Форма быстрого ввода есть на странице (desktop): пустое состояние ведёт к ней,
    * иначе — в окно быстрого ввода.
@@ -61,7 +61,7 @@ export function RecentTransactions({
   query,
   categoriesQuery,
   accounts,
-  showAuthor,
+  currentUserId,
   withForm,
 }: RecentTransactionsProps) {
   const t = useT()
@@ -198,7 +198,7 @@ export function RecentTransactions({
         today={today}
         accountNames={accountNames}
         categories={categories}
-        showAuthor={showAuthor}
+        currentUserId={currentUserId}
         onAction={onAction}
         opensDialog
         headingOrder={3}

@@ -225,10 +225,10 @@ export type FeedMock = {
 
 /**
  * Подменить API ленты вместе со справочниками: `GET /accounts`, `/categories`, `/currencies`,
- * `/transactions` (фильтры, курсор, итоги дней), `/transactions/summary`, `defaults`, создание,
- * правка, удаление и восстановление. Фильтры и итоги считаются так же, как на сервере
- * (docs/api.md → «Операции»), курсор — позиция последней строки, как в API. Регистрировать
- * после `mockSignedIn`: свой мок `GET /accounts` перекрывает умолчание.
+ * `/transactions` (фильтры, в т. ч. автор, курсор, итоги дней), `/transactions/summary`,
+ * `defaults`, создание, правка, удаление и восстановление. Фильтры и итоги считаются так же,
+ * как на сервере (docs/api.md → «Операции»), курсор — позиция последней строки, как в API.
+ * Регистрировать после `mockSignedIn`: свой мок `GET /accounts` перекрывает умолчание.
  */
 export async function mockFeedApi(
   page: Page,
@@ -265,6 +265,7 @@ export async function mockFeedApi(
     const kinds = params.getAll('kind')
     const accounts = params.getAll('accountId')
     const ids = params.getAll('categoryId')
+    const authors = params.getAll('authorId')
     // Категория верхнего уровня включает подкатегории.
     const withChildren = new Set([
       ...ids,
@@ -279,6 +280,7 @@ export async function mockFeedApi(
         accounts.includes(item.accountId ?? '') ||
         accounts.includes(item.toAccountId ?? '')) &&
       (!ids.length || withChildren.has(item.categoryId ?? '')) &&
+      (!authors.length || authors.includes(item.author?.id ?? '')) &&
       (!q || item.comment.toLowerCase().replaceAll('ё', 'е').includes(q))
   }
   // Порядок ленты: дата ↓, затем id ↓.
@@ -691,4 +693,260 @@ export const emptyCategoryReport: CategoryReportBody = {
   total: 0,
   items: [],
   missingRates: [],
+}
+
+// ——— Семья и приглашения ———
+
+/** Участник семьи (схема `FamilyMember` контракта). */
+export type FamilyMember = {
+  userId: string
+  name: string
+  email: string
+  role: 'owner' | 'member'
+  joinedAt: string
+}
+
+/** Действующее приглашение (схема `FamilyInvite`). */
+export type FamilyInvite = {
+  id: string
+  createdBy: { id: string; name: string } | null
+  createdAt: string
+  expiresAt: string
+}
+
+/** Второй участник семьи по умолчанию. */
+export const ivan: FamilyMember = {
+  userId: '01a1faf8-0000-7000-8000-0000000000b1',
+  name: 'Иван',
+  email: 'ivan@example.com',
+  role: 'member',
+  joinedAt: '2026-11-10T10:00:00Z',
+}
+
+/** Текущий пользователь (`meFixture`) как участник семьи. */
+export function meAsMember(role: FamilyMember['role'] = 'owner'): FamilyMember {
+  const { user } = meFixture()
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    role,
+    joinedAt: '2026-11-01T10:00:00Z',
+  }
+}
+
+/**
+ * `GET /family/members` — сам пользователь (`meFixture`, владелец) и Иван: фильтр
+ * «Чьи операции» в ленте и отчётах при `memberCount > 1`.
+ */
+export async function mockFamilyMembers(
+  page: Page,
+  members: FamilyMember[] = [meAsMember(), ivan],
+) {
+  await page.route(`**${API}/family/members`, (route) =>
+    route.fulfill({ json: { items: members } }),
+  )
+}
+
+/** Токен приглашения в адресе `/invite?token=…` по умолчанию. */
+export const INVITE_TOKEN = 'invite-token-0123456789abcdef'
+
+type FamilyHandlerKey =
+  'role' | 'remove' | 'leave' | 'createInvite' | 'revoke' | 'preview' | 'accept' | 'register'
+
+export type FamilyMock = {
+  /** Ответ `GET /me`; меняется после выхода, исключения, принятия приглашения. */
+  me: Me
+  members: FamilyMember[]
+  invites: FamilyInvite[]
+  /** Запросы к семье и приглашениям: метод, путь без `/api/v1`, тело. */
+  requests: { method: string; path: string; body: unknown }[]
+  /** Сколько раз запрашивали `GET /me`. */
+  meRequests: number
+  /** Ответить на следующий запрос этим обработчиком (вместо успеха); снимается после. */
+  fail: Partial<Record<FamilyHandlerKey, (route: Route) => Promise<void>>>
+  /** Задержка ответа, мс (двойной щелчок, индикатор). */
+  delay: Partial<Record<FamilyHandlerKey, number>>
+  /** Ответ `POST /invites/preview`. */
+  preview: { familyName: string; invitedBy: string | null; expiresAt: string }
+}
+
+/**
+ * Семья и приглашения: участники с ролями, исключение, выход, приглашения (создание, список,
+ * отзыв), публичный просмотр приглашения, принятие и регистрация по приглашению. Ставит
+ * и `mockSignedIn` (`/me` — из `api.me`); для гостя — `signedIn: false` (`/me` — 401, пока
+ * не прошла регистрация). Обработчики читают поля `api` при каждом запросе.
+ */
+export async function mockFamilyApi(
+  page: Page,
+  init: {
+    me?: Me
+    members?: FamilyMember[]
+    invites?: FamilyInvite[]
+    signedIn?: boolean
+  } = {},
+): Promise<FamilyMock> {
+  const members = init.members ?? [meAsMember('owner'), ivan]
+  const baseMe = init.me ?? meFixture()
+  const self = members.find((m) => m.userId === baseMe.user.id)
+  let signedIn = init.signedIn !== false
+  const api: FamilyMock = {
+    me: {
+      ...baseMe,
+      family: {
+        ...baseMe.family,
+        role: self?.role ?? baseMe.family.role,
+        memberCount: members.length,
+      },
+    },
+    members,
+    invites: init.invites ?? [],
+    requests: [],
+    meRequests: 0,
+    fail: {},
+    delay: {},
+    preview: { familyName: 'Семья', invitedBy: 'Анна', expiresAt: '2026-12-11T10:00:00Z' },
+  }
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const handle = async (key: FamilyHandlerKey, route: Route) => {
+    const request = route.request()
+    api.requests.push({
+      method: request.method(),
+      path: new URL(request.url()).pathname.replace(API, ''),
+      body: request.postData() ? request.postDataJSON() : null,
+    })
+    if (api.delay[key]) await wait(api.delay[key]!)
+    const fail = api.fail[key]
+    delete api.fail[key]
+    return fail
+  }
+  // Семья после выхода или исключения: новая, пустая, пользователь в ней — владелец.
+  const ownFamily = (): Me => ({
+    user: api.me.user,
+    family: {
+      id: '01a1faf8-0000-7000-8000-0000000000f2',
+      name: 'Семья',
+      role: 'owner',
+      memberCount: 1,
+    },
+  })
+
+  await mockSignedIn(page, () => api.me)
+  // После mockSignedIn: последний добавленный обработчик проверяется первым.
+  await page.route(`**${API}/me`, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    api.meRequests += 1
+    return signedIn ? route.fulfill({ json: api.me }) : problem(route, 401, 'unauthorized')
+  })
+  await page.route(`**${API}/family/members`, (route) =>
+    route.fulfill({ json: { items: api.members } }),
+  )
+  await page.route(`**${API}/family/members/*/role`, async (route) => {
+    const fail = await handle('role', route)
+    if (fail) return fail(route)
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
+    const { role } = route.request().postDataJSON() as { role: FamilyMember['role'] }
+    const member = api.members.find((m) => m.userId === id)
+    if (!member) return problem(route, 404, 'not_found')
+    api.members = api.members.map((m) => (m.userId === id ? { ...m, role } : m))
+    if (id === api.me.user.id) api.me = { ...api.me, family: { ...api.me.family, role } }
+    return route.fulfill({ json: { ...member, role } })
+  })
+  await page.route(`**${API}/family/members/*-*`, async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    const fail = await handle('remove', route)
+    if (fail) return fail(route)
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    if (!api.members.some((m) => m.userId === id)) return problem(route, 404, 'not_found')
+    api.members = api.members.filter((m) => m.userId !== id)
+    api.me = { ...api.me, family: { ...api.me.family, memberCount: api.members.length } }
+    return route.fulfill({ status: 204 })
+  })
+  await page.route(`**${API}/family/leave`, async (route) => {
+    const fail = await handle('leave', route)
+    if (fail) return fail(route)
+    api.me = ownFamily()
+    api.members = [meAsMember('owner')]
+    return route.fulfill({ json: api.me })
+  })
+  let inviteSeq = 0
+  await page.route(`**${API}/family/invites`, async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { items: api.invites } })
+    const fail = await handle('createInvite', route)
+    if (fail) return fail(route)
+    inviteSeq += 1
+    const id = `01a1faf8-0000-7000-8000-0000000001${String(inviteSeq).padStart(2, '0')}`
+    const expiresAt = '2026-12-11T10:00:00Z'
+    api.invites = [
+      ...api.invites,
+      {
+        id,
+        createdBy: { id: api.me.user.id, name: api.me.user.name },
+        createdAt: '2026-12-04T10:00:00Z',
+        expiresAt,
+      },
+    ]
+    return route.fulfill({
+      status: 201,
+      json: { id, url: `http://localhost:5173/invite?token=new-token-${inviteSeq}`, expiresAt },
+    })
+  })
+  await page.route(`**${API}/family/invites/*`, async (route) => {
+    const fail = await handle('revoke', route)
+    if (fail) return fail(route)
+    const id = new URL(route.request().url()).pathname.split('/').pop()
+    api.invites = api.invites.filter((i) => i.id !== id)
+    return route.fulfill({ status: 204 })
+  })
+  await page.route(`**${API}/invites/preview`, async (route) => {
+    const fail = await handle('preview', route)
+    if (fail) return fail(route)
+    return route.fulfill({ json: api.preview })
+  })
+  await page.route(`**${API}/invites/accept`, async (route) => {
+    const fail = await handle('accept', route)
+    if (fail) return fail(route)
+    api.me = {
+      user: api.me.user,
+      family: {
+        id: '01a1faf8-0000-7000-8000-0000000000f3',
+        name: api.preview.familyName,
+        role: 'member',
+        memberCount: 2,
+      },
+    }
+    return route.fulfill({ json: api.me })
+  })
+  await page.route(`**${API}/auth/register`, async (route) => {
+    const fail = await handle('register', route)
+    if (fail) return fail(route)
+    const body = route.request().postDataJSON() as { name: string; email: string }
+    api.me = {
+      user: {
+        id: '01a1faf8-0000-7000-8000-0000000000c1',
+        email: body.email,
+        name: body.name,
+        timezone: 'Europe/Moscow',
+        emailVerified: false,
+      },
+      family: {
+        id: '01a1faf8-0000-7000-8000-0000000000f3',
+        name: api.preview.familyName,
+        role: 'member',
+        memberCount: 2,
+      },
+    }
+    signedIn = true
+    return route.fulfill({ status: 201, json: api.me })
+  })
+  await page.route(`**${API}/auth/login`, async (route) => {
+    api.requests.push({
+      method: 'POST',
+      path: '/auth/login',
+      body: route.request().postDataJSON(),
+    })
+    signedIn = true
+    return route.fulfill({ json: api.me })
+  })
+  return api
 }

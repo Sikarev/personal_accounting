@@ -1,5 +1,11 @@
-import { NavLink, Paper, Text, ThemeIcon } from '@mantine/core'
-import { IconCategory, IconChevronRight, IconDownload, IconUserCircle } from '@tabler/icons-react'
+import { NavLink, Paper, ThemeIcon } from '@mantine/core'
+import {
+  IconCategory,
+  IconChevronRight,
+  IconDownload,
+  IconUserCircle,
+  IconUsers,
+} from '@tabler/icons-react'
 import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
@@ -9,10 +15,7 @@ import { icons } from '../../theme'
 // Тот же вид списка разделов, что на экране «Ещё».
 import classes from '../MorePage.module.css'
 
-/**
- * Меню настроек: «Профиль», «Категории» и «Данные». Семья появится на этапе 5 (roadmap) —
- * до тех пор их нет в списке, а не «мёртвые» ссылки.
- */
+/** Меню настроек: «Профиль», «Семья», «Категории» и «Данные». */
 export function SettingsPage() {
   const t = useT()
   const sections = [
@@ -21,6 +24,12 @@ export function SettingsPage() {
       label: t.profile.title,
       description: t.settings.profileDescription,
       icon: IconUserCircle,
+    },
+    {
+      to: paths.settingsFamily,
+      label: t.family.title,
+      description: t.settings.familyDescription,
+      icon: IconUsers,
     },
     {
       to: paths.settingsCategories,
@@ -69,9 +78,6 @@ export function SettingsPage() {
           />
         ))}
       </Paper>
-      <Text size="sm" c="dimmed" mt="md">
-        {t.settings.comingSoon}
-      </Text>
     </>
   )
 }

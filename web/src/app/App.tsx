@@ -21,8 +21,8 @@ import { paths } from './navigation'
 // «Счета» и «Категории» — с перетаскиванием (@dnd-kit) и формами, «Операции» — с лентой
 // и фильтрами, «Отчёты» — с библиотекой графиков (@mantine/charts и recharts — только
 // в чанке отчётов), «Данные» — редкий экран экспорта, «Профиль» — с формами и списком
-// часовых поясов. Загрузку и ошибку загрузки чанка обрабатывает RouteBoundary — для всех
-// ленивых экранов сразу, свой Suspense не нужен.
+// часовых поясов, «Семья» — участники и приглашения. Загрузку и ошибку загрузки чанка
+// обрабатывает RouteBoundary — для всех ленивых экранов сразу, свой Suspense не нужен.
 const AccountsPage = lazy(() =>
   import('../pages/accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
@@ -31,6 +31,13 @@ const CategoriesPage = lazy(() =>
 )
 const DataPage = lazy(() =>
   import('../pages/settings/DataPage').then((m) => ({ default: m.DataPage })),
+)
+// Экран приглашения открывают редко и по ссылке — отдельным чанком, хоть он и публичный.
+const InvitePage = lazy(() =>
+  import('../pages/invite/InvitePage').then((m) => ({ default: m.InvitePage })),
+)
+const FamilyPage = lazy(() =>
+  import('../pages/settings/FamilyPage').then((m) => ({ default: m.FamilyPage })),
 )
 const ProfilePage = lazy(() =>
   import('../pages/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
@@ -64,6 +71,11 @@ export function App() {
       <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
       <Route path={paths.verifyEmail} element={<VerifyEmailPage />} />
       <Route path={paths.confirmEmail} element={<ConfirmEmailPage />} />
+      {/* Приглашение открывают и гость, и вошедший — экран сам решает, что предложить.
+          RouteBoundary — загрузка и ошибка загрузки ленивого чанка. */}
+      <Route element={<RouteBoundary />}>
+        <Route path={paths.invite} element={<InvitePage />} />
+      </Route>
       <Route path={paths.legalPrivacy} element={<LegalPage doc="privacy" />} />
       <Route path={paths.legalTerms} element={<LegalPage doc="terms" />} />
 
@@ -81,6 +93,7 @@ export function App() {
             <Route path={paths.settings} element={<SettingsPage />} />
             <Route path={paths.settingsCategories} element={<CategoriesPage />} />
             <Route path={paths.settingsData} element={<DataPage />} />
+            <Route path={paths.settingsFamily} element={<FamilyPage />} />
             <Route path={paths.settingsProfile} element={<ProfilePage />} />
             <Route path={paths.more} element={<MorePage />} />
             <Route path="*" element={<NotFoundPage />} />

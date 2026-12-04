@@ -194,11 +194,29 @@ export const HugeAmount: Story = {
   },
 }
 
-/** Автор — только когда в семье больше одного человека. */
+/** Операцию внёс другой участник семьи — его имя перед комментарием. */
 export const WithAuthor: Story = {
   args: {
     transaction: tx({ comment: 'Кофе', amount: 25_000 }),
-    showAuthor: true,
+    currentUserId: 'u2',
+    actions: menu,
+  },
+}
+
+/** Своя операция — без подписи автора, даже в семье из нескольких человек. */
+export const OwnTransaction: Story = {
+  args: {
+    transaction: tx({ comment: 'Кофе', amount: 25_000 }),
+    currentUserId: 'u1',
+    actions: menu,
+  },
+}
+
+/** Автор удалил аккаунт — «Удалённый участник». */
+export const DeletedAuthor: Story = {
+  args: {
+    transaction: tx({ comment: 'Кофе', amount: 25_000, author: null }),
+    currentUserId: 'u1',
     actions: menu,
   },
 }

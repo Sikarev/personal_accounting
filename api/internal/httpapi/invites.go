@@ -42,7 +42,9 @@ func invalidInviteToken(field string) *problem.Problem {
 func (s *server) CreateFamilyInvite(ctx context.Context, _ oapi.CreateFamilyInviteRequestObject) (oapi.CreateFamilyInviteResponseObject, error) {
 	p := currentUser(ctx)
 	now := s.now()
-	expires := now.Add(inviteTTL)
+	// До микросекунд, как хранит Postgres: иначе срок в ответе на создание
+	// отличался бы от срока в списке и в просмотре.
+	expires := now.Add(inviteTTL).Truncate(time.Microsecond)
 	token, hash := auth.NewToken()
 	var id uuid.UUID
 	// Под блокировкой состава семьи: проверка роли и лимита активных

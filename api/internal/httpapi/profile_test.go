@@ -620,6 +620,44 @@ func TestDeleteMeOwnershipRace(t *testing.T) {
 	}
 }
 
+// Удаление аккаунта одновременно с корректировкой и удалением операции на
+// его личном счёте (из другой сессии): без общей первой блокировки категорий
+// это была взаимоблокировка (500). Теперь — без 500: корректировка либо
+// успевает до удаления, либо получает 404/401.
+func TestDeleteMeConcurrentPersonalWrites(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	for range 5 {
+		owner := e.newUser(t)
+		member := e.addMember(t, owner)
+		private := e.createAccount(t, member, accountBody("Личный", "private", 1000))["id"].(string)
+		txID := e.createTxID(t, member, expenseReq(private, e.catID(t, owner.familyID, "expense", "Продукты"), 100, day1))
+
+		codes := make([]int, 3)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			codes[0] = e.send(http.MethodDelete, "/api/v1/me", passwordBody(testPassword), withCookie(member.cookie)).Code
+		})
+		wg.Go(func() {
+			codes[1] = e.as(member, http.MethodPost, "/accounts/"+private+"/adjust-balance", `{"balance":5000}`).Code
+		})
+		wg.Go(func() {
+			codes[2] = e.as(member, http.MethodDelete, "/transactions/"+txID, "").Code
+		})
+		wg.Wait()
+		if codes[0] != http.StatusNoContent {
+			t.Fatalf("удаление аккаунта: %v", codes)
+		}
+		for _, c := range codes[1:] {
+			if c >= 500 {
+				t.Fatalf("запись на личном счёте: %v", codes)
+			}
+		}
+		if n := queryInt(t, e.pool, `SELECT count(*) FROM accounts WHERE id = $1`, private); n != 0 {
+			t.Fatalf("личный счёт остался: %v", codes)
+		}
+	}
+}
+
 // Участник без переводов: категории «Перевод …» не создаются.
 func TestDeleteMeMemberWithoutTransfers(t *testing.T) {
 	e := newAuthEnv(t, Options{})

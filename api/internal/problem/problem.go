@@ -56,6 +56,22 @@ const (
 	// он и так один в своей семье. Отдельный код, а не last_owner, — у клиента
 	// разный текст: «назначьте владельца» и «вы и так один».
 	CodeSoleMember = "sole_member"
+
+	// Приглашения. CodeEmailNotVerified (403) — создавать приглашения можно
+	// только с подтверждённым e-mail (решение этапа 1: неподтверждённый адрес
+	// ограничивает только приглашения).
+	CodeEmailNotVerified = "email_not_verified"
+	// CodeTooManyInvites (409) — в семье уже 20 активных приглашений: запрос
+	// корректен, но в текущем состоянии невозможен — сначала отозвать лишние.
+	CodeTooManyInvites = "too_many_invites"
+	// CodeAlreadyMember (409) — приглашение в семью, где пользователь уже состоит.
+	CodeAlreadyMember = "already_member"
+	// CodeNotSoleMember (409) — принять приглашение может только единственный
+	// участник своей семьи (решение Q1), остальным — сначала выйти.
+	CodeNotSoleMember = "not_sole_member"
+	// CodeFamilyHasData (409) — в семье есть счета или операции, а удаление
+	// не подтверждено (confirmDataLoss).
+	CodeFamilyHasData = "family_has_data"
 )
 
 // Problem — тело ответа с ошибкой. Поля соответствуют схеме Problem в openapi.yaml.

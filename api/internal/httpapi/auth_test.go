@@ -593,6 +593,10 @@ func TestContractSecurity(t *testing.T) {
 		// Семья — только для вошедших.
 		"listFamilyMembers": false, "setFamilyMemberRole": false, "removeFamilyMember": false,
 		"leaveFamily": false,
+		// Приглашения: экран «Вас приглашают в семью…» открывают без входа;
+		// принять — только вошедшим (новый пользователь — через register).
+		"listFamilyInvites": false, "createFamilyInvite": false, "revokeFamilyInvite": false,
+		"previewInvite": true, "acceptInvite": false,
 		// Экспорт — только для вошедших.
 		"exportTransactions": false, "exportAll": false,
 	}

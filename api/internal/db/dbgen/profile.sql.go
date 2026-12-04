@@ -53,18 +53,6 @@ func (q *Queries) DeleteAllEmailTokens(ctx context.Context, userID uuid.UUID) er
 	return err
 }
 
-const deleteFamily = `-- name: DeleteFamily :exec
-DELETE FROM families
-WHERE id = $1
-`
-
-// Каскадом удаляет всё семейное: участников, счета, категории, операции,
-// журнал, приглашения.
-func (q *Queries) DeleteFamily(ctx context.Context, familyID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteFamily, familyID)
-	return err
-}
-
 const deleteOtherSessions = `-- name: DeleteOtherSessions :exec
 DELETE FROM sessions
 WHERE user_id = $1 AND token_hash <> $2
@@ -309,29 +297,6 @@ FOR UPDATE
 // упал бы на внешнем ключе accounts.owner_user_id.
 func (q *Queries) LockUser(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockUser, userID)
-	return err
-}
-
-const revokeUserInvites = `-- name: RevokeUserInvites :exec
-UPDATE family_invites
-SET revoked_at = $1::timestamptz
-WHERE family_id = $2
-  AND created_by = $3::uuid
-  AND used_at IS NULL
-  AND revoked_at IS NULL
-`
-
-type RevokeUserInvitesParams struct {
-	Now      time.Time
-	FamilyID uuid.UUID
-	UserID   uuid.UUID
-}
-
-// Действующие приглашения, созданные пользователем, отзываются: после его
-// удаления created_by станет NULL, а приглашение осталось бы действующим
-// без автора (как при выходе, исключении и понижении).
-func (q *Queries) RevokeUserInvites(ctx context.Context, arg RevokeUserInvitesParams) error {
-	_, err := q.db.Exec(ctx, revokeUserInvites, arg.Now, arg.FamilyID, arg.UserID)
 	return err
 }
 

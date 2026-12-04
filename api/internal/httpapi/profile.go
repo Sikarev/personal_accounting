@@ -332,7 +332,7 @@ func (s *server) deleteAccount(ctx context.Context, p Principal) error {
 	// (в удалённой семье единственного участника отзывать уже нечего).
 	now := s.now()
 	for _, f := range families {
-		if err := q.RevokeUserInvites(ctx, dbgen.RevokeUserInvitesParams{Now: now, FamilyID: f, UserID: p.UserID}); err != nil {
+		if err := q.RevokeInvitesOfMember(ctx, dbgen.RevokeInvitesOfMemberParams{Now: now, FamilyID: f, UserID: p.UserID}); err != nil {
 			return fmt.Errorf("revoke invites: %w", err)
 		}
 	}

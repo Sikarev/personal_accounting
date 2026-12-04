@@ -61,7 +61,7 @@ cd web && pnpm install && pnpm dev
 
 Откроется экран входа: зарегистрируйся (письмо подтверждения придёт в Mailpit, см. ниже) — и попадёшь в приложение.
 
-API на другом порту (например, во втором worktree, где :8080 занят) — адрес для прокси задаёт `API_PROXY_TARGET`, а `APP_BASE_URL` API должен указывать на этот dev-сервер, иначе ссылки из писем уведут на чужой фронт:
+API на другом порту (например, во втором worktree, где :8080 занят) — адрес для прокси задаёт `API_PROXY_TARGET`, а `APP_BASE_URL` API должен указывать на этот dev-сервер, иначе ссылки из писем и приглашения уведут на чужой фронт:
 
 ```bash
 cd api && API_ADDR=:8091 APP_BASE_URL=http://localhost:5191 go run ./cmd/api
@@ -115,7 +115,7 @@ cd web && pnpm dev --host   # Vite покажет адрес Network: http://192
 | `COOKIE_SECURE` | `true` в production, `false` в development | флаг `Secure` у cookie сессии; в production без HTTPS вход не заработает |
 | `TRUSTED_PROXIES` | пусто | CIDR или IP обратных прокси через запятую; только им API верит в `X-Forwarded-For` |
 | `CSRF_TRUSTED_ORIGINS` | пусто | origin через запятую, с которых разрешены запросы, меняющие данные (нужен, только если фронт на другом origin) |
-| `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email?token=…`) |
+| `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email?token=…`) и ссылки-приглашения в семью (`/invite?token=…`) |
 | `SMTP_HOST`, `SMTP_PORT` | `localhost`, `1025` (Mailpit) | SMTP-сервер для писем; STARTTLS включается, если сервер его предлагает |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | пусто | логин SMTP; пустой — без входа. С логином нужен TLS (STARTTLS): по открытому соединению `net/smtp` пароль не передаст (кроме localhost) |
 | `MAIL_FROM` | `Домашняя бухгалтерия <no-reply@localhost>` | отправитель писем |

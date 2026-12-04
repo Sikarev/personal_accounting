@@ -122,26 +122,10 @@ WHERE l.family_id = @family_id
   AND l.entity_type = 'transaction'
   AND l.entity_id IN (SELECT id FROM deleted);
 
--- name: RevokeUserInvites :exec
--- Действующие приглашения, созданные пользователем, отзываются: после его
--- удаления created_by станет NULL, а приглашение осталось бы действующим
--- без автора (как при выходе, исключении и понижении).
-UPDATE family_invites
-SET revoked_at = @now::timestamptz
-WHERE family_id = @family_id
-  AND created_by = @user_id::uuid
-  AND used_at IS NULL
-  AND revoked_at IS NULL;
-
 -- name: DeletePersonalAccounts :exec
 DELETE FROM accounts
 WHERE family_id = @family_id AND owner_user_id = @user_id::uuid;
 
--- name: DeleteFamily :exec
--- Каскадом удаляет всё семейное: участников, счета, категории, операции,
--- журнал, приглашения.
-DELETE FROM families
-WHERE id = @family_id;
 
 -- name: DeleteUser :exec
 -- Каскадом — сессии, токены писем, членство, внешние входы; created_by

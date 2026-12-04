@@ -34,6 +34,7 @@ import type {
 } from '@tanstack/react-query'
 
 import type {
+  AcceptInviteRequest,
   Account,
   AccountList,
   AdjustBalanceRequest,
@@ -48,12 +49,15 @@ import type {
   DeleteMeRequest,
   EmailChangeRequest,
   ExportTransactionsParams,
+  FamilyInviteCreated,
+  FamilyInviteList,
   FamilyMember,
   FamilyMemberList,
   GetBalanceReportParams,
   GetCategoryReportParams,
   GetMonthlyReportParams,
   GetTransactionsSummaryParams,
+  InvitePreview,
   ListTransactionsParams,
   LoginRequest,
   Me,
@@ -63,6 +67,7 @@ import type {
   PasswordChangeRequest,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
+  PreviewInviteRequest,
   ProblemResponse,
   RegisterRequest,
   ReorderAccountsRequest,
@@ -261,9 +266,15 @@ export const getRegisterUrl = () => {
  * Создаёт пользователя, его семью (роль `owner`) с категориями по умолчанию,
  * отмечает согласие с документами и сразу открывает сессию.
  *
+ * С `inviteToken` (токен из ссылки-приглашения) своя семья не создаётся:
+ * пользователь сразу становится member семьи приглашения, приглашение
+ * погашается в той же транзакции.
+ *
  * E-mail сервер обрезает от пробелов и приводит к нижнему регистру.
  * Ошибки: 422 `validation_failed` (в т. ч. `email_taken` у поля `email`,
- * неизвестный часовой пояс у поля `timezone`), 429 `too_many_requests`.
+ * неизвестный часовой пояс у поля `timezone`, `invalid_token` у поля
+ * `inviteToken` — приглашение недействительно, пользователь не создаётся),
+ * 429 `too_many_requests`.
  * @summary Регистрация по e-mail и паролю
  */
 export const register = async (
@@ -325,9 +336,15 @@ export type RegisterMutationVariables = { data: RegisterRequest }
  * Создаёт пользователя, его семью (роль `owner`) с категориями по умолчанию,
  * отмечает согласие с документами и сразу открывает сессию.
  *
+ * С `inviteToken` (токен из ссылки-приглашения) своя семья не создаётся:
+ * пользователь сразу становится member семьи приглашения, приглашение
+ * погашается в той же транзакции.
+ *
  * E-mail сервер обрезает от пробелов и приводит к нижнему регистру.
  * Ошибки: 422 `validation_failed` (в т. ч. `email_taken` у поля `email`,
- * неизвестный часовой пояс у поля `timezone`), 429 `too_many_requests`.
+ * неизвестный часовой пояс у поля `timezone`, `invalid_token` у поля
+ * `inviteToken` — приглашение недействительно, пользователь не создаётся),
+ * 429 `too_many_requests`.
  * @summary Регистрация по e-mail и паролю
  */
 export const useRegister = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -5196,6 +5213,515 @@ export const useLeaveFamily = <TError = ErrorType<ProblemResponse>, TContext = u
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof leaveFamily>>, TError, void, TContext> => {
   return useMutation(getLeaveFamilyMutationOptions(options), queryClient)
+}
+
+export const getListFamilyInvitesUrl = () => {
+  return `/api/v1/family/invites`
+}
+
+/**
+ * Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+ * не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+ * при создании. Порядок — новые первыми.
+ * @summary Активные приглашения семьи
+ */
+export const listFamilyInvites = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<FamilyInviteList> => {
+  return apiFetch<FamilyInviteList>(getListFamilyInvitesUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListFamilyInvitesQueryKey = () => {
+  return [`/api/v1/family/invites`] as const
+}
+
+export const getListFamilyInvitesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFamilyInvites>>,
+  TError = ErrorType<ProblemResponse>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFamilyInvites>>, TError, TData>>
+  request?: SecondParameter<typeof apiFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListFamilyInvitesQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFamilyInvites>>> = ({ signal }) =>
+    listFamilyInvites({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFamilyInvites>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListFamilyInvitesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFamilyInvites>>
+>
+export type ListFamilyInvitesQueryError = ErrorType<ProblemResponse>
+
+/**
+ * Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+ * не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+ * при создании. Порядок — новые первыми.
+ * @summary Активные приглашения семьи
+ */
+export function useListFamilyInvites<
+  TData = Awaited<ReturnType<typeof listFamilyInvites>>,
+  TError = ErrorType<ProblemResponse>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFamilyInvites>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFamilyInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listFamilyInvites>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+ * не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+ * при создании. Порядок — новые первыми.
+ * @summary Активные приглашения семьи
+ */
+export function useListFamilyInvites<
+  TData = Awaited<ReturnType<typeof listFamilyInvites>>,
+  TError = ErrorType<ProblemResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFamilyInvites>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFamilyInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listFamilyInvites>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+ * не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+ * при создании. Порядок — новые первыми.
+ * @summary Активные приглашения семьи
+ */
+export function useListFamilyInvites<
+  TData = Awaited<ReturnType<typeof listFamilyInvites>>,
+  TError = ErrorType<ProblemResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFamilyInvites>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+ * не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+ * при создании. Порядок — новые первыми.
+ * @summary Активные приглашения семьи
+ */
+export function useListFamilyInvites<
+  TData = Awaited<ReturnType<typeof listFamilyInvites>>,
+  TError = ErrorType<ProblemResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listFamilyInvites>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFamilyInvitesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateFamilyInviteUrl = () => {
+  return `/api/v1/family/invites`
+}
+
+/**
+ * Только для owner (иначе 403 `not_owner`) с подтверждённым e-mail (иначе
+ * 403 `email_not_verified`). Ссылка одноразовая, действует 7 дней; токен в
+ * ней отдаётся только в этом ответе (в БД — SHA-256). Писем сервер не
+ * отправляет — ссылку владелец пересылает сам.
+ * Не больше 20 активных приглашений на семью (409 `too_many_invites`) и 30
+ * созданных одним пользователем в семье за сутки (429 `too_many_requests`).
+ * @summary Создать ссылку-приглашение
+ */
+export const createFamilyInvite = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<FamilyInviteCreated> => {
+  return apiFetch<FamilyInviteCreated>(getCreateFamilyInviteUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getCreateFamilyInviteMutationKey = () => ['createFamilyInvite'] as const
+
+export const getCreateFamilyInviteMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createFamilyInvite>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<Awaited<ReturnType<typeof createFamilyInvite>>, TError, void, TContext> => {
+  const mutationKey = getCreateFamilyInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFamilyInvite>>, void> = () => {
+    return createFamilyInvite(requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateFamilyInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createFamilyInvite>>
+>
+
+export type CreateFamilyInviteMutationError = ErrorType<ProblemResponse>
+
+/**
+ * Только для owner (иначе 403 `not_owner`) с подтверждённым e-mail (иначе
+ * 403 `email_not_verified`). Ссылка одноразовая, действует 7 дней; токен в
+ * ней отдаётся только в этом ответе (в БД — SHA-256). Писем сервер не
+ * отправляет — ссылку владелец пересылает сам.
+ * Не больше 20 активных приглашений на семью (409 `too_many_invites`) и 30
+ * созданных одним пользователем в семье за сутки (429 `too_many_requests`).
+ * @summary Создать ссылку-приглашение
+ */
+export const useCreateFamilyInvite = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createFamilyInvite>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof createFamilyInvite>>, TError, void, TContext> => {
+  return useMutation(getCreateFamilyInviteMutationOptions(options), queryClient)
+}
+
+export const getRevokeFamilyInviteUrl = (inviteId: string) => {
+  return `/api/v1/family/invites/${inviteId}`
+}
+
+/**
+ * Только для owner (иначе 403 `not_owner`). Идемпотентно: отозванное,
+ * использованное или истекшее приглашение — тоже 204 (использованное не
+ * меняется). Приглашение другой семьи и несуществующее — 404.
+ * @summary Отозвать приглашение
+ */
+export const revokeFamilyInvite = async (
+  inviteId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getRevokeFamilyInviteUrl(inviteId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getRevokeFamilyInviteMutationKey = () => ['revokeFamilyInvite'] as const
+
+export const getRevokeFamilyInviteMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revokeFamilyInvite>>,
+    TError,
+    RevokeFamilyInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revokeFamilyInvite>>,
+  TError,
+  RevokeFamilyInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRevokeFamilyInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revokeFamilyInvite>>,
+    RevokeFamilyInviteMutationVariables
+  > = (props) => {
+    const { inviteId } = props ?? {}
+
+    return revokeFamilyInvite(inviteId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RevokeFamilyInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof revokeFamilyInvite>>
+>
+
+export type RevokeFamilyInviteMutationError = ErrorType<ProblemResponse>
+export type RevokeFamilyInviteMutationVariables = { inviteId: string }
+
+/**
+ * Только для owner (иначе 403 `not_owner`). Идемпотентно: отозванное,
+ * использованное или истекшее приглашение — тоже 204 (использованное не
+ * меняется). Приглашение другой семьи и несуществующее — 404.
+ * @summary Отозвать приглашение
+ */
+export const useRevokeFamilyInvite = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof revokeFamilyInvite>>,
+      TError,
+      RevokeFamilyInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof revokeFamilyInvite>>,
+  TError,
+  RevokeFamilyInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(getRevokeFamilyInviteMutationOptions(options), queryClient)
+}
+
+export const getPreviewInviteUrl = () => {
+  return `/api/v1/invites/preview`
+}
+
+/**
+ * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+ * Ничего не меняет; POST, а не GET, — чтобы действующий токен не попадал
+ * в адрес запроса и access-логи прокси (как у `verifyEmail`).
+ * Неизвестный, использованный, отозванный и истекший токен — одинаково
+ * 422 `validation_failed` с ошибкой `invalid_token` у поля `token`
+ * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
+ * (общий с `acceptInvite`).
+ * @summary Куда приглашает ссылка
+ */
+export const previewInvite = async (
+  previewInviteRequest: PreviewInviteRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<InvitePreview> => {
+  return apiFetch<InvitePreview>(getPreviewInviteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(previewInviteRequest),
+  })
+}
+
+export const getPreviewInviteMutationKey = () => ['previewInvite'] as const
+
+export const getPreviewInviteMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewInvite>>,
+    TError,
+    PreviewInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewInvite>>,
+  TError,
+  PreviewInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewInvite>>,
+    PreviewInviteMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return previewInvite(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type PreviewInviteMutationResult = NonNullable<Awaited<ReturnType<typeof previewInvite>>>
+export type PreviewInviteMutationBody = PreviewInviteRequest
+export type PreviewInviteMutationError = ErrorType<ProblemResponse>
+export type PreviewInviteMutationVariables = { data: PreviewInviteRequest }
+
+/**
+ * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+ * Ничего не меняет; POST, а не GET, — чтобы действующий токен не попадал
+ * в адрес запроса и access-логи прокси (как у `verifyEmail`).
+ * Неизвестный, использованный, отозванный и истекший токен — одинаково
+ * 422 `validation_failed` с ошибкой `invalid_token` у поля `token`
+ * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
+ * (общий с `acceptInvite`).
+ * @summary Куда приглашает ссылка
+ */
+export const usePreviewInvite = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewInvite>>,
+      TError,
+      PreviewInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewInvite>>,
+  TError,
+  PreviewInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(getPreviewInviteMutationOptions(options), queryClient)
+}
+
+export const getAcceptInviteUrl = () => {
+  return `/api/v1/invites/accept`
+}
+
+/**
+ * Пользователь переходит в семью приглашения с ролью member, его прежняя
+ * семья удаляется целиком (решение Q1). Проверки по порядку: недействительный
+ * токен — 422 `invalid_token` у поля `token`; уже участник этой семьи —
+ * 409 `already_member`; в его семье есть другие участники — 409
+ * `not_sole_member` (сначала выйти); в его семье есть счета или операции,
+ * а `confirmDataLoss` не `true` — 409 `family_has_data` (клиент предлагает
+ * экспорт и подтверждение). Лимиты: 20 запросов в минуту с IP (общий
+ * с `previewInvite`) и 20 в час на пользователя (429 `too_many_requests`).
+ * @summary Принять приглашение существующим аккаунтом
+ */
+export const acceptInvite = async (
+  acceptInviteRequest: AcceptInviteRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<Me> => {
+  return apiFetch<Me>(getAcceptInviteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptInviteRequest),
+  })
+}
+
+export const getAcceptInviteMutationKey = () => ['acceptInvite'] as const
+
+export const getAcceptInviteMutationOptions = <
+  TError = ErrorType<ProblemResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    TError,
+    AcceptInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  AcceptInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAcceptInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    AcceptInviteMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return acceptInvite(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type AcceptInviteMutationResult = NonNullable<Awaited<ReturnType<typeof acceptInvite>>>
+export type AcceptInviteMutationBody = AcceptInviteRequest
+export type AcceptInviteMutationError = ErrorType<ProblemResponse>
+export type AcceptInviteMutationVariables = { data: AcceptInviteRequest }
+
+/**
+ * Пользователь переходит в семью приглашения с ролью member, его прежняя
+ * семья удаляется целиком (решение Q1). Проверки по порядку: недействительный
+ * токен — 422 `invalid_token` у поля `token`; уже участник этой семьи —
+ * 409 `already_member`; в его семье есть другие участники — 409
+ * `not_sole_member` (сначала выйти); в его семье есть счета или операции,
+ * а `confirmDataLoss` не `true` — 409 `family_has_data` (клиент предлагает
+ * экспорт и подтверждение). Лимиты: 20 запросов в минуту с IP (общий
+ * с `previewInvite`) и 20 в час на пользователя (429 `too_many_requests`).
+ * @summary Принять приглашение существующим аккаунтом
+ */
+export const useAcceptInvite = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof acceptInvite>>,
+      TError,
+      AcceptInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  AcceptInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(getAcceptInviteMutationOptions(options), queryClient)
 }
 
 export const getExportTransactionsUrl = (params?: ExportTransactionsParams) => {

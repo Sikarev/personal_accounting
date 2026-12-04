@@ -42,6 +42,8 @@ type server struct {
 	emailChanges *ratelimit.Limiter
 	// exportAllPerUser — полные выгрузки (GET /export/all) одного пользователя.
 	exportAllPerUser *ratelimit.Limiter
+	// inviteAcceptPerUser — попытки принять приглашение одним пользователем.
+	inviteAcceptPerUser *ratelimit.Limiter
 	// exportGate — одновременные выгрузки (всего и по пользователю), см. export.go.
 	exportGate         *exportGate
 	exportWriteTimeout time.Duration
@@ -63,22 +65,23 @@ func newServer(pool *pgxpool.Pool, opts Options) *server {
 		exportSlots = int(pool.Config().MaxConns) / 2
 	}
 	return &server{
-		pool:               pool,
-		q:                  dbgen.New(pool),
-		now:                opts.Now,
-		cookieSecure:       opts.CookieSecure,
-		mail:               opts.Mail,
-		appBaseURL:         opts.AppBaseURL,
-		loginAttempts:      ratelimit.New(opts.Limits.LoginPerEmailIP, opts.Now),
-		loginFailures:      ratelimit.New(opts.Limits.LoginFailuresPerEmail, opts.Now),
-		resetPerEmail:      ratelimit.New(opts.Limits.PasswordResetPerEmail, opts.Now),
-		resendPerMinute:    ratelimit.New(opts.Limits.ResendPerMinute, opts.Now),
-		resendPerHour:      ratelimit.New(opts.Limits.ResendPerHour, opts.Now),
-		exportAllPerUser:   ratelimit.New(opts.Limits.ExportAllPerUser, opts.Now),
-		exportGate:         newExportGate(exportSlots),
-		exportWriteTimeout: opts.ExportWriteTimeout,
-		passwordChecks:     ratelimit.New(opts.Limits.PasswordCheckPerUser, opts.Now),
-		emailChanges:       ratelimit.New(opts.Limits.EmailChangePerUser, opts.Now),
-		dummyHash:          auth.HashPassword("dummy password for timing equalization"),
+		pool:                pool,
+		q:                   dbgen.New(pool),
+		now:                 opts.Now,
+		cookieSecure:        opts.CookieSecure,
+		mail:                opts.Mail,
+		appBaseURL:          opts.AppBaseURL,
+		loginAttempts:       ratelimit.New(opts.Limits.LoginPerEmailIP, opts.Now),
+		loginFailures:       ratelimit.New(opts.Limits.LoginFailuresPerEmail, opts.Now),
+		resetPerEmail:       ratelimit.New(opts.Limits.PasswordResetPerEmail, opts.Now),
+		resendPerMinute:     ratelimit.New(opts.Limits.ResendPerMinute, opts.Now),
+		resendPerHour:       ratelimit.New(opts.Limits.ResendPerHour, opts.Now),
+		exportAllPerUser:    ratelimit.New(opts.Limits.ExportAllPerUser, opts.Now),
+		inviteAcceptPerUser: ratelimit.New(opts.Limits.InviteAcceptPerUser, opts.Now),
+		exportGate:          newExportGate(exportSlots),
+		exportWriteTimeout:  opts.ExportWriteTimeout,
+		passwordChecks:      ratelimit.New(opts.Limits.PasswordCheckPerUser, opts.Now),
+		emailChanges:        ratelimit.New(opts.Limits.EmailChangePerUser, opts.Now),
+		dummyHash:           auth.HashPassword("dummy password for timing equalization"),
 	}
 }

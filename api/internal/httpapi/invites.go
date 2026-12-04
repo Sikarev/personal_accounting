@@ -132,7 +132,7 @@ func (s *server) RevokeFamilyInvite(ctx context.Context, req oapi.RevokeFamilyIn
 }
 
 func (s *server) PreviewInvite(ctx context.Context, req oapi.PreviewInviteRequestObject) (oapi.PreviewInviteResponseObject, error) {
-	inv, err := s.q.GetActiveInvite(ctx, dbgen.GetActiveInviteParams{TokenHash: auth.HashToken(req.Params.Token), Now: s.now()})
+	inv, err := s.q.GetActiveInvite(ctx, dbgen.GetActiveInviteParams{TokenHash: auth.HashToken(req.Body.Token), Now: s.now()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, invalidInviteToken("token")
 	}

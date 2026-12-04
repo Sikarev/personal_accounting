@@ -15,6 +15,6 @@
  */
 import type { InviteToken } from './inviteToken'
 
-export type PreviewInviteParams = {
+export interface PreviewInviteRequest {
   token: InviteToken
 }

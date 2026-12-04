@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"personal-accounting/api/internal/oapi"
 	"personal-accounting/api/internal/problem"
@@ -25,6 +26,26 @@ import (
 // запросов, которые клиент отменил сам. Клиент его уже не увидит; он нужен,
 // чтобы такие запросы в логе не выглядели как 500.
 const statusClientClosedRequest = 499
+
+// familyFKeys — внешние ключи доменных таблиц на families (имена по
+// умолчанию из 00001_init.sql).
+var familyFKeys = map[string]bool{
+	"accounts_family_id_fkey":       true,
+	"transactions_family_id_fkey":   true,
+	"categories_family_id_fkey":     true,
+	"audit_log_family_id_fkey":      true,
+	"family_invites_family_id_fkey": true,
+}
+
+// isFamilyGone — запись в семью, которую удалили, пока запрос шёл: её
+// единственный участник принял приглашение в другую семью (или удалил
+// аккаунт), а этот запрос ждал блокировки строки families и после удаления
+// не прошёл проверку внешнего ключа. Для клиента семьи больше нет — 404,
+// а не 500: ошибки сервера здесь нет.
+func isFamilyGone(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation && familyFKeys[pgErr.ConstraintName]
+}
 
 func notFound(w http.ResponseWriter, _ *http.Request) {
 	problem.Write(w, problem.NotFound("Адрес не найден."))
@@ -138,6 +159,10 @@ func responseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.R
 		var p *problem.Problem
 		if errors.As(err, &p) && p.Status < http.StatusInternalServerError {
 			problem.Write(w, p)
+			return
+		}
+		if isFamilyGone(err) {
+			problem.Write(w, problem.NotFound("Семья не найдена."))
 			return
 		}
 		attrs := []slog.Attr{

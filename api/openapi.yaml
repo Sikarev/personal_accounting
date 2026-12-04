@@ -1045,23 +1045,25 @@ paths:
           $ref: "#/components/responses/Problem"
 
   /invites/preview:
-    get:
+    post:
       operationId: previewInvite
       summary: Куда приглашает ссылка
       description: |
         Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+        Ничего не меняет; POST, а не GET, — чтобы действующий токен не попадал
+        в адрес запроса и access-логи прокси (как у `verifyEmail`).
         Неизвестный, использованный, отозванный и истекший токен — одинаково
-        422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
+        422 `validation_failed` с ошибкой `invalid_token` у поля `token`
         (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
         (общий с `acceptInvite`).
       tags: [family]
       security: []
-      parameters:
-        - name: token
-          in: query
-          required: true
-          schema:
-            $ref: "#/components/schemas/InviteToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewInviteRequest"
       responses:
         "200":
           description: Семья и кто приглашает.
@@ -1543,8 +1545,9 @@ components:
       maxLength: 256
       description: |
         Токен из ссылки в письме (параметр `token`), передаётся как есть.
-        Формат не проверяется схемой: любой неподходящий токен — ошибка
-        `invalid_token` у поля `token`.
+        Схема проверяет только длину (пустой — `too_short`, длиннее 256 —
+        `too_long`); любой другой неподходящий токен — ошибка `invalid_token`
+        у поля `token`.
 
     FamilyRole:
       type: string
@@ -2346,7 +2349,16 @@ components:
       maxLength: 256
       description: |
         Токен из ссылки-приглашения (параметр `token`), передаётся как есть.
-        Формат схемой не проверяется: любой неподходящий токен — ошибка `invalid_token`.
+        Схема проверяет только длину (пустой — `too_short`, длиннее 256 —
+        `too_long`); любой другой неподходящий токен — ошибка `invalid_token`.
+
+    PreviewInviteRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/InviteToken"
 
     FamilyInviteCreated:
       type: object

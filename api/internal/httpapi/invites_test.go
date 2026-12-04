@@ -50,7 +50,7 @@ func (e authEnv) invite(t *testing.T, u accUser) (id, token string) {
 }
 
 func (e authEnv) preview(token string) *httptest.ResponseRecorder {
-	return e.send(http.MethodGet, "/api/v1/invites/preview?token="+url.QueryEscape(token), "")
+	return e.send(http.MethodPost, "/api/v1/invites/preview", tokenBody(token))
 }
 
 func acceptBody(token string, confirm bool) string {
@@ -293,7 +293,9 @@ func TestPreviewInvite(t *testing.T) {
 		}
 	}
 	// Пустой токен отклоняет контракт.
-	decodeProblem(t, e.send(http.MethodGet, "/api/v1/invites/preview?token=", ""), http.StatusUnprocessableEntity, "validation_failed")
+	decodeProblem(t, e.send(http.MethodPost, "/api/v1/invites/preview", tokenBody("")), http.StatusUnprocessableEntity, "validation_failed")
+	// GET больше не обслуживается: токен в адресе попал бы в логи прокси.
+	decodeProblem(t, e.send(http.MethodGet, "/api/v1/invites/preview?token="+url.QueryEscape(token), ""), http.StatusMethodNotAllowed, "method_not_allowed")
 }
 
 func TestInviteTokenRateLimitByIP(t *testing.T) {
@@ -588,6 +590,57 @@ func TestReturnToSameFamilyByInvite(t *testing.T) {
 	}
 	if n := queryInt(t, e.pool, `SELECT count(*) FROM accounts WHERE id = $1 AND family_id = $2`, private, owner.familyID); n != 1 {
 		t.Fatal("личный счёт в прежней семье удалён")
+	}
+}
+
+// Запись в семью, которую удаляют, пока запрос ждёт (принятие приглашения
+// с confirmDataLoss держит строку families FOR UPDATE и удаляет её): проверка
+// внешнего ключа после удаления не проходит — 404, а не 500. Гонка
+// воспроизводится напрямую: тест держит FOR UPDATE, дожидается, пока вставка
+// повиснет на блокировке, удаляет семью и коммитит.
+func TestWriteIntoDeletedFamily(t *testing.T) {
+	for _, table := range []string{"accounts", "transactions"} {
+		t.Run(table, func(t *testing.T) {
+			e := newAuthEnv(t, Options{})
+			u := e.newUser(t)
+			acc := e.createAccount(t, u, accountBody("Кошелёк", "shared", 0))["id"].(string)
+			food := e.catID(t, u.familyID, "expense", "Продукты")
+
+			ctx := context.Background()
+			tx, err := e.pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback(ctx)
+			if _, err := tx.Exec(ctx, `SELECT 1 FROM families WHERE id = $1 FOR UPDATE`, u.familyID); err != nil {
+				t.Fatal(err)
+			}
+
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() {
+				if table == "accounts" {
+					done <- e.as(u, http.MethodPost, "/accounts", accountBody("Новый", "shared", 0))
+				} else {
+					done <- e.as(u, http.MethodPost, "/transactions", expenseReq(acc, food, 10, "2026-06-01").json())
+				}
+			}()
+			// Ждём, пока вставка повиснет на блокировке строки семьи.
+			deadline := time.Now().Add(10 * time.Second)
+			for queryInt(t, e.pool, `SELECT count(*) FROM pg_stat_activity
+				WHERE wait_event_type = 'Lock' AND query LIKE '%INSERT INTO `+table+`%'`) == 0 {
+				if time.Now().After(deadline) {
+					t.Fatal("вставка не дошла до блокировки")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM families WHERE id = $1`, u.familyID); err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			decodeProblem(t, <-done, http.StatusNotFound, "not_found")
+		})
 	}
 }
 

@@ -64,7 +64,7 @@ import type {
   MoveCategoryRequest,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
-  PreviewInviteParams,
+  PreviewInviteRequest,
   ProblemResponse,
   RegisterRequest,
   ReorderAccountsRequest,
@@ -5035,170 +5035,103 @@ export const useRevokeFamilyInvite = <TError = ErrorType<ProblemResponse>, TCont
   return useMutation(getRevokeFamilyInviteMutationOptions(options), queryClient)
 }
 
-export const getPreviewInviteUrl = (params: PreviewInviteParams) => {
-  const normalizedParams = new URLSearchParams()
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  })
-
-  const stringifiedParams = normalizedParams.toString()
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/invites/preview?${stringifiedParams}`
-    : `/api/v1/invites/preview`
+export const getPreviewInviteUrl = () => {
+  return `/api/v1/invites/preview`
 }
 
 /**
  * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+ * Ничего не меняет; POST, а не GET, — чтобы действующий токен не попадал
+ * в адрес запроса и access-логи прокси (как у `verifyEmail`).
  * Неизвестный, использованный, отозванный и истекший токен — одинаково
- * 422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
+ * 422 `validation_failed` с ошибкой `invalid_token` у поля `token`
  * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
  * (общий с `acceptInvite`).
  * @summary Куда приглашает ссылка
  */
 export const previewInvite = async (
-  params: PreviewInviteParams,
+  previewInviteRequest: PreviewInviteRequest,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<InvitePreview> => {
-  return apiFetch<InvitePreview>(getPreviewInviteUrl(params), {
+  return apiFetch<InvitePreview>(getPreviewInviteUrl(), {
     ...options,
-    method: 'GET',
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(previewInviteRequest),
   })
 }
 
-export const getPreviewInviteQueryKey = (params?: PreviewInviteParams) => {
-  return [`/api/v1/invites/preview`, ...(params ? [params] : [])] as const
-}
+export const getPreviewInviteMutationKey = () => ['previewInvite'] as const
 
-export const getPreviewInviteQueryOptions = <
-  TData = Awaited<ReturnType<typeof previewInvite>>,
+export const getPreviewInviteMutationOptions = <
   TError = ErrorType<ProblemResponse>,
->(
-  params: PreviewInviteParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {}
-
-  const queryKey = queryOptions?.queryKey ?? getPreviewInviteQueryKey(params)
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof previewInvite>>> = ({ signal }) =>
-    previewInvite(params, { signal, ...requestOptions })
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof previewInvite>>,
     TError,
-    TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
-}
+    PreviewInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewInvite>>,
+  TError,
+  PreviewInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
 
-export type PreviewInviteQueryResult = NonNullable<Awaited<ReturnType<typeof previewInvite>>>
-export type PreviewInviteQueryError = ErrorType<ProblemResponse>
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewInvite>>,
+    PreviewInviteMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
 
-/**
- * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
- * Неизвестный, использованный, отозванный и истекший токен — одинаково
- * 422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
- * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
- * (общий с `acceptInvite`).
- * @summary Куда приглашает ссылка
- */
-export function usePreviewInvite<
-  TData = Awaited<ReturnType<typeof previewInvite>>,
-  TError = ErrorType<ProblemResponse>,
->(
-  params: PreviewInviteParams,
-  options: {
-    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>> &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof previewInvite>>,
-          TError,
-          Awaited<ReturnType<typeof previewInvite>>
-        >,
-        'initialData'
-      >
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
- * Неизвестный, использованный, отозванный и истекший токен — одинаково
- * 422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
- * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
- * (общий с `acceptInvite`).
- * @summary Куда приглашает ссылка
- */
-export function usePreviewInvite<
-  TData = Awaited<ReturnType<typeof previewInvite>>,
-  TError = ErrorType<ProblemResponse>,
->(
-  params: PreviewInviteParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>> &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof previewInvite>>,
-          TError,
-          Awaited<ReturnType<typeof previewInvite>>
-        >,
-        'initialData'
-      >
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
- * Неизвестный, использованный, отозванный и истекший токен — одинаково
- * 422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
- * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
- * (общий с `acceptInvite`).
- * @summary Куда приглашает ссылка
- */
-export function usePreviewInvite<
-  TData = Awaited<ReturnType<typeof previewInvite>>,
-  TError = ErrorType<ProblemResponse>,
->(
-  params: PreviewInviteParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
- * Неизвестный, использованный, отозванный и истекший токен — одинаково
- * 422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
- * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
- * (общий с `acceptInvite`).
- * @summary Куда приглашает ссылка
- */
-export function usePreviewInvite<
-  TData = Awaited<ReturnType<typeof previewInvite>>,
-  TError = ErrorType<ProblemResponse>,
->(
-  params: PreviewInviteParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getPreviewInviteQueryOptions(params, options)
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    return previewInvite(data, requestOptions)
   }
 
-  return withQueryKey(query, queryOptions.queryKey)
+  return { mutationFn, ...mutationOptions }
+}
+
+export type PreviewInviteMutationResult = NonNullable<Awaited<ReturnType<typeof previewInvite>>>
+export type PreviewInviteMutationBody = PreviewInviteRequest
+export type PreviewInviteMutationError = ErrorType<ProblemResponse>
+export type PreviewInviteMutationVariables = { data: PreviewInviteRequest }
+
+/**
+ * Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+ * Ничего не меняет; POST, а не GET, — чтобы действующий токен не попадал
+ * в адрес запроса и access-логи прокси (как у `verifyEmail`).
+ * Неизвестный, использованный, отозванный и истекший токен — одинаково
+ * 422 `validation_failed` с ошибкой `invalid_token` у поля `token`
+ * (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
+ * (общий с `acceptInvite`).
+ * @summary Куда приглашает ссылка
+ */
+export const usePreviewInvite = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewInvite>>,
+      TError,
+      PreviewInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewInvite>>,
+  TError,
+  PreviewInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(getPreviewInviteMutationOptions(options), queryClient)
 }
 
 export const getAcceptInviteUrl = () => {

@@ -19,3 +19,5 @@ export {
 export type { QueryClientOptions } from './queryClient'
 export { apiErrorText, fieldErrorTexts, tooManyRequestsText } from './errorText'
 export type { FieldErrorOverrides } from './errorText'
+export { downloadFile, fetchFile, fileNameFromDisposition, saveFile } from './download'
+export type { DownloadedFile } from './download'

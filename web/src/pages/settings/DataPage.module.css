@@ -1,0 +1,9 @@
+/* Текст объяснения — не шире удобной для чтения строки. */
+.content {
+  max-width: var(--app-reading-width);
+}
+
+/* Зона касания не ниже 44 px (у Mantine md — 42 px). */
+.touchButton {
+  min-height: var(--app-touch-target);
+}

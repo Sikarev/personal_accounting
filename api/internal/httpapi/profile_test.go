@@ -683,6 +683,39 @@ func TestDeleteMeConcurrentPersonalWrites(t *testing.T) {
 	}
 }
 
+// Действующие приглашения удаляемого отзываются; чужие и использованные — нет.
+func TestDeleteMeRevokesInvites(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	owner := e.newUser(t)
+	member := e.addMember(t, owner)
+	invite := func(by string, used bool) string {
+		t.Helper()
+		var id string
+		var usedAt any
+		if used {
+			usedAt = time.Now()
+		}
+		if err := e.pool.QueryRow(context.Background(), `
+			INSERT INTO family_invites (family_id, token_hash, created_by, expires_at, used_at)
+			VALUES ($1, sha256(uuidv7()::text::bytea), $2, now() + interval '7 days', $3) RETURNING id`,
+			owner.familyID, by, usedAt).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	active, used, owners := invite(member.id, false), invite(member.id, true), invite(owner.id, false)
+
+	if rec := e.send(http.MethodDelete, "/api/v1/me", passwordBody(testPassword), withCookie(member.cookie)); rec.Code != http.StatusNoContent {
+		t.Fatalf("удаление: %d %s", rec.Code, rec.Body)
+	}
+	revoked := func(id string) bool {
+		return queryInt(t, e.pool, `SELECT count(*) FROM family_invites WHERE id = $1 AND revoked_at IS NOT NULL`, id) == 1
+	}
+	if !revoked(active) || revoked(used) || revoked(owners) {
+		t.Fatalf("отозваны: его действующее %v, использованное %v, владельца %v", revoked(active), revoked(used), revoked(owners))
+	}
+}
+
 // Участник без переводов: категории «Перевод …» не создаются.
 func TestDeleteMeMemberWithoutTransfers(t *testing.T) {
 	e := newAuthEnv(t, Options{})

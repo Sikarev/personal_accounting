@@ -312,6 +312,29 @@ func (q *Queries) LockUser(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const revokeUserInvites = `-- name: RevokeUserInvites :exec
+UPDATE family_invites
+SET revoked_at = $1::timestamptz
+WHERE family_id = $2
+  AND created_by = $3::uuid
+  AND used_at IS NULL
+  AND revoked_at IS NULL
+`
+
+type RevokeUserInvitesParams struct {
+	Now      time.Time
+	FamilyID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Действующие приглашения, созданные пользователем, отзываются: после его
+// удаления created_by станет NULL, а приглашение осталось бы действующим
+// без автора (как при выходе, исключении и понижении).
+func (q *Queries) RevokeUserInvites(ctx context.Context, arg RevokeUserInvitesParams) error {
+	_, err := q.db.Exec(ctx, revokeUserInvites, arg.Now, arg.FamilyID, arg.UserID)
+	return err
+}
+
 const setUserEmail = `-- name: SetUserEmail :exec
 UPDATE users
 SET email = lower($1::text),

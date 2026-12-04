@@ -328,6 +328,14 @@ func (s *server) deleteAccount(ctx context.Context, p Principal) error {
 			return err
 		}
 	}
+	// Его действующие приглашения отзываются во всех заблокированных семьях
+	// (в удалённой семье единственного участника отзывать уже нечего).
+	now := s.now()
+	for _, f := range families {
+		if err := q.RevokeUserInvites(ctx, dbgen.RevokeUserInvitesParams{Now: now, FamilyID: f, UserID: p.UserID}); err != nil {
+			return fmt.Errorf("revoke invites: %w", err)
+		}
+	}
 	// Прежние семьи — где он уже не участник, но остались его личные счета.
 	for _, f := range again {
 		if f == p.FamilyID {

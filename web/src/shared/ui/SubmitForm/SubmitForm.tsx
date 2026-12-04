@@ -22,8 +22,8 @@ export type SubmitFormProps = {
    * туда, что нужно исправить.
    */
   errorsShown: number
-  /** Сообщение над формой (неверный пароль, лимит, нет связи). */
-  error: string | null
+  /** Сообщение над формой (неверный пароль, лимит, нет связи); может содержать ссылку. */
+  error: ReactNode
   /** Показать у сообщения кнопку «Повторить» (ошибка сети). */
   retryable?: boolean
   submitLabel: string

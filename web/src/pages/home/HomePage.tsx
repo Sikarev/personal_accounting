@@ -157,7 +157,7 @@ export function HomePage() {
                   query={recentQuery}
                   categoriesQuery={categoriesQuery}
                   accounts={accountsQuery.data?.items ?? null}
-                  showAuthor={(me.data?.family.memberCount ?? 1) > 1}
+                  currentUserId={me.data?.user.id}
                   withForm={withForm}
                 />
               </Suspense>

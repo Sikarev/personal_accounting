@@ -1,10 +1,11 @@
 import { Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
 import { useState } from 'react'
+import { notifications } from '@mantine/notifications'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { paths } from '../../app/navigation'
+import { invitePath, paths } from '../../app/navigation'
 import { browserTimezone, useCompleteSignIn } from '../../features/auth/session'
-import { useLogin, useRegister } from '../../shared/api'
+import { ApiError, useLogin, useRegister } from '../../shared/api'
 import { useT, type Messages } from '../../shared/i18n'
 import { safeNextPath } from '../../shared/lib/safeNext'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
@@ -33,25 +34,44 @@ function validate(mode: AuthMode, v: Values, t: Messages): FormErrors {
   return errors
 }
 
+/** Ошибка регистрации из-за приглашения (недействительно, неверной длины). */
+function isInviteError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && !!error.problem?.errors?.some((e) => e?.field === 'inviteToken')
+  )
+}
+
 /**
  * Вход и регистрация — одна форма с переключателем (roadmap, этап 1) на двух адресах,
  * `/login` и `/register`, чтобы на каждый можно было дать ссылку. Оба маршрута рисуют
  * этот компонент на одном месте дерева, поэтому при переключении введённые e-mail
  * и пароль сохраняются.
+ *
+ * По приглашению в семью (`?invite=<токен>&next=/invite?token=…`, ссылки с экрана
+ * приглашения): регистрация отправляет `inviteToken` и сразу ведёт на главную — человек уже
+ * в семье; вход возвращает к приглашению (`next`). Переключатель сохраняет параметры,
+ * поэтому токен не теряется.
  */
+
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const t = useT()
   const location = useLocation()
   const [params] = useSearchParams()
   const completeSignIn = useCompleteSignIn()
   const form = useFormState<Values>({ name: '', email: '', password: '', acceptTerms: false })
-  const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
+  const [formError, setFormError] = useState<{
+    text: string
+    retryable: boolean
+    /** Приглашение недействительно: со ссылкой «Зарегистрироваться без приглашения». */
+    invite?: boolean
+  } | null>(null)
 
   const login = useLogin()
   const register = useRegister()
   const pending = login.isPending || register.isPending
   const isRegister = mode === 'register'
-  const next = safeNextPath(params.get('next'))
+  const inviteToken = params.get('invite') || null
+  const next = safeNextPath(params.get('next') ?? (inviteToken ? invitePath(inviteToken) : null))
 
   const fieldOverrides = {
     email: {
@@ -68,6 +88,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   }
 
   const onError = (error: unknown) => {
+    if (isRegister && isInviteError(error)) {
+      form.showErrors({})
+      setFormError({ text: t.invite.invalidOnRegister, retryable: false, invite: true })
+      return
+    }
     const fields = isRegister ? ['name', 'email', 'password'] : ['email', 'password']
     const state = submitErrorState(error, t, fields, fieldOverrides)
     form.showErrors(state.fieldErrors)
@@ -90,9 +115,18 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             password,
             timezone: browserTimezone(),
             acceptTerms: true,
+            ...(inviteToken ? { inviteToken } : {}),
           },
         },
-        { onSuccess: (me) => completeSignIn(me, next), onError },
+        {
+          onSuccess: (me) => {
+            if (!inviteToken) return completeSignIn(me, next)
+            // По приглашению человек уже в семье: на главную, а не обратно к приглашению.
+            completeSignIn(me, paths.home)
+            notifications.show({ message: t.invite.joined(me.family.name) })
+          },
+          onError,
+        },
       )
     } else {
       login.mutate(
@@ -130,10 +164,30 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         ))}
       </nav>
 
+      {inviteToken && (
+        <Text size="sm" mb="md">
+          {isRegister ? t.invite.registerNote : t.invite.loginNote}
+        </Text>
+      )}
+
       <SubmitForm
         onSubmit={submit}
         errorsShown={form.errorsShown}
-        error={formError?.text ?? null}
+        error={
+          formError?.invite ? (
+            <>
+              <Text inherit>{formError.text}</Text>
+              {/* Без параметров: та же форма, но обычная регистрация. Введённое сохранится —
+                  маршрут тот же. */}
+              {/* Цвет текста сообщения: цвет ссылки на красной подложке не проходит AA. */}
+              <Anchor component={Link} to={paths.register} replace underline="always" c="inherit">
+                {t.invite.registerWithout}
+              </Anchor>
+            </>
+          ) : (
+            (formError?.text ?? null)
+          )
+        }
         retryable={formError?.retryable}
         submitLabel={isRegister ? t.auth.register.submit : t.auth.login.submit}
         pending={pending}

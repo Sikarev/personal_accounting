@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 
 import type { Account, Category, TransactionKind } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { accountOptions, filterBySearch } from '../../shared/lib/selectOptions'
+import { accountOptions, filterBySearch, memberOptions } from '../../shared/lib/selectOptions'
 import { FILTER_KINDS, PERIOD_PRESETS, type FeedFilters } from '../../shared/lib/transactionFilters'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
 import { PeriodField, ResponsiveSheet } from '../../shared/ui'
@@ -28,6 +28,11 @@ type FieldsProps = {
   accounts: readonly Account[]
   categories: readonly Category[]
   today: string
+  /**
+   * Подписи участников (`memberLabels`) — поле «Чьи операции»; `null` — семья из одного
+   * человека, поля нет.
+   */
+  members: ReadonlyMap<string, string> | null
   /** Поля внутри окна (mobile): выпадающие списки — в портале поверх окна. */
   inSheet?: boolean
 }
@@ -127,7 +132,15 @@ function SearchField({ initial, onChange }: { initial: string; onChange: SetFilt
   )
 }
 
-function FilterFields({ filters, onChange, accounts, categories, today, inSheet }: FieldsProps) {
+function FilterFields({
+  filters,
+  onChange,
+  accounts,
+  categories,
+  today,
+  members,
+  inSheet,
+}: FieldsProps) {
   const t = useT()
   const kindLabelId = useId()
   const comboboxProps = { withinPortal: inSheet === true }
@@ -167,6 +180,21 @@ function FilterFields({ filters, onChange, accounts, categories, today, inSheet 
         comboboxProps={comboboxProps}
         clearButtonProps={{ 'aria-label': t.feed.filters.clear(t.feed.filters.categories) }}
       />
+      {members && (
+        <MultiSelect
+          size="md"
+          label={t.feed.filters.authors}
+          data={memberOptions(members, filters.authorId, t)}
+          value={filters.authorId}
+          onChange={(authorId) => onChange({ authorId })}
+          searchable
+          clearable
+          filter={filterBySearch}
+          nothingFoundMessage={t.feed.filters.nothingFound}
+          comboboxProps={comboboxProps}
+          clearButtonProps={{ 'aria-label': t.feed.filters.clear(t.feed.filters.authors) }}
+        />
+      )}
       <div role="group" aria-labelledby={kindLabelId} className={classes.kinds}>
         {/* Как подписи полей size="md" рядом. */}
         <Text id={kindLabelId} size="md" fw={500} mb="xs">

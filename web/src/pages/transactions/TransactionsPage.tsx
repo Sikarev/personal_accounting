@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useToday } from '../../features/auth/session'
+import { useFamilyMembers } from '../../features/family/useFamilyMembers'
 import { useQuickAdd } from '../../features/quick-add/quickAddContext'
 import {
   apiErrorText,
@@ -17,6 +18,7 @@ import {
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { formatCount } from '../../shared/lib/plural'
+import { memberLabels } from '../../shared/lib/selectOptions'
 import { groupByDay, mergeDays } from '../../shared/lib/transactionFeed'
 import {
   EMPTY_FILTERS,
@@ -136,7 +138,10 @@ export function TransactionsPage() {
   const categoryList = useMemo(() => categoriesQuery.data?.items ?? [], [categoriesQuery.data])
   const accountNames = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts])
   const categories = useMemo(() => new Map(categoryList.map((c) => [c.id, c])), [categoryList])
-  const showAuthor = (me.data?.family.memberCount ?? 1) > 1
+  const family = useFamilyMembers()
+  const user = me.data?.user
+  const meId = user?.id
+  const members = useMemo(() => memberLabels(family.members, user, t), [family.members, user, t])
 
   const pages = feed.data?.pages
   const items = useMemo(() => pages?.flatMap((p) => p.items) ?? [], [pages])
@@ -144,7 +149,7 @@ export function TransactionsPage() {
 
   const chips = activeFilterChips(
     filters,
-    { accountNames, categories, today, meId: me.data?.user.id },
+    { accountNames, categories, today, memberLabels: members },
     t,
   )
 
@@ -382,7 +387,7 @@ export function TransactionsPage() {
           today={today}
           accountNames={accountNames}
           categories={categories}
-          showAuthor={showAuthor}
+          currentUserId={meId}
           onAction={onAction}
           editing={inlineForm}
           opensDialog={mobile}
@@ -420,6 +425,7 @@ export function TransactionsPage() {
             accounts={accounts}
             categories={categoryList}
             today={today}
+            members={family.inFamily ? members : null}
             chipCount={chips.filter((c) => c.key !== 'q').length}
             search={search}
             onSearch={onSearch}

@@ -3,8 +3,10 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { paths } from '../../app/navigation'
 import { useToday } from '../../features/auth/session'
+import { useFamilyMembers } from '../../features/family/useFamilyMembers'
 import { useGetMe, useListAccounts } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { memberLabels } from '../../shared/lib/selectOptions'
 import { ActiveFilterChips, PageHeader } from '../../shared/ui'
 import { BalanceReportTab } from './BalanceReportTab'
 import { CategoryReportTab } from './CategoryReportTab'
@@ -85,15 +87,21 @@ export function ReportsPage({ tab }: { tab: ReportTab }) {
   // Фильтр «участник» — только в семье из нескольких человек. Без поля фильтр из адреса
   // не применяется: отчёт молча показывал бы не всё. У баланса участника нет вовсе:
   // у остатка нет автора (API его не принимает); в адресе он остаётся для других вкладок.
-  const withAuthors = (me.data?.family.memberCount ?? 1) > 1 && tab !== 'balance'
+  const family = useFamilyMembers()
+  const withAuthors = family.inFamily && tab !== 'balance'
   const filters = useMemo(
     () => (withAuthors ? urlFilters : { ...urlFilters, authorId: [] }),
     [urlFilters, withAuthors],
   )
-  const meId = me.data?.user.id
+  const user = me.data?.user
+  const members = useMemo(() => memberLabels(family.members, user, t), [family.members, user, t])
   const accounts = useMemo(() => accountsQuery.data?.items ?? [], [accountsQuery.data])
   const accountNames = useMemo(() => new Map(accounts.map((a) => [a.id, a.name])), [accounts])
-  const chips = reportFilterChips(filters, { accountNames, today, meId, defaultPreset }, t)
+  const chips = reportFilterChips(
+    filters,
+    { accountNames, today, memberLabels: members, defaultPreset },
+    t,
+  )
   const resetFilters = () => setFilters({ from: null, to: null, accountId: [], authorId: [] })
   // Пустой отчёт объясняется счетами и участником; период и так виден в фильтрах.
   const filtered = filters.accountId.length > 0 || filters.authorId.length > 0
@@ -123,8 +131,7 @@ export function ReportsPage({ tab }: { tab: ReportTab }) {
           onChange={setFilters}
           accounts={accounts}
           today={today}
-          withAuthors={withAuthors}
-          meId={meId}
+          members={withAuthors ? members : null}
           defaultPreset={defaultPreset}
         />
         <ActiveFilterChips

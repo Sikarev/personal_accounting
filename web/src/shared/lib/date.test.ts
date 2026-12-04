@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatOpDate, formatPeriod, isCalendarDate, shiftDate, todayIn } from './date'
+import { formatDate, formatOpDate, formatPeriod, isCalendarDate, shiftDate, todayIn } from './date'
 
 describe('todayIn', () => {
   // 21:30 UTC 17 ноября = 00:30 18 ноября в Москве (UTC+3).
@@ -140,5 +140,12 @@ describe('formatPeriod', () => {
     expect(formatPeriod('2026-11-01', null, today)).toBe('с 1 ноября')
     expect(formatPeriod(null, '2025-11-15', today)).toBe('по 15 ноября 2025')
     expect(formatPeriod(null, null, today)).toBe('')
+  })
+})
+
+describe('formatDate', () => {
+  it('текущий год — без года, другой — с годом', () => {
+    expect(formatDate('2026-12-11', '2026-12-04')).toBe('11 декабря')
+    expect(formatDate('2027-01-02', '2026-12-30')).toBe('2 января 2027')
   })
 })

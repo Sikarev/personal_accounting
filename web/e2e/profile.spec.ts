@@ -508,7 +508,7 @@ test.describe('профиль: удаление аккаунта', () => {
     api.fail.delete = (route) => problem(route, 409, 'owner_must_transfer')
     await dialog(page).getByLabel(t.profile.delete.password, { exact: true }).fill('пароль-анны')
     await dialog(page).getByRole('button', { name: t.profile.delete.submit }).click()
-    await expect(dialog(page).getByRole('alert')).toHaveText(t.errors.ownerMustTransfer)
+    await expect(dialog(page).getByRole('alert')).toContainText(t.errors.ownerMustTransfer)
     await expect(page).toHaveScreenshot('profile-delete-owner.png')
   })
 
@@ -536,7 +536,11 @@ test.describe('профиль: удаление аккаунта', () => {
       await password.fill('пароль-анны')
       api.fail.delete = (route) => problem(route, 409, 'owner_must_transfer')
       await submit()
-      await expect(dialog(page).getByRole('alert')).toHaveText(t.errors.ownerMustTransfer)
+      await expect(dialog(page).getByRole('alert')).toContainText(t.errors.ownerMustTransfer)
+      // Со ссылкой туда, где назначают владельца.
+      await expect(
+        dialog(page).getByRole('link', { name: t.profile.delete.toFamily }),
+      ).toHaveAttribute('href', '/settings/family')
       await expectNoAxeViolations(page)
 
       // Удалён: сервер стёр cookie — дальше /me отвечает 401.

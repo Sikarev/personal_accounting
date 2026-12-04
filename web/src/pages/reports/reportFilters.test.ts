@@ -144,7 +144,11 @@ describe('запрос и ссылка в ленту', () => {
 })
 
 describe('reportFilterChips', () => {
-  const lookups = { accountNames: new Map([[A, 'Карта']]), today: TODAY, meId: U }
+  const lookups = {
+    accountNames: new Map([[A, 'Карта']]),
+    today: TODAY,
+    memberLabels: new Map([[U, 'Анна (вы)']]),
+  }
 
   it('текущий месяц без фильтров — чипов нет', () => {
     expect(reportFilterChips(NOVEMBER, lookups, t)).toEqual([])
@@ -159,7 +163,7 @@ describe('reportFilterChips', () => {
     expect(chips.map((c) => [c.label, c.without])).toEqual([
       ['1–15 ноября', { from: null, to: null }],
       ['Карта', { accountId: [] }],
-      [t.feed.filters.mine, { authorId: [] }],
+      ['Анна (вы)', { authorId: [] }],
     ])
     expect(
       reportFilterChips({ ...NOVEMBER, from: '2026-01-01', to: '2026-12-31' }, lookups, t)[0].label,

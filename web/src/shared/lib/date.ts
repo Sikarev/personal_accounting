@@ -133,6 +133,18 @@ function dayMonth(date: CalendarDate) {
 }
 
 /**
+ * Дата без дня недели: «11 декабря», для другого года — «11 декабря 2027»
+ * (срок приглашения и т. п.).
+ */
+export function formatDate(date: CalendarDateInput, today: CalendarDateInput): string {
+  const target = toCalendarDate(date)
+  const { day, month } = dayMonth(target)
+  return target.year === toCalendarDate(today).year
+    ? `${day} ${month}`
+    : `${day} ${month} ${target.year}`
+}
+
+/**
  * Период для подписи фильтра (ux.md, раздел 2: «1–15 ноября»). Год пишется, только если
  * он не текущий: «1–15 ноября», «1 ноября – 15 декабря 2025»; у периода через Новый год —
  * у обеих дат. Открытый с одной стороны период — «с 1 ноября», «по 15 ноября 2025».

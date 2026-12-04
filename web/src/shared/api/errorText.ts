@@ -43,6 +43,24 @@ export function apiErrorText(error: unknown, t: Messages): string {
       return t.errors.adjustmentReadonly
     case 'owner_must_transfer':
       return t.errors.ownerMustTransfer
+    case 'last_owner':
+      return t.errors.lastOwner
+    case 'not_owner':
+      return t.errors.notOwner
+    case 'cannot_remove_self':
+      return t.errors.cannotRemoveSelf
+    case 'sole_member':
+      return t.errors.soleMember
+    case 'email_not_verified':
+      return t.errors.emailNotVerified
+    case 'too_many_invites':
+      return t.errors.tooManyInvites
+    case 'already_member':
+      return t.errors.alreadyMember
+    case 'not_sole_member':
+      return t.errors.notSoleMember
+    case 'family_has_data':
+      return t.errors.familyHasData
   }
 
   // Код неизвестен (новый в контракте или ответ не от нашего API) — решаем по статусу.

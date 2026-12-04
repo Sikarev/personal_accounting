@@ -8,6 +8,9 @@ import {
   expectNoAxeViolations,
   fontsReady,
   horizontalOverflow,
+  ivan,
+  meFixture,
+  mockFamilyMembers,
   mockSignedIn,
   mockFeedApi,
   problem,
@@ -259,29 +262,36 @@ test.describe('лента', () => {
     expect(await horizontalOverflow(page)).toBe(0)
   })
 
-  test('автор — только в семье из нескольких человек', { tag: '@a11y' }, async ({ page }) => {
-    await page.clock.setFixedTime(NOW)
-    const me = {
-      user: {
-        id: '01a1faf8-0000-7000-8000-000000000001',
-        email: 'anna@example.com',
-        name: 'Анна',
-        timezone: 'Europe/Moscow',
-        emailVerified: true,
-      },
-      family: {
-        id: '01a1faf8-0000-7000-8000-000000000002',
-        name: 'Семья',
-        role: 'owner' as const,
-        memberCount: 2,
-      },
-    }
-    await mockSignedIn(page, me)
-    await mockFeedApi(page, { transactions: fixture(), accounts, categories })
-    await openFeed(page)
-    await feedReady(page)
-    await expect(page.getByText('Анна · Сыр и йогурт')).toBeVisible()
-  })
+  test(
+    'автор — у чужих и удалённых операций, даже если в семье остался один человек',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await page.clock.setFixedTime(NOW)
+      // Участник ушёл из семьи (memberCount снова 1), а его операции остались.
+      await mockSignedIn(page)
+      await mockFeedApi(page, {
+        transactions: [
+          ...fixture(),
+          transaction({
+            date: '2026-11-24',
+            categoryId: food.id,
+            comment: 'Бензин',
+            author: { id: '01a1faf8-0000-7000-8000-0000000000b1', name: 'Иван' },
+          }),
+          transaction({ date: '2026-11-24', categoryId: food.id, comment: 'Аптека', author: null }),
+        ],
+        accounts,
+        categories,
+      })
+      await openFeed(page)
+      await feedReady(page)
+      await expect(page.getByText('Иван · Бензин')).toBeVisible()
+      await expect(page.getByText(`${t.feed.row.deletedAuthor} · Аптека`)).toBeVisible()
+      // Свои операции — без подписи автора.
+      await expect(page.getByText('Сыр и йогурт', { exact: true })).toBeVisible()
+      await expect(page.getByText('Анна · Сыр и йогурт')).toHaveCount(0)
+    },
+  )
 })
 
 test.describe('состояния', () => {
@@ -458,6 +468,55 @@ test.describe('фильтры', () => {
     await expect(page.getByText('Карта → Наличные')).toBeVisible()
     await expect(page.getByText('Карта → Доллары')).toHaveCount(0)
     expect(api.listRequests.at(-1)!.getAll('accountId')).toEqual([cash.id])
+  })
+
+  test('«Чьи операции»: участники по именам, чип — именем', { tag: '@a11y' }, async ({ page }) => {
+    await page.clock.setFixedTime(NOW)
+    const me = meFixture()
+    me.family.memberCount = 2
+    await mockSignedIn(page, me)
+    await mockFamilyMembers(page)
+    const api = await mockFeedApi(page, {
+      transactions: [
+        ...fixture(),
+        transaction({
+          date: '2026-11-24',
+          categoryId: food.id,
+          comment: 'Бензин',
+          author: { id: ivan.userId, name: 'Иван' },
+        }),
+      ],
+      accounts,
+      categories,
+    })
+    await openFeed(page)
+    await feedReady(page)
+    // На mobile поле — в окне «Фильтры».
+    const mobile = (page.viewportSize()?.width ?? 0) < 600
+    if (mobile) await page.getByRole('button', { name: t.feed.filters.open }).click()
+    await page.getByRole('combobox', { name: t.feed.filters.authors }).click()
+    await expect(page.getByRole('option', { name: t.feed.filters.memberYou('Анна') })).toBeVisible()
+    await page.getByRole('option', { name: 'Иван' }).click()
+    await expect(page).toHaveURL(new RegExp(`authorId=${ivan.userId}`))
+    await expect.poll(() => api.listRequests.at(-1)?.getAll('authorId')).toEqual([ivan.userId])
+    if (mobile) await page.getByRole('button', { name: t.feed.filters.apply }).click()
+    await expect(page.getByText('Иван · Бензин')).toBeVisible()
+    await expect(page.getByText('Сыр и йогурт')).toHaveCount(0)
+    const chip = page.getByRole('button', { name: t.feed.filters.remove('Иван') })
+    await expect(chip).toBeVisible()
+    await expectNoAxeViolations(page)
+    await chip.click()
+    await expect(page).not.toHaveURL(/authorId=/)
+  })
+
+  test('«Чьи операции» — только в семье из нескольких человек', async ({ page }) => {
+    await setup(page)
+    await openFeed(page)
+    await feedReady(page)
+    const mobile = (page.viewportSize()?.width ?? 0) < 600
+    if (mobile) await page.getByRole('button', { name: t.feed.filters.open }).click()
+    await expect(page.getByRole('combobox', { name: t.feed.filters.accounts })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: t.feed.filters.authors })).toHaveCount(0)
   })
 })
 

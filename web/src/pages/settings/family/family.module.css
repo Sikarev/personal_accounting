@@ -1,0 +1,76 @@
+/* «Настройки → Семья»: списки участников и приглашений. */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Строка приглашения: текст слева, «Отозвать» справа. При крупном шрифте кнопка
+   переносится под текст, а не сжимает его до буквы в строке. */
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-sm);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}
+
+.memberText {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Строка участника: текст (имя, роль, e-mail) и меню справа — не переносится. */
+.memberRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-sm);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}
+
+/* Кнопка меню строки — зона касания 44 px. */
+.menuButton {
+  flex: none;
+  width: var(--app-touch-target);
+  height: var(--app-touch-target);
+  min-width: var(--app-touch-target);
+  min-height: var(--app-touch-target);
+}
+
+/* Пункт «Исключить из семьи…»: цвет «проблемы» из темы (у color="red" в меню контраст ниже AA). */
+.danger {
+  color: var(--app-color-negative);
+}
+
+/* Длинные имена и адреса при шрифте 200 % переносятся, а не раздвигают карточку. */
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.fullWidth {
+  align-self: stretch;
+}
+
+/* Последствия исключения и выхода — список с отступом по токену. */
+.consequences {
+  padding-inline-start: var(--mantine-spacing-md);
+}
+
+/* Объяснение «подтвердите e-mail» — спокойная подложка, не тревожная. */
+.notice {
+  background-color: var(--app-color-surface);
+}
+
+.skeletonRow {
+  height: var(--app-touch-target);
+}

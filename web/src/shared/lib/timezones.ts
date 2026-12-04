@@ -11,6 +11,19 @@ import { matchesSearch } from './search'
 // (`t.timezones.names`, популярные пояса), остальные — город из идентификатора IANA
 // латиницей («America/New_York» → «New York»). Смещение берётся из Intl на текущий момент
 // (у поясов с летним временем оно меняется дважды в год).
+//
+// Синонимы. У одного пояса бывает несколько имён IANA: `Europe/Kyiv` и `Europe/Kiev`,
+// `Asia/Kolkata` и `Asia/Calcutta`. Chrome и Node (V8 + ICU) знают только старые имена:
+// в `supportedValuesOf` нет `Europe/Kyiv`, а `resolvedOptions().timeZone` для него
+// возвращает `Europe/Kiev`; Firefox — наоборот. Пояс, сохранённый в одном браузере,
+// в другом может называться иначе, поэтому пояса сравниваются по каноническому имени
+// текущего браузера (`canonicalTimezone`), а не по строке.
+//
+// Цена. Каждый пояс — один `Intl.DateTimeFormat` (~0,1–0,2 мс, на слабом телефоне больше),
+// а их ~420. Поэтому сведения о поясе (каноническое имя и смещение) кэшируются на модуль —
+// на время жизни вкладки, а полный список строится только при первом открытии выпадающего
+// списка (`TimezoneSelect`) и тоже кэшируется. Смещение на момент первого расчёта: если
+// за время сессии сменится летнее время, подписи обновятся после перезагрузки страницы.
 
 /** Пояса России с запада на восток — первая группа списка. */
 export const RUSSIAN_TIMEZONES = [
@@ -43,24 +56,66 @@ export const RUSSIAN_TIMEZONES = [
   'Asia/Anadyr',
 ] as const
 
-/** Смещение пояса от UTC в минутах в момент `now`; `null`, если Intl пояс не знает. */
-export function utcOffsetMinutes(timeZone: string, now: Date): number | null {
+type ZoneInfo = { canonical: string; offset: number | null }
+
+/** Разобрать «GMT+3», «GMT-5», «GMT+5:30», «GMT» (формат en-US) в минуты. */
+function parseOffset(part: string | undefined): number | null {
+  if (!part) return null
+  if (part === 'GMT' || part === 'UTC') return 0
+  const match = /^(?:GMT|UTC)([+-])(\d{1,2})(?::(\d{2}))?$/.exec(part)
+  if (!match) return null
+  const minutes = Number(match[2]) * 60 + Number(match[3] ?? 0)
+  return match[1] === '-' ? -minutes : minutes
+}
+
+/**
+ * Каноническое имя и смещение одним `Intl.DateTimeFormat`. `null` — Intl пояс не знает.
+ * en-US: формат смещения «GMT+3» разбирать надёжнее, чем локализованный.
+ */
+function readZone(timeZone: string, now: Date): ZoneInfo | null {
   try {
-    // en-US: формат «GMT+3», «GMT-5», «GMT+5:30», «GMT» — разбирать его надёжнее,
-    // чем локализованный.
-    const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
-      .formatToParts(now)
-      .find((p) => p.type === 'timeZoneName')?.value
-    if (!part) return null
-    if (part === 'GMT' || part === 'UTC') return 0
-    const match = /^(?:GMT|UTC)([+-])(\d{1,2})(?::(\d{2}))?$/.exec(part)
-    if (!match) return null
-    const minutes = Number(match[2]) * 60 + Number(match[3] ?? 0)
-    return match[1] === '-' ? -minutes : minutes
+    const format = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' })
+    const part = format.formatToParts(now).find((p) => p.type === 'timeZoneName')?.value
+    return { canonical: format.resolvedOptions().timeZone, offset: parseOffset(part) }
   } catch {
     // Неизвестный пояс — RangeError.
     return null
   }
+}
+
+/** Кэш сведений о поясах на время жизни вкладки (см. «Цена» выше). */
+const zoneCache = new Map<string, ZoneInfo | null>()
+
+function zoneInfo(timeZone: string, now?: Date): ZoneInfo | null {
+  // Явный момент (тесты, летнее время) — без кэша.
+  if (now) return readZone(timeZone, now)
+  let info = zoneCache.get(timeZone)
+  if (info === undefined) {
+    info = readZone(timeZone, new Date())
+    zoneCache.set(timeZone, info)
+  }
+  return info
+}
+
+/**
+ * Каноническое имя пояса в этом браузере: `Europe/Kyiv` в Chrome → `Europe/Kiev`.
+ * Пояс, которого Intl не знает, — как есть.
+ */
+export function canonicalTimezone(timeZone: string): string {
+  return zoneInfo(timeZone)?.canonical ?? timeZone
+}
+
+/** Один и тот же ли это пояс (с учётом синонимов вроде `Europe/Kyiv` и `Europe/Kiev`). */
+export function sameTimezone(a: string, b: string): boolean {
+  return a === b || canonicalTimezone(a) === canonicalTimezone(b)
+}
+
+/**
+ * Смещение пояса от UTC в минутах; `null`, если Intl пояс не знает.
+ * Без `now` — на момент первого обращения за сессию (кэш).
+ */
+export function utcOffsetMinutes(timeZone: string, now?: Date): number | null {
+  return zoneInfo(timeZone, now)?.offset ?? null
 }
 
 /** «UTC+3», «UTC−5» (настоящий минус, ux.md), «UTC+5:30», «UTC+0». */
@@ -72,17 +127,20 @@ export function formatUtcOffset(minutes: number): string {
   return `UTC${sign}${hours}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`
 }
 
-/** Название пояса без смещения: русское из словаря или город из идентификатора. */
+/**
+ * Название пояса без смещения: русское из словаря (по имени или по каноническому имени —
+ * в словаре есть и старые, и новые имена) или город из идентификатора.
+ */
 export function timezoneName(timeZone: string, t: Messages): string {
   const names: Readonly<Record<string, string>> = t.timezones.names
-  const known = names[timeZone]
+  const known = names[timeZone] ?? names[canonicalTimezone(timeZone)]
   if (known) return known
   const city = timeZone.split('/').pop() ?? timeZone
   return city.replaceAll('_', ' ')
 }
 
 /** Подпись пояса: «Москва (UTC+3)»; пояс, которого Intl не знает, — просто названием. */
-export function timezoneLabel(timeZone: string, t: Messages, now: Date = new Date()): string {
+export function timezoneLabel(timeZone: string, t: Messages, now?: Date): string {
   const offset = utcOffsetMinutes(timeZone, now)
   const name = timezoneName(timeZone, t)
   return offset === null ? name : `${name} (${formatUtcOffset(offset)})`
@@ -103,26 +161,38 @@ export function supportedTimezones(): string[] {
   return [...all]
 }
 
+export type TimezoneGroups = ComboboxItemGroup<ComboboxItem>[]
+
 /**
  * Варианты списка: группа «Россия» (с запада на восток), затем остальные по смещению
- * и названию. `current` (сохранённый пояс) попадает в список, даже если браузер
- * его не перечисляет (устаревшее имя вроде `Europe/Kiev`), — иначе поле было бы пустым.
+ * и названию. Синонимы схлопываются в один вариант (первое встреченное имя).
+ * `current` (сохранённый пояс) попадает в список, если его пояса там нет совсем, —
+ * иначе поле было бы пустым; синоним уже имеющегося пояса второй строкой не добавляется
+ * (выбранный вариант для него находит `findTimezoneOption`).
  */
 export function timezoneOptions(
   t: Messages,
   options: { current?: string; now?: Date; zones?: readonly string[] } = {},
-): ComboboxItemGroup<ComboboxItem>[] {
-  const now = options.now ?? new Date()
-  const zones = new Set(options.zones ?? supportedTimezones())
-  if (options.current) zones.add(options.current)
+): TimezoneGroups {
+  const { now } = options
+  // Каноническое имя → имя варианта в списке.
+  const byCanonical = new Map<string, string>()
+  const add = (zone: string) => {
+    const canonical = zoneInfo(zone, now)?.canonical ?? zone
+    if (!byCanonical.has(canonical)) byCanonical.set(canonical, zone)
+  }
+  for (const zone of options.zones ?? supportedTimezones()) add(zone)
+  if (options.current) add(options.current)
 
   const russian = new Set<string>(RUSSIAN_TIMEZONES)
+  const listed = new Set(byCanonical.values())
+
   const first: ComboboxItem[] = []
   for (const zone of RUSSIAN_TIMEZONES) {
-    if (zones.has(zone)) first.push({ value: zone, label: timezoneLabel(zone, t, now) })
+    if (listed.has(zone)) first.push({ value: zone, label: timezoneLabel(zone, t, now) })
   }
 
-  const rest = [...zones]
+  const rest = [...listed]
     .filter((zone) => !russian.has(zone))
     .map((zone) => ({
       value: zone,
@@ -136,6 +206,30 @@ export function timezoneOptions(
     { group: t.timezones.groupRussia, items: first },
     { group: t.timezones.groupOther, items: rest },
   ].filter((g) => g.items.length > 0)
+}
+
+/** Полный список поясов браузера — один раз за сессию на словарь (см. «Цена» выше). */
+const allOptionsCache = new WeakMap<Messages, TimezoneGroups>()
+
+export function allTimezoneOptions(t: Messages): TimezoneGroups {
+  let groups = allOptionsCache.get(t)
+  if (!groups) {
+    groups = timezoneOptions(t)
+    allOptionsCache.set(t, groups)
+  }
+  return groups
+}
+
+/** Вариант списка для пояса `timeZone` — он сам или его синоним; `null` — такого пояса нет. */
+export function findTimezoneOption(groups: TimezoneGroups, timeZone: string): string | null {
+  let synonym: string | null = null
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (item.value === timeZone) return item.value
+      if (synonym === null && sameTimezone(item.value, timeZone)) synonym = item.value
+    }
+  }
+  return synonym
 }
 
 /**

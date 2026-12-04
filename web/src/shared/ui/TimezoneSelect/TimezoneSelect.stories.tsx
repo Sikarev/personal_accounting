@@ -57,9 +57,12 @@ export const Default: Story = {}
 /** Пояс без русского названия — город из идентификатора. */
 export const ForeignZone: Story = { args: { initial: 'America/Argentina/Buenos_Aires' } }
 
-/** Устаревший идентификатор, которого нет в списке браузера, всё равно показан. */
-export const UnlistedZone: Story = {
-  args: { initial: 'Europe/Kiev', zones: ['Europe/Moscow', 'Europe/Kyiv', 'UTC'] },
+/**
+ * Синоним: сохранён `Europe/Kyiv` (из Firefox), а браузер знает только `Europe/Kiev`
+ * (Chrome) — выбран вариант списка, второго «Киева» нет.
+ */
+export const SynonymZone: Story = {
+  args: { initial: 'Europe/Kyiv', zones: ['Europe/Moscow', 'Europe/Kiev', 'UTC'] },
 }
 
 /** Ошибка от сервера у поля. */

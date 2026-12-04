@@ -7,7 +7,7 @@ import { browserTimezone } from '../../../features/auth/session'
 import { getGetMeQueryKey, useUpdateMe, type MeUser } from '../../../shared/api'
 import { useT, type Messages } from '../../../shared/i18n'
 import { submitErrorState } from '../../../shared/lib/submitErrorState'
-import { timezoneLabel, utcOffsetMinutes } from '../../../shared/lib/timezones'
+import { sameTimezone, timezoneLabel, utcOffsetMinutes } from '../../../shared/lib/timezones'
 import { useFormState, type FormErrors } from '../../../shared/lib/useFormState'
 import { SubmitForm, TimezoneSelect } from '../../../shared/ui'
 import { ProfileSection } from './ProfileSection'
@@ -43,10 +43,14 @@ export function ProfileDataSection({ user }: { user: MeUser }) {
   // Считается один раз: пояс браузера за время на экране не меняется.
   const [browser] = useState(() => {
     const zone = browserTimezone()
-    return utcOffsetMinutes(zone, new Date()) === null ? null : zone
+    return utcOffsetMinutes(zone) === null ? null : zone
   })
+  // Сравнение — с учётом синонимов: Chrome называет `Europe/Kyiv` (сохранённый из Firefox)
+  // `Europe/Kiev`, и строковое сравнение показывало бы подсказку постоянно.
   const suggestBrowser =
-    browser !== null && browser !== user.timezone && browser !== form.values.timezone
+    browser !== null &&
+    !sameTimezone(browser, user.timezone) &&
+    !sameTimezone(browser, form.values.timezone)
 
   const submit = () => {
     const errors = validate(form.values, t)

@@ -479,6 +479,8 @@ export const ru = {
       exportHint: 'Перед удалением можно скачать все свои данные.',
       export: 'Скачать данные',
       open: 'Удалить аккаунт…',
+      soleOwner:
+        'Вы единственный владелец семьи. Чтобы удалить аккаунт, сначала назначьте владельцем другого участника.',
       sheetTitle: 'Удалить аккаунт навсегда',
       sheetText: 'Это действие нельзя отменить. Введите пароль, чтобы подтвердить удаление.',
       password: 'Пароль',
@@ -491,7 +493,8 @@ export const ru = {
     groupOther: 'Другие страны',
     nothingFound: 'Такого пояса нет. Попробуйте город по-английски или смещение: «+3»',
     // Русские названия популярных поясов; остальные показываются городом из идентификатора
-    // IANA латиницей (shared/lib/timezones.ts).
+    // IANA латиницей (shared/lib/timezones.ts). У переименованных поясов — оба имени:
+    // Chrome знает только старые (Europe/Kiev, Asia/Calcutta), Firefox — новые.
     names: {
       'Europe/Kaliningrad': 'Калининград',
       'Europe/Moscow': 'Москва',
@@ -555,9 +558,11 @@ export const ru = {
       'Africa/Cairo': 'Каир',
       'Asia/Dubai': 'Дубай',
       'Asia/Kolkata': 'Индия',
+      'Asia/Calcutta': 'Индия',
       'Asia/Colombo': 'Коломбо',
       'Asia/Bangkok': 'Бангкок',
       'Asia/Ho_Chi_Minh': 'Хошимин',
+      'Asia/Saigon': 'Хошимин',
       'Asia/Singapore': 'Сингапур',
       'Asia/Makassar': 'Бали',
       'Asia/Shanghai': 'Пекин',
@@ -567,6 +572,7 @@ export const ru = {
       'Australia/Sydney': 'Сидней',
       'America/Sao_Paulo': 'Сан-Паулу',
       'America/Argentina/Buenos_Aires': 'Буэнос-Айрес',
+      'America/Buenos_Aires': 'Буэнос-Айрес',
       'America/New_York': 'Нью-Йорк',
       'America/Toronto': 'Торонто',
       'America/Chicago': 'Чикаго',

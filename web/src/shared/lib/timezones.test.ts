@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { ru as t } from '../i18n/ru'
 import {
+  allTimezoneOptions,
+  canonicalTimezone,
   filterTimezones,
+  findTimezoneOption,
+  sameTimezone,
   formatUtcOffset,
   timezoneLabel,
   timezoneName,
@@ -82,6 +86,52 @@ describe('timezoneOptions', () => {
   it('пустая группа не показывается', () => {
     const groups = timezoneOptions(t, { zones: ['Asia/Tokyo'], now: WINTER })
     expect(groups.map((g) => g.group)).toEqual([t.timezones.groupOther])
+  })
+})
+
+// Синонимы IANA: V8 (Chrome, Node) знает только старые имена, Firefox — новые.
+describe('синонимы поясов', () => {
+  it('Kyiv и Kiev — один пояс', () => {
+    expect(sameTimezone('Europe/Kyiv', 'Europe/Kiev')).toBe(true)
+    expect(sameTimezone('Europe/Kyiv', 'Europe/Moscow')).toBe(false)
+    expect(canonicalTimezone('Europe/Kyiv')).toBe(canonicalTimezone('Europe/Kiev'))
+  })
+
+  it('неизвестный пояс — как есть', () => {
+    expect(canonicalTimezone('Mars/Olympus')).toBe('Mars/Olympus')
+  })
+
+  it('русские названия и по старым, и по новым именам', () => {
+    for (const zone of ['Asia/Kolkata', 'Asia/Calcutta'])
+      expect(timezoneName(zone, t)).toBe('Индия')
+    for (const zone of ['Asia/Ho_Chi_Minh', 'Asia/Saigon']) {
+      expect(timezoneName(zone, t)).toBe('Хошимин')
+    }
+    expect(timezoneName('America/Buenos_Aires', t)).toBe('Буэнос-Айрес')
+    expect(timezoneName('Europe/Kiev', t)).toBe('Киев')
+  })
+
+  it('сохранённый синоним не добавляет вторую строку', () => {
+    const groups = timezoneOptions(t, {
+      zones: ['Europe/Moscow', 'Europe/Kiev'],
+      current: 'Europe/Kyiv',
+      now: WINTER,
+    })
+    const values = groups.flatMap((g) => g.items.map((i) => i.value))
+    expect(values).toEqual(['Europe/Moscow', 'Europe/Kiev'])
+    expect(findTimezoneOption(groups, 'Europe/Kyiv')).toBe('Europe/Kiev')
+    expect(findTimezoneOption(groups, 'Europe/Moscow')).toBe('Europe/Moscow')
+    expect(findTimezoneOption(groups, 'Asia/Tokyo')).toBeNull()
+  })
+
+  it('полный список браузера: без дублей, «Индия» находится', () => {
+    const groups = allTimezoneOptions(t)
+    const values = groups.flatMap((g) => g.items.map((i) => i.value))
+    const canonical = values.map(canonicalTimezone)
+    expect(new Set(canonical).size).toBe(canonical.length)
+    expect(allTimezoneOptions(t)).toBe(groups)
+    const india = filterTimezones({ options: groups, search: 'индия', limit: Infinity })
+    expect(india.length).toBeGreaterThan(0)
   })
 })
 

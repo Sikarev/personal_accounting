@@ -36,10 +36,24 @@ function validate(v: Values, t: Messages): FormErrors {
  * на новый адрес (`POST /me/email` → 202); до перехода по ссылке адрес прежний, поэтому
  * после отправки показываем, куда ушло письмо, а адрес в профиле не меняем.
  */
-export function EmailSection({ user }: { user: MeUser }) {
+export function EmailSection({
+  user,
+  passwordChanges = 0,
+}: {
+  user: MeUser
+  /** Счётчик смен пароля: смена пароля отменяет ожидающую смену адреса. */
+  passwordChanges?: number
+}) {
   const t = useT()
   const [editing, setEditing] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
+  // Пароль сменили — сервер отменил ожидающую смену адреса, плашка «Письмо отправлено…»
+  // больше не верна. Подстройка состояния под пропс прямо в рендере (как в ResponsiveSheet).
+  const [seenPasswordChanges, setSeenPasswordChanges] = useState(passwordChanges)
+  if (seenPasswordChanges !== passwordChanges) {
+    setSeenPasswordChanges(passwordChanges)
+    setSentTo(null)
+  }
   const { request: requestFocus, fieldRef, toggleRef, resultRef } = useFocusAfterToggle()
 
   const resend = useResendVerificationEmail({
@@ -143,7 +157,8 @@ function EmailChangeForm({
   const t = useT()
   const form = useFormState<Values>({ email: '', password: '' })
   const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
-  const request = useRequestEmailChange()
+  // gcTime: 0 — пароль из variables не остаётся в кэше мутаций после закрытия формы.
+  const request = useRequestEmailChange({ mutation: { gcTime: 0 } })
 
   const submit = () => {
     const errors = validate(form.values, t)

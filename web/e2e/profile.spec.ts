@@ -91,6 +91,20 @@ const section = (page: Page, title: string) =>
 
 const fieldError = (text: string) => (page: Page) => page.getByText(text, { exact: true })
 
+/** Семья из нескольких человек: `me` и ответ `GET /family/members` с ролями `owners`. */
+async function familyOf(page: Page, owners: number, total: number): Promise<Me> {
+  const me = meFixture()
+  const items = Array.from({ length: total }, (_, i) => ({
+    userId: i === 0 ? me.user.id : `01a1faf8-0000-7000-8000-00000000010${i}`,
+    name: i === 0 ? me.user.name : `Участник ${i}`,
+    email: i === 0 ? me.user.email : `member${i}@example.com`,
+    role: i < owners ? 'owner' : 'member',
+    joinedAt: '2026-11-01T10:00:00Z',
+  }))
+  await page.route(`**${API}/family/members`, (route) => route.fulfill({ json: { items } }))
+  return { ...me, family: { ...me.family, memberCount: total } }
+}
+
 const invalid = (field: string, code: string) => ({
   errors: [{ field, code, message: 'x' }],
 })
@@ -229,6 +243,26 @@ test.describe('профиль: имя и часовой пояс', () => {
   })
 })
 
+test.describe('профиль: синонимы часовых поясов', () => {
+  // Сохранён Europe/Kyiv (из Firefox), браузер — Chrome в том же поясе: он знает только
+  // Europe/Kiev и называет пояс так.
+  test.use({ timezoneId: 'Europe/Kyiv' })
+  const timezoneField = (page: Page) =>
+    page.getByRole('combobox', { name: t.profile.data.timezone })
+
+  test('нет подсказки и второго «Киева»; «Индия» находится', { tag: '@a11y' }, async ({ page }) => {
+    await mockProfileApi(page, meFixture({ timezone: 'Europe/Kyiv' }))
+    await openProfile(page)
+    await expect(timezoneField(page)).toHaveValue(/^Киев \(UTC\+2\)$/)
+    await expect(page.getByText(/Сейчас ваш браузер в поясе/)).toHaveCount(0)
+    await timezoneField(page).click()
+    await timezoneField(page).fill('киев')
+    await expect(page.getByRole('option')).toHaveCount(1)
+    await timezoneField(page).fill('индия')
+    await expect(page.getByRole('option', { name: 'Индия (UTC+5:30)' })).toBeVisible()
+  })
+})
+
 test.describe('профиль: тема', () => {
   test('выбранная тема применяется сразу и сохраняется после перезагрузки', async ({ page }) => {
     await mockProfileApi(page)
@@ -335,6 +369,23 @@ test.describe('профиль: e-mail', () => {
     await expectNoAxeViolations(page)
   })
 
+  test('смена пароля убирает плашку «Письмо отправлено»', async ({ page }) => {
+    await mockProfileApi(page)
+    await openProfile(page)
+    await openForm(page)
+    await newEmail(page).fill('anna.new@example.com')
+    await password(page).fill('пароль-анны')
+    await submit(page)
+    await expect(email(page).getByRole('status')).toBeVisible()
+    const pw = section(page, t.profile.password.title)
+    await pw.getByRole('button', { name: t.profile.password.change }).click()
+    await pw.getByLabel(t.profile.password.current, { exact: true }).fill('пароль-анны')
+    await pw.getByLabel(t.profile.password.next, { exact: true }).fill('новый-пароль-1')
+    await pw.getByRole('button', { name: t.profile.password.submit }).click()
+    await expect(page.getByText(t.profile.password.changed)).toBeVisible()
+    await expect(email(page).getByRole('status')).toHaveCount(0)
+  })
+
   test('«Отмена» закрывает форму, фокус — на «Изменить e-mail»', async ({ page }) => {
     await mockProfileApi(page)
     await openProfile(page)
@@ -403,17 +454,55 @@ test.describe('профиль: удаление аккаунта', () => {
   })
 
   test('окно: доступность; текст про семью', { tag: '@a11y' }, async ({ page }) => {
-    const me = meFixture()
-    await mockProfileApi(page, { ...me, family: { ...me.family, memberCount: 2 } })
+    await mockProfileApi(page, await familyOf(page, 2, 3))
     await openProfile(page)
     await expect(page.getByText(t.profile.delete.withFamily)).toBeVisible()
     await openSheet(page)
     await expectNoAxeViolations(page)
   })
 
-  test('409 владельца: скриншот', { tag: '@visual' }, async ({ page }) => {
+  test('единственный владелец: скриншот блока', { tag: '@visual' }, async ({ page }) => {
+    await mockProfileApi(page, await familyOf(page, 1, 3))
+    await openProfile(page)
+    const block = section(page, t.profile.delete.title)
+    await expect(block.getByText(t.profile.delete.soleOwner)).toBeVisible()
+    await expect(block).toHaveScreenshot('profile-delete-sole-owner.png')
+  })
+
+  test(
+    'единственный владелец: объяснение сразу, кнопки удаления нет',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await mockProfileApi(page, await familyOf(page, 1, 2))
+      await openProfile(page)
+      const block = section(page, t.profile.delete.title)
+      await expect(block.getByText(t.profile.delete.soleOwner)).toBeVisible()
+      await expect(block.getByRole('button', { name: t.profile.delete.open })).toHaveCount(0)
+      await expectNoAxeViolations(page)
+    },
+  )
+
+  test('участник семьи: список участников не запрашивается', async ({ page }) => {
     const me = meFixture()
-    const api = await mockProfileApi(page, { ...me, family: { ...me.family, memberCount: 3 } })
+    let requested = 0
+    await page.route(`**${API}/family/members`, (route) => {
+      requested += 1
+      return route.fulfill({ json: { items: [] } })
+    })
+    await mockProfileApi(page, {
+      ...me,
+      family: { ...me.family, role: 'member', memberCount: 3 },
+    })
+    await openProfile(page)
+    await expect(
+      section(page, t.profile.delete.title).getByRole('button', { name: t.profile.delete.open }),
+    ).toBeVisible()
+    expect(requested).toBe(0)
+  })
+
+  test('409 владельца: скриншот', { tag: '@visual' }, async ({ page }) => {
+    // Второй владелец был, но ушёл, пока открыт экран: сервер отвечает 409.
+    const api = await mockProfileApi(page, await familyOf(page, 2, 3))
     await openProfile(page)
     await openSheet(page)
     api.fail.delete = (route) => problem(route, 409, 'owner_must_transfer')

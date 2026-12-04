@@ -29,7 +29,7 @@ function validate(v: Values, t: Messages): FormErrors {
  * Смена пароля: текущий + новый → `POST /me/password` (204). Сервер завершает остальные
  * сессии — об этом говорит описание блока и тост.
  */
-export function PasswordSection() {
+export function PasswordSection({ onChanged }: { onChanged?: () => void }) {
   const t = useT()
   const [editing, setEditing] = useState(false)
   const { request: requestFocus, fieldRef, toggleRef } = useFocusAfterToggle()
@@ -47,6 +47,7 @@ export function PasswordSection() {
           onChanged={() => {
             notifications.show({ message: t.profile.password.changed })
             close()
+            onChanged?.()
           }}
           onCancel={close}
         />
@@ -81,7 +82,8 @@ function PasswordChangeForm({
   const t = useT()
   const form = useFormState<Values>({ currentPassword: '', newPassword: '' })
   const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
-  const change = useChangePassword()
+  // gcTime: 0 — пароль из variables не остаётся в кэше мутаций после закрытия формы.
+  const change = useChangePassword({ mutation: { gcTime: 0 } })
 
   const submit = () => {
     const errors = validate(form.values, t)

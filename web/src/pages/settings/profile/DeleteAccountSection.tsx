@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { paths } from '../../../app/navigation'
 import { resetVerifyBannerDismissal } from '../../../features/auth/verifyBannerDismissal'
-import { useDeleteMe, type MeFamily } from '../../../shared/api'
+import { useDeleteMe, useListFamilyMembers, type MeFamily } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import { submitErrorState } from '../../../shared/lib/submitErrorState'
 import { useFormState } from '../../../shared/lib/useFormState'
@@ -24,6 +24,17 @@ import classes from './profile.module.css'
 export function DeleteAccountSection({ family }: { family: MeFamily }) {
   const t = useT()
   const [opened, setOpened] = useState(false)
+
+  // Единственный владелец при других участниках удалить аккаунт не может (409
+  // owner_must_transfer, Q3). Узнаём это заранее, а не после ввода пароля: владельцу
+  // семьи из нескольких человек запрашиваем участников. Пока список грузится или
+  // не загрузился, кнопка остаётся — сервер всё равно ответит 409 с тем же текстом.
+  const mayBeSoleOwner = family.role === 'owner' && family.memberCount > 1
+  const members = useListFamilyMembers({ query: { enabled: mayBeSoleOwner } })
+  const soleOwner =
+    mayBeSoleOwner &&
+    !!members.data &&
+    members.data.items.filter((m) => m.role === 'owner').length <= 1
 
   return (
     <ProfileSection title={t.profile.delete.title}>
@@ -46,16 +57,21 @@ export function DeleteAccountSection({ family }: { family: MeFamily }) {
           {t.profile.delete.export}
         </Button>
       </Stack>
-      <Group>
-        <Button
-          variant="default"
-          size="md"
-          className={classes.danger}
-          onClick={() => setOpened(true)}
-        >
-          {t.profile.delete.open}
-        </Button>
-      </Group>
+      {soleOwner ? (
+        // Сюда следующая ветка (feat/web-family) добавит ссылку на «Настройки → Семья».
+        <Text fw={500}>{t.profile.delete.soleOwner}</Text>
+      ) : (
+        <Group>
+          <Button
+            variant="default"
+            size="md"
+            className={classes.danger}
+            onClick={() => setOpened(true)}
+          >
+            {t.profile.delete.open}
+          </Button>
+        </Group>
+      )}
       <ResponsiveSheet
         opened={opened}
         onClose={() => setOpened(false)}
@@ -79,7 +95,8 @@ function DeleteAccountForm() {
   const navigate = useNavigate()
   const form = useFormState({ password: '' })
   const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
-  const remove = useDeleteMe()
+  // gcTime: 0 — пароль из variables не остаётся в кэше мутаций после закрытия формы.
+  const remove = useDeleteMe({ mutation: { gcTime: 0 } })
 
   const submit = () => {
     setFormError(null)

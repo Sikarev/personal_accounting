@@ -64,9 +64,15 @@ paths:
         Создаёт пользователя, его семью (роль `owner`) с категориями по умолчанию,
         отмечает согласие с документами и сразу открывает сессию.
 
+        С `inviteToken` (токен из ссылки-приглашения) своя семья не создаётся:
+        пользователь сразу становится member семьи приглашения, приглашение
+        погашается в той же транзакции.
+
         E-mail сервер обрезает от пробелов и приводит к нижнему регистру.
         Ошибки: 422 `validation_failed` (в т. ч. `email_taken` у поля `email`,
-        неизвестный часовой пояс у поля `timezone`), 429 `too_many_requests`.
+        неизвестный часовой пояс у поля `timezone`, `invalid_token` у поля
+        `inviteToken` — приглашение недействительно, пользователь не создаётся),
+        429 `too_many_requests`.
       tags: [auth]
       security: []
       requestBody:
@@ -980,6 +986,121 @@ paths:
                 $ref: "#/components/schemas/Me"
         default:
           $ref: "#/components/responses/Problem"
+
+  # Приглашения (docs/api.md → «Семья» → «Приглашения»).
+  /family/invites:
+    get:
+      operationId: listFamilyInvites
+      summary: Активные приглашения семьи
+      description: |
+        Только для owner (иначе 403 `not_owner`). Активные — не использованные,
+        не отозванные и не истекшие. Токена в ответе нет: он отдаётся один раз,
+        при создании. Порядок — новые первыми.
+      tags: [family]
+      responses:
+        "200":
+          description: Приглашения.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyInviteList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createFamilyInvite
+      summary: Создать ссылку-приглашение
+      description: |
+        Только для owner (иначе 403 `not_owner`) с подтверждённым e-mail (иначе
+        403 `email_not_verified`). Ссылка одноразовая, действует 7 дней; токен в
+        ней отдаётся только в этом ответе (в БД — SHA-256). Писем сервер не
+        отправляет — ссылку владелец пересылает сам.
+        Не больше 20 активных приглашений на семью (409 `too_many_invites`) и 30
+        созданных одним пользователем в семье за сутки (429 `too_many_requests`).
+      tags: [family]
+      responses:
+        "201":
+          description: Приглашение создано.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyInviteCreated"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /family/invites/{inviteId}:
+    parameters:
+      - $ref: "#/components/parameters/InviteId"
+    delete:
+      operationId: revokeFamilyInvite
+      summary: Отозвать приглашение
+      description: |
+        Только для owner (иначе 403 `not_owner`). Идемпотентно: отозванное,
+        использованное или истекшее приглашение — тоже 204 (использованное не
+        меняется). Приглашение другой семьи и несуществующее — 404.
+      tags: [family]
+      responses:
+        "204":
+          description: Приглашение отозвано.
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /invites/preview:
+    get:
+      operationId: previewInvite
+      summary: Куда приглашает ссылка
+      description: |
+        Публичная: экран «Вас приглашают в семью…» открывают и без входа.
+        Неизвестный, использованный, отозванный и истекший токен — одинаково
+        422 `validation_failed` с ошибкой `invalid_token` у параметра `token`
+        (причина не раскрывается). Лимит — 20 запросов в минуту с одного IP
+        (общий с `acceptInvite`).
+      tags: [family]
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/InviteToken"
+      responses:
+        "200":
+          description: Семья и кто приглашает.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitePreview"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /invites/accept:
+    post:
+      operationId: acceptInvite
+      summary: Принять приглашение существующим аккаунтом
+      description: |
+        Пользователь переходит в семью приглашения с ролью member, его прежняя
+        семья удаляется целиком (решение Q1). Проверки по порядку: недействительный
+        токен — 422 `invalid_token` у поля `token`; уже участник этой семьи —
+        409 `already_member`; в его семье есть другие участники — 409
+        `not_sole_member` (сначала выйти); в его семье есть счета или операции,
+        а `confirmDataLoss` не `true` — 409 `family_has_data` (клиент предлагает
+        экспорт и подтверждение). Лимиты: 20 запросов в минуту с IP (общий
+        с `previewInvite`) и 20 в час на пользователя (429 `too_many_requests`).
+      tags: [family]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInviteRequest"
+      responses:
+        "200":
+          description: Пользователь и его новая семья.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Problem"
   # --- /Семья ----------------------------------------------------------------
   # --- Экспорт (docs/api.md → «Экспорт») -------------------------------------
   /export/transactions:
@@ -1096,6 +1217,14 @@ components:
 
     UserId:
       name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    InviteId:
+      name: inviteId
       in: path
       required: true
       schema:
@@ -1352,6 +1481,8 @@ components:
           type: boolean
           enum: [true]
           description: Согласие на обработку ПДн и с пользовательским соглашением. Только `true`.
+        inviteToken:
+          $ref: "#/components/schemas/InviteToken"
 
     LoginRequest:
       type: object
@@ -2208,4 +2339,86 @@ components:
       properties:
         role:
           $ref: "#/components/schemas/FamilyRole"
+
+    InviteToken:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: |
+        Токен из ссылки-приглашения (параметр `token`), передаётся как есть.
+        Формат схемой не проверяется: любой неподходящий токен — ошибка `invalid_token`.
+
+    FamilyInviteCreated:
+      type: object
+      required: [id, url, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: |
+            Ссылка для отправки: `APP_BASE_URL` + `/invite?token=…`. Токен больше
+            нигде не отдаётся.
+          example: https://example.com/invite?token=abc
+        expiresAt:
+          type: string
+          format: date-time
+
+    FamilyInvite:
+      type: object
+      required: [id, createdBy, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdBy:
+          allOf:
+            - $ref: "#/components/schemas/TransactionUser"
+          nullable: true
+          description: Кто создал; `null`, если его аккаунт удалён.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+
+    FamilyInviteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FamilyInvite"
+
+    InvitePreview:
+      type: object
+      required: [familyName, invitedBy, expiresAt]
+      properties:
+        familyName:
+          type: string
+          example: Семья
+        invitedBy:
+          type: string
+          nullable: true
+          description: Имя создателя приглашения; `null`, если его аккаунт удалён.
+          example: Иван
+        expiresAt:
+          type: string
+          format: date-time
+
+    AcceptInviteRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          $ref: "#/components/schemas/InviteToken"
+        confirmDataLoss:
+          type: boolean
+          description: |
+            `true` — пользователь подтвердил, что счета и операции его текущей
+            семьи будут удалены. Без него при наличии данных — 409 `family_has_data`.
     # --- /Семья ----------------------------------------------------------------

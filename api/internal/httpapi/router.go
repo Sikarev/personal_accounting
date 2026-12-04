@@ -83,6 +83,11 @@ type Limits struct {
 	// ExportAllPerUser — полные выгрузки одного пользователя: каждая читает
 	// все данные семьи, а нужна она редко (резервная копия, переезд).
 	ExportAllPerUser ratelimit.Rule
+	// InviteTokenPerIP — запросы с токеном приглашения (просмотр и принятие)
+	// с одного IP. Перебор 32-байтовых токенов бессмыслен, лимит — от нагрузки.
+	InviteTokenPerIP ratelimit.Rule
+	// InviteAcceptPerUser — попытки принять приглашение одним пользователем.
+	InviteAcceptPerUser ratelimit.Rule
 }
 
 // defaultLimits — лимиты по умолчанию (docs/api.md, «Ограничение частоты»).
@@ -96,6 +101,8 @@ var defaultLimits = Limits{
 	ResendPerMinute:       ratelimit.Rule{Limit: 1, Window: time.Minute},
 	ResendPerHour:         ratelimit.Rule{Limit: 5, Window: time.Hour},
 	ExportAllPerUser:      ratelimit.Rule{Limit: 10, Window: time.Hour},
+	InviteTokenPerIP:      ratelimit.Rule{Limit: 20, Window: time.Minute},
+	InviteAcceptPerUser:   ratelimit.Rule{Limit: 20, Window: time.Hour},
 }
 
 // Операции (operationId), к которым применяются лимиты по IP.
@@ -106,6 +113,8 @@ var (
 	passwordResetRateLimitedOps = map[string]bool{"requestPasswordReset": true}
 	// emailTokenRateLimitedOps — лимит EmailTokenPerIP.
 	emailTokenRateLimitedOps = map[string]bool{"verifyEmail": true, "confirmPasswordReset": true}
+	// inviteTokenRateLimitedOps — лимит InviteTokenPerIP.
+	inviteTokenRateLimitedOps = map[string]bool{"previewInvite": true, "acceptInvite": true}
 )
 
 func (o Options) withDefaults() Options {
@@ -132,6 +141,8 @@ func (o Options) withDefaults() Options {
 		{&o.Limits.ResendPerMinute, &defaultLimits.ResendPerMinute},
 		{&o.Limits.ResendPerHour, &defaultLimits.ResendPerHour},
 		{&o.Limits.ExportAllPerUser, &defaultLimits.ExportAllPerUser},
+		{&o.Limits.InviteTokenPerIP, &defaultLimits.InviteTokenPerIP},
+		{&o.Limits.InviteAcceptPerUser, &defaultLimits.InviteAcceptPerUser},
 	} {
 		if r.rule.Limit == 0 {
 			*r.rule = *r.def
@@ -173,6 +184,7 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 	authIPLimiter := ratelimit.New(opts.Limits.AuthPerIP, opts.Now)
 	resetIPLimiter := ratelimit.New(opts.Limits.PasswordResetPerIP, opts.Now)
 	emailTokenIPLimiter := ratelimit.New(opts.Limits.EmailTokenPerIP, opts.Now)
+	inviteTokenIPLimiter := ratelimit.New(opts.Limits.InviteTokenPerIP, opts.Now)
 
 	r := chi.NewRouter()
 	// Порядок важен:
@@ -220,6 +232,7 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 					rateLimitByIP(routes, authIPLimiter, authRateLimitedOps),
 					rateLimitByIP(routes, resetIPLimiter, passwordResetRateLimitedOps),
 					rateLimitByIP(routes, emailTokenIPLimiter, emailTokenRateLimitedOps),
+					rateLimitByIP(routes, inviteTokenIPLimiter, inviteTokenRateLimitedOps),
 					srv.authenticate(logger, routes),
 				},
 			})

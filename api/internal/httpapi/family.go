@@ -15,8 +15,9 @@ import (
 )
 
 // auditEntityFamilyMember — entity_type записей журнала о составе семьи.
-// entity_id — id пользователя. Смена роли — action update, исключение
-// и выход — delete; выход отличается тем, что actor_user_id = entity_id.
+// entity_id — id пользователя. Вступление по приглашению — action create,
+// смена роли — update, исключение и выход — delete; выход отличается тем,
+// что actor_user_id = entity_id.
 const auditEntityFamilyMember = "family_member"
 
 func (s *server) ListFamilyMembers(ctx context.Context, _ oapi.ListFamilyMembersRequestObject) (oapi.ListFamilyMembersResponseObject, error) {
@@ -62,6 +63,14 @@ func (s *server) SetFamilyMemberRole(ctx context.Context, req oapi.SetFamilyMemb
 			return fmt.Errorf("set family role: %w", err)
 		}
 		result.Role = role
+		if role != dbgen.FamilyRoleOwner {
+			// Приглашать может только владелец: ссылки бывшего владельца отзываем.
+			if err := q.RevokeInvitesOfMember(ctx, dbgen.RevokeInvitesOfMemberParams{
+				Now: s.now(), FamilyID: p.FamilyID, UserID: target.UserID,
+			}); err != nil {
+				return fmt.Errorf("revoke invites: %w", err)
+			}
+		}
 		return s.writeMemberAudit(ctx, q, p.FamilyID, p.UserID, target.UserID, dbgen.AuditActionUpdate,
 			&memberSnapshot{UserID: target.UserID, Role: target.Role},
 			&memberSnapshot{UserID: target.UserID, Role: role})
@@ -207,6 +216,13 @@ func (s *server) departFamily(ctx context.Context, q *dbgen.Queries, familyID uu
 	}); err != nil {
 		return uuid.Nil, fmt.Errorf("archive personal accounts: %w", err)
 	}
+	// Действующие приглашения ушедшего отзываются (решение PM): по ним
+	// в семью попадали бы люди, которых пригласил уже не её участник.
+	if err := q.RevokeInvitesOfMember(ctx, dbgen.RevokeInvitesOfMemberParams{
+		Now: s.now(), FamilyID: familyID, UserID: member.UserID,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("revoke invites: %w", err)
+	}
 	if err := s.writeMemberAudit(ctx, q, familyID, actorID, member.UserID, dbgen.AuditActionDelete,
 		&memberSnapshot{UserID: member.UserID, Role: member.Role}, nil); err != nil {
 		return uuid.Nil, err
@@ -233,9 +249,11 @@ func createOwnFamily(ctx context.Context, q *dbgen.Queries, userID uuid.UUID) (u
 }
 
 // memberSnapshot — состояние участника для audit_log.before/after.
+// InviteID — только у вступления по приглашению (action create).
 type memberSnapshot struct {
-	UserID uuid.UUID        `json:"userId"`
-	Role   dbgen.FamilyRole `json:"role"`
+	UserID   uuid.UUID        `json:"userId"`
+	Role     dbgen.FamilyRole `json:"role"`
+	InviteID *uuid.UUID       `json:"inviteId,omitempty"`
 }
 
 func (s *server) writeMemberAudit(ctx context.Context, q *dbgen.Queries, familyID, actorID, userID uuid.UUID,

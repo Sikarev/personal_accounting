@@ -13,6 +13,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { InviteToken } from './inviteToken'
 
 export interface RegisterRequest {
   /** @maxLength 254 */
@@ -37,4 +38,5 @@ export interface RegisterRequest {
   timezone: string
   /** Согласие на обработку ПДн и с пользовательским соглашением. Только `true`. */
   acceptTerms: true
+  inviteToken?: InviteToken
 }

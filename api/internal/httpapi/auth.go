@@ -55,6 +55,24 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 		return nil, problem.Validation(errs...)
 	}
 
+	// Регистрация по приглашению: семью узнаём до транзакции и до расчёта
+	// хеша пароля — для заведомо неверной ссылки argon2id не считается.
+	// В транзакции приглашение погашается окончательно (его могли успеть
+	// использовать или отозвать).
+	var inviteHash []byte
+	var inviteFamily uuid.UUID
+	if b.InviteToken != nil {
+		inviteHash = auth.HashToken(*b.InviteToken)
+		inv, err := s.q.GetActiveInvite(ctx, dbgen.GetActiveInviteParams{TokenHash: inviteHash, Now: s.now()})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, invalidInviteToken("inviteToken")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("get invite: %w", err)
+		}
+		inviteFamily = inv.FamilyID
+	}
+
 	// Хеш считаем до транзакции: он занимает десятки миллисекунд, а держать
 	// транзакцию открытой без нужды не стоит.
 	passwordHash := auth.HashPassword(b.Password)
@@ -89,7 +107,14 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 		return nil, fmt.Errorf("create user: %w", err)
 	}
 
-	familyID, err := createOwnFamily(ctx, q, userID)
+	var familyID uuid.UUID
+	if inviteHash != nil {
+		// По приглашению своей семьи и категорий по умолчанию не создаём.
+		familyID = inviteFamily
+		err = s.consumeInviteForRegistration(ctx, q, familyID, userID, inviteHash)
+	} else {
+		familyID, err = createOwnFamily(ctx, q, userID)
+	}
 	if err != nil {
 		return nil, err
 	}

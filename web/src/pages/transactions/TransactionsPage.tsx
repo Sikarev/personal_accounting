@@ -44,6 +44,7 @@ import { TransactionDays, type RowAction } from '../../features/transactions/Tra
 import type { TransactionFormState } from '../../features/transactions/TransactionFormView'
 import { useEditSheet } from '../../features/transactions/useEditSheet'
 import { useTransactionActions } from '../../features/transactions/useTransactionActions'
+import { ExportFeedButton } from './ExportFeedButton'
 import { FeedFilterBar, type SearchState, type SetFilters } from './FeedFilters'
 import { FeedSummary } from './FeedSummary'
 import { activeFilterChips } from './filterOptions'
@@ -400,9 +401,15 @@ export function TransactionsPage() {
 
   // Совсем пустая лента без фильтров — фильтровать и подводить итоги нечего.
   const firstRun = !isPending && failed.length === 0 && items.length === 0 && !filtered
+  // Выгружать есть что, только когда в выборке есть операции: файл с одним заголовком
+  // бесполезен. Пока грузится выборка с новым фильтром, на экране прежняя — кнопка остаётся.
+  const canExport = !isPending && failed.length === 0 && items.length > 0
   return (
     <>
-      <PageHeader title={t.nav.transactions} />
+      <PageHeader
+        title={t.nav.transactions}
+        actions={canExport ? <ExportFeedButton params={params} mobile={mobile} /> : undefined}
+      />
       <div className={classes.stack}>
         {!firstRun && (
           <FeedFilterBar

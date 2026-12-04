@@ -24,6 +24,7 @@ export const paths = {
   accounts: '/accounts',
   settings: '/settings',
   settingsCategories: '/settings/categories',
+  settingsData: '/settings/data',
   more: '/more',
   login: '/login',
   register: '/register',

@@ -19,13 +19,16 @@ import { paths } from './navigation'
 // (React.lazy), чтобы не тратить бюджет JS первой загрузки (ux.md, раздел 8):
 // «Счета» и «Категории» — с перетаскиванием (@dnd-kit) и формами, «Операции» — с лентой
 // и фильтрами, «Отчёты» — с библиотекой графиков (@mantine/charts и recharts — только
-// в чанке отчётов). Загрузку и ошибку загрузки чанка обрабатывает RouteBoundary — для всех
+// в чанке отчётов), «Данные» — редкий экран экспорта. Загрузку и ошибку загрузки чанка обрабатывает RouteBoundary — для всех
 // ленивых экранов сразу, свой Suspense не нужен.
 const AccountsPage = lazy(() =>
   import('../pages/accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
 const CategoriesPage = lazy(() =>
   import('../pages/settings/CategoriesPage').then((m) => ({ default: m.CategoriesPage })),
+)
+const DataPage = lazy(() =>
+  import('../pages/settings/DataPage').then((m) => ({ default: m.DataPage })),
 )
 const TransactionsPage = lazy(() =>
   import('../pages/transactions/TransactionsPage').then((m) => ({
@@ -71,6 +74,7 @@ export function App() {
             <Route path={paths.accounts} element={<AccountsPage />} />
             <Route path={paths.settings} element={<SettingsPage />} />
             <Route path={paths.settingsCategories} element={<CategoriesPage />} />
+            <Route path={paths.settingsData} element={<DataPage />} />
             <Route path={paths.more} element={<MorePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

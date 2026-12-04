@@ -143,7 +143,7 @@ async function readText(res: Response, signal: AbortSignal | null | undefined): 
   }
 }
 
-function toApiError(res: Response, text: string, requestId: string | undefined): ApiError {
+export function toApiError(res: Response, text: string, requestId: string | undefined): ApiError {
   const problem = parseProblem(res, text)
   const retryAfterSeconds = parseRetryAfter(res.headers.get('Retry-After'))
   if (!problem) {

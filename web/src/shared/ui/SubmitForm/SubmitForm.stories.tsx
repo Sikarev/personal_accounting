@@ -76,3 +76,8 @@ export const WithFieldError: Story = {
 export const Pending: Story = {
   args: { pending: true },
 }
+
+/** Необратимое действие: красная кнопка отправки (удаление аккаунта). */
+export const Danger: Story = {
+  args: { submitLabel: 'Удалить аккаунт навсегда', submitColor: 'red.9' },
+}

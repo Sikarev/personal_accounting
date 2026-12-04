@@ -1,5 +1,5 @@
 import { NavLink, Paper, Text, ThemeIcon } from '@mantine/core'
-import { IconCategory, IconChevronRight } from '@tabler/icons-react'
+import { IconCategory, IconChevronRight, IconUserCircle } from '@tabler/icons-react'
 import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
@@ -10,12 +10,18 @@ import { icons } from '../../theme'
 import classes from '../MorePage.module.css'
 
 /**
- * Меню настроек. Пока в нём только «Категории»: профиль, семья и данные появятся на этапе 5
- * (roadmap) — до тех пор их нет в списке, а не «мёртвые» ссылки.
+ * Меню настроек: «Профиль» и «Категории». Семья и данные появятся на этапе 5 (roadmap) —
+ * до тех пор их нет в списке, а не «мёртвые» ссылки.
  */
 export function SettingsPage() {
   const t = useT()
   const sections = [
+    {
+      to: paths.settingsProfile,
+      label: t.profile.title,
+      description: t.settings.profileDescription,
+      icon: IconUserCircle,
+    },
     {
       to: paths.settingsCategories,
       label: t.categories.title,

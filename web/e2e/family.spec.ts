@@ -164,6 +164,20 @@ test.describe('семья: роли и исключение', () => {
     await expect(memberRow(page, 'Иван')).toContainText(t.family.members.roles.member)
   })
 
+  test('нас понизил другой владелец (403): /me перечитан, меню пропали', async ({ page }) => {
+    const api = await mockFamilyApi(page)
+    api.fail.role = async (route) => {
+      api.me = { ...api.me, family: { ...api.me.family, role: 'member' } }
+      return problem(route, 403, 'not_owner')
+    }
+    await openFamily(page)
+    await menuOf(page, 'Иван').click()
+    await page.getByRole('menuitem', { name: t.family.members.makeOwner }).click()
+    await expect(toast(page, `${t.family.members.roleFailed}. ${t.errors.notOwner}`)).toBeVisible()
+    await expect(menuOf(page, 'Иван')).toHaveCount(0)
+    await expect(section(page, t.family.invites.title)).toHaveCount(0)
+  })
+
   test('исключение: окно, скриншот', { tag: ['@visual', '@a11y'] }, async ({ page }) => {
     await mockFamilyApi(page)
     await openFamily(page)
@@ -245,23 +259,33 @@ test.describe('семья: выход', () => {
     },
   )
 
-  test('выход уже состоялся (404): /me перечитан, главная', { tag: '@a11y' }, async ({ page }) => {
-    const api = await mockFamilyApi(page, { members: twoOwners() })
-    api.fail.leave = async (route) => {
-      // Выход прошёл в другой вкладке: сервер уже считает пользователя в новой семье.
-      api.me = {
-        ...api.me,
-        family: { ...api.me.family, id: 'other', role: 'owner', memberCount: 1 },
-      }
-      return problem(route, 404, 'not_found')
-    }
-    await openFamily(page)
-    const before = api.meRequests
-    const dialog = await openLeave(page)
-    await dialog.getByRole('button', { name: t.family.leave.submit }).click()
-    await expect(page).toHaveURL(/\/$/)
-    expect(api.meRequests).toBeGreaterThan(before)
-  })
+  for (const [label, status, code] of [
+    ['из другой вкладки (409 sole_member)', 409, 'sole_member'],
+    ['одновременными запросами (404)', 404, 'not_found'],
+  ] as const) {
+    test(
+      `выход уже состоялся ${label}: /me перечитан, главная`,
+      { tag: '@a11y' },
+      async ({ page }) => {
+        const api = await mockFamilyApi(page, { members: twoOwners() })
+        api.fail.leave = async (route) => {
+          // Сервер уже считает пользователя в новой семье.
+          api.me = {
+            ...api.me,
+            family: { ...api.me.family, id: 'other', role: 'owner', memberCount: 1 },
+          }
+          return problem(route, status, code)
+        }
+        await openFamily(page)
+        const before = api.meRequests
+        const dialog = await openLeave(page)
+        await dialog.getByRole('button', { name: t.family.leave.submit }).click()
+        await expect(page).toHaveURL(/\/$/)
+        await expect(toast(page, t.family.leave.done)).toBeVisible()
+        expect(api.meRequests).toBeGreaterThan(before)
+      },
+    )
+  }
 
   test('выход: последний владелец (409) — объяснение', { tag: '@a11y' }, async ({ page }) => {
     const api = await mockFamilyApi(page, { members: twoOwners() })

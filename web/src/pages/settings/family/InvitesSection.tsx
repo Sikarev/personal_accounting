@@ -42,7 +42,7 @@ import { useMobileLayout } from '../../../shared/lib/useMobileLayout'
 import { BusyButton } from '../../../shared/ui'
 import { icons } from '../../../theme'
 import { ProfileSection } from '../profile/ProfileSection'
-import { familyErrorText } from './familyErrors'
+import { familyErrorText, refreshRoleIfNotOwner } from './familyErrors'
 import classes from './family.module.css'
 
 /**
@@ -78,6 +78,7 @@ export function InvitesSection({ user }: { user: MeUser }) {
           return
         }
         setError(familyErrorText(e, t, 'invite'))
+        refreshRoleIfNotOwner(e, queryClient)
       },
     })
   }
@@ -268,6 +269,7 @@ function ActiveInvites({ onRevoked }: { onRevoked: (id: string) => void }) {
         onSuccess: () => notifications.show({ message: t.family.invites.revoked }),
         onError: (error) => {
           if (before) queryClient.setQueryData(key, before)
+          refreshRoleIfNotOwner(error, queryClient)
           notifications.show({
             color: 'red',
             message: `${t.family.invites.revokeFailed}. ${apiErrorText(error, t)}`,

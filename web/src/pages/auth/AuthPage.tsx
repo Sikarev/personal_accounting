@@ -1,5 +1,5 @@
 import { Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { notifications } from '@mantine/notifications'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
@@ -66,6 +66,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     invite?: boolean
   } | null>(null)
 
+  const nameRef = useRef<HTMLInputElement>(null)
   const login = useLogin()
   const register = useRegister()
   const pending = login.isPending || register.isPending
@@ -178,9 +179,20 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             <>
               <Text inherit>{formError.text}</Text>
               {/* Без параметров: та же форма, но обычная регистрация. Введённое сохранится —
-                  маршрут тот же. */}
-              {/* Цвет текста сообщения: цвет ссылки на красной подложке не проходит AA. */}
-              <Anchor component={Link} to={paths.register} replace underline="always" c="inherit">
+                  маршрут тот же, компонент тот же, поэтому сообщение снимаем сами, а фокус
+                  с исчезающей ссылки переводим в первое поле. Цвет — текста сообщения: цвет
+                  ссылки на красной подложке не проходит AA. */}
+              <Anchor
+                component={Link}
+                to={paths.register}
+                replace
+                underline="always"
+                c="inherit"
+                onClick={() => {
+                  setFormError(null)
+                  nameRef.current?.focus()
+                }}
+              >
                 {t.invite.registerWithout}
               </Anchor>
             </>
@@ -194,6 +206,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       >
         {isRegister && (
           <TextInput
+            ref={nameRef}
             size="md"
             label={t.auth.fields.name}
             autoComplete="name"

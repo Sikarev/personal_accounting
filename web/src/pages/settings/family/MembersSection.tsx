@@ -17,7 +17,7 @@ import { useT } from '../../../shared/i18n'
 import { useDelayedLoading } from '../../../shared/lib/useDelayedLoading'
 import { icons } from '../../../theme'
 import { ProfileSection } from '../profile/ProfileSection'
-import { familyErrorText } from './familyErrors'
+import { familyErrorText, refreshRoleIfNotOwner } from './familyErrors'
 import classes from './family.module.css'
 import { RemoveMemberSheet } from './RemoveMemberSheet'
 
@@ -71,6 +71,7 @@ export function MembersSection({ query, meId, isOwner }: Props) {
         },
         onError: (error) => {
           if (before) queryClient.setQueryData(key, before)
+          refreshRoleIfNotOwner(error, queryClient)
           notifications.show({
             color: 'red',
             message: `${t.family.members.roleFailed}. ${familyErrorText(error, t, 'member')}`,

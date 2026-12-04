@@ -1,4 +1,6 @@
-import { ApiError, apiErrorText } from '../../../shared/api'
+import type { QueryClient } from '@tanstack/react-query'
+
+import { ApiError, apiErrorText, getGetMeQueryKey } from '../../../shared/api'
 import type { Messages } from '../../../shared/i18n'
 
 /** Где случилась ошибка: от этого зависит текст у общих кодов (404, `last_owner`). */
@@ -21,4 +23,15 @@ export function familyErrorText(error: unknown, t: Messages, context: FamilyErro
 /** 404: объекта (участника, семьи) уже нет. */
 export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
+}
+
+/**
+ * 403 `not_owner`: пользователя понизил другой владелец, а `/me` в кэше ещё со старой ролью.
+ * Перечитываем `/me` — меню участников и «Приглашения» пропадут, и следующее действие
+ * не получит снова 403.
+ */
+export function refreshRoleIfNotOwner(error: unknown, queryClient: QueryClient): void {
+  if (error instanceof ApiError && error.code === 'not_owner') {
+    void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() })
+  }
 }

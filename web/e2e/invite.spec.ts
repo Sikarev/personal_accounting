@@ -156,7 +156,12 @@ test.describe('приглашение: гость', () => {
     // Без приглашения — та же форма, введённое на месте.
     await page.getByRole('link', { name: t.invite.registerWithout }).click()
     await expect(page).toHaveURL(/\/register$/)
-    await expect(page.getByRole('textbox', { name: t.auth.fields.name })).toHaveValue('Иван')
+    // Сообщение о приглашении снято, фокус — в первом поле, введённое на месте.
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText(t.invite.registerNote)).toHaveCount(0)
+    const name = page.getByRole('textbox', { name: t.auth.fields.name })
+    await expect(name).toBeFocused()
+    await expect(name).toHaveValue('Иван')
     await expectNoAxeViolations(page)
   })
 

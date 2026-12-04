@@ -8,7 +8,7 @@ import { useRemoveFamilyMember, type FamilyMember } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import { BusyButton, ResponsiveSheet } from '../../../shared/ui'
 import { icons } from '../../../theme'
-import { familyErrorText, isNotFound } from './familyErrors'
+import { familyErrorText, isNotFound, refreshRoleIfNotOwner } from './familyErrors'
 import classes from './family.module.css'
 
 /**
@@ -80,6 +80,7 @@ function RemoveMemberContent({ member, onDone }: { member: FamilyMember; onDone:
           setError(familyErrorText(e, t, 'member'))
           // Участника уже нет — список устарел.
           if (isNotFound(e)) void queryClient.invalidateQueries()
+          refreshRoleIfNotOwner(e, queryClient)
         },
       },
     )

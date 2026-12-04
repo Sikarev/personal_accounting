@@ -7,6 +7,7 @@ import { DownloadButtonIcon } from '../../../features/export/DownloadButtonIcon'
 import { useDownload } from '../../../features/export/useDownload'
 import { useSwitchFamily } from '../../../features/family/useSwitchFamily'
 import {
+  ApiError,
   getExportAllUrl,
   getGetMeQueryOptions,
   useLeaveFamily,
@@ -75,8 +76,10 @@ export function LeaveSection({
  * Содержимое окна: последствия, предложение сначала скачать архив и красная кнопка.
  *
  * Двойное нажатие не отправит второй запрос (`BusyButton`). Если выход всё же уже
- * состоялся (второй запрос из другой вкладки) — сервер ответит 404: перечитываем `/me`
- * и ведём себя как после успеха.
+ * состоялся, перечитываем `/me` и ведём себя как после успеха. Сервер отвечает так:
+ * - 409 `sole_member` — выход из другой вкладки: семья берётся из БД на каждый запрос,
+ *   и эта вкладка уже в новой семье, где пользователь один;
+ * - 404 — два запроса выхода одновременно (второй не нашёл членства).
  */
 function LeaveContent() {
   const t = useT()
@@ -92,7 +95,8 @@ function LeaveContent() {
       const me = await leave.mutateAsync()
       switchFamily(me, t.family.leave.done)
     } catch (e) {
-      if (!isNotFound(e)) {
+      const alreadyLeft = isNotFound(e) || (e instanceof ApiError && e.code === 'sole_member')
+      if (!alreadyLeft) {
         setError(familyErrorText(e, t, 'leave'))
         return
       }

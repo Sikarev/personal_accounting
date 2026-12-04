@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Menu } from '@mantine/core'
 import { IconDots, IconDownload } from '@tabler/icons-react'
 
+import { DownloadButtonIcon } from '../../features/export/DownloadButtonIcon'
 import { useDownload } from '../../features/export/useDownload'
 import { getExportTransactionsUrl, type ExportTransactionsParams } from '../../shared/api'
 import { useT } from '../../shared/i18n'
@@ -33,8 +34,8 @@ export function ExportFeedButton({
         variant="default"
         size="md"
         className={classes.touchButton}
-        leftSection={<IconDownload size={icons.size.md} stroke={icons.stroke} />}
-        loading={loading}
+        leftSection={<DownloadButtonIcon icon={IconDownload} loading={loading} />}
+        aria-busy={loading || undefined}
         onClick={start}
       >
         {t.feed.exportCsv}
@@ -52,9 +53,9 @@ export function ExportFeedButton({
           radius="xl"
           className={classes.headerMenu}
           aria-label={t.feed.moreActions}
-          loading={loading}
+          aria-busy={loading || undefined}
         >
-          <IconDots size={icons.size.lg} stroke={icons.stroke} />
+          <DownloadButtonIcon icon={IconDots} loading={loading} size="lg" />
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>

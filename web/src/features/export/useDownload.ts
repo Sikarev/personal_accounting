@@ -21,8 +21,10 @@ type DownloadRequest = {
  * реакция на истёкшую сессию (переход на вход, `handleUnauthorized`). Прочие ошибки — тостом
  * (`downloadErrorText`). Успех — тихий: браузер сам показывает скачанный файл.
  *
- * `pending` — выгрузка идёт: повторное нажатие игнорируется (иначе вторая параллельная
+ * Пока выгрузка идёт, повторное нажатие игнорируется (иначе вторая параллельная
  * выгрузка получила бы 429). `loading` — индикатор на кнопке, только если дольше 300 мс.
+ * Показывайте его своим `Loader` и `aria-busy`, а не пропом `loading` Mantine: тот делает
+ * кнопку `disabled`, и фокус с неё уходит на `body` (см. `DownloadButtonIcon`).
  */
 export function useDownload() {
   const t = useT()
@@ -56,5 +58,5 @@ export function useDownload() {
     [mutate],
   )
 
-  return { download, pending: mutation.isPending, loading }
+  return { download, loading }
 }

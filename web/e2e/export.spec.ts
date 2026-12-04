@@ -42,6 +42,38 @@ const zip = (route: Route) =>
 const csv = (route: Route) =>
   file(route, 'operations-2026-11-23.csv', 'text/csv; charset=utf-8', '﻿Дата;Вид\r\n')
 
+/**
+ * Выгрузка отвечает, только когда тест разрешит (`release`): видно индикатор и фокус
+ * во время долгого ответа. `requests` — сколько запросов пришло.
+ */
+async function slowExport(
+  page: Page,
+  url: string | ((url: URL) => boolean),
+  respond: (route: Route) => Promise<void>,
+) {
+  let count = 0
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(url, async (route) => {
+    count += 1
+    await released
+    await respond(route)
+  })
+  return { release: () => release(), requests: () => count }
+}
+
+/**
+ * Через 300 мс — индикатор (`aria-busy`), а кнопка не выключается и не теряет фокус
+ * (у Mantine `loading` делал её disabled, и фокус уходил на body).
+ */
+async function expectBusyAndFocused(page: Page, button: ReturnType<Page['getByRole']>) {
+  await expect(button).toHaveAttribute('aria-busy', 'true')
+  await expect(button).toBeEnabled()
+  await expect(button).toBeFocused()
+  await page.waitForTimeout(400)
+  await expect(button).toBeFocused()
+}
+
 /** Тосты Mantine — в портале, вне <main>. */
 const toast = (page: Page) => page.locator('.mantine-Notification-root')
 
@@ -112,27 +144,21 @@ test.describe('Настройки → Данные', () => {
   })
 
   test(
-    'долгая выгрузка: индикатор, повторное нажатие не отправляет запрос',
+    'долгая выгрузка: индикатор, фокус остаётся на кнопке, повторное нажатие — без запроса',
     { tag: '@a11y' },
     async ({ page }) => {
-      let requests = 0
-      let release!: () => void
-      const released = new Promise<void>((resolve) => (release = resolve))
-      await page.route(EXPORT_ALL, async (route) => {
-        requests += 1
-        await released
-        await zip(route)
-      })
+      const slow = await slowExport(page, EXPORT_ALL, zip)
       await openData(page)
-      await downloadAll(page).click()
-      // Индикатор — только после 300 мс (ux.md, раздел 4).
-      await expect(downloadAll(page)).toHaveAttribute('data-loading', 'true')
-      await downloadAll(page).click({ force: true })
+      await downloadAll(page).focus()
+      await page.keyboard.press('Enter')
+      await expectBusyAndFocused(page, downloadAll(page))
+      await page.keyboard.press('Enter')
       const download = page.waitForEvent('download')
-      release()
+      slow.release()
       await download
-      expect(requests).toBe(1)
-      await expect(downloadAll(page)).not.toHaveAttribute('data-loading')
+      expect(slow.requests()).toBe(1)
+      await expect(downloadAll(page)).not.toHaveAttribute('aria-busy')
+      await expect(downloadAll(page)).toBeFocused()
     },
   )
 
@@ -223,6 +249,36 @@ test.describe('лента: Скачать CSV', () => {
     expect(params.has('limit')).toBe(false)
     await expect(toast(page)).toHaveCount(0)
   })
+
+  test(
+    'долгая выгрузка: фокус остаётся на кнопке во время и после',
+    { tag: '@a11y' },
+    async ({ page, isMobile }) => {
+      await setupFeed(page)
+      const slow = await slowExport(page, isExportTransactions, csv)
+      await openFeed(page)
+      // Desktop — «Скачать CSV»; mobile — после выбора пункта фокус возвращается на «Ещё действия».
+      const button = page.getByRole('button', {
+        name: isMobile ? t.feed.moreActions : t.feed.exportCsv,
+      })
+      await button.focus()
+      await page.keyboard.press('Enter')
+      if (isMobile) {
+        // Меню открылось — стрелкой к пункту, Enter выбирает.
+        await expect(page.getByRole('menuitem', { name: t.feed.exportCsv })).toBeVisible()
+        await page.keyboard.press('ArrowDown')
+        await expect(page.getByRole('menuitem', { name: t.feed.exportCsv })).toBeFocused()
+        await page.keyboard.press('Enter')
+      }
+      await expectBusyAndFocused(page, button)
+      const download = page.waitForEvent('download')
+      slow.release()
+      await download
+      expect(slow.requests()).toBe(1)
+      await expect(button).not.toHaveAttribute('aria-busy')
+      await expect(button).toBeFocused()
+    },
+  )
 
   test('выгрузка уже идёт: 429 — тост с временем', { tag: '@a11y' }, async ({ page, isMobile }) => {
     await setupFeed(page)

@@ -4,12 +4,12 @@ import { useId } from 'react'
 import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
+import { DownloadButtonIcon } from '../../features/export/DownloadButtonIcon'
 import { useDownload } from '../../features/export/useDownload'
 import { getExportAllUrl, useGetMe } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
 import { PageHeader } from '../../shared/ui'
-import { icons } from '../../theme'
 import classes from './DataPage.module.css'
 
 /**
@@ -55,10 +55,13 @@ export function DataPage() {
             className={classes.touchButton}
             // На телефоне кнопка во всю ширину и без иконки: при крупном шрифте иконка
             // отнимала место у слова «Скачать», и оно обрезалось (техдолг №24).
+            // Индикатор — свой, не `loading` Mantine: тот выключал бы кнопку и терял фокус.
             leftSection={
-              mobile ? undefined : <IconDownload size={icons.size.md} stroke={icons.stroke} />
+              mobile && !loading ? undefined : (
+                <DownloadButtonIcon icon={IconDownload} loading={loading} />
+              )
             }
-            loading={loading}
+            aria-busy={loading || undefined}
             onClick={() => download({ url: getExportAllUrl(), fallbackName: 'export.zip' })}
           >
             {t.data.download}

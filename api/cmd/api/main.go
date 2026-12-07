@@ -71,6 +71,8 @@ func run() error {
 		Username: cfg.SMTP.Username,
 		Password: cfg.SMTP.Password,
 		From:     cfg.MailFrom,
+		TLS:      cfg.SMTP.TLS,
+		EHLOName: cfg.SMTP.EHLOName,
 	}, logger, mailSendTimeout)
 
 	// Курсы ЦБ загружаются в фоне: при старте догружается недостающее, затем
@@ -111,7 +113,7 @@ func run() error {
 	go func() {
 		logger.Info("api listening", "addr", cfg.Addr, "env", cfg.Env,
 			"cookie_secure", cfg.CookieSecure, "trusted_proxies", len(cfg.TrustedProxies),
-			"smtp", cfg.SMTP.Host+":"+cfg.SMTP.Port, "app_base_url", cfg.AppBaseURL, "env_file", envFile)
+			"smtp", cfg.SMTP.Host+":"+cfg.SMTP.Port, "smtp_tls", cfg.SMTP.TLS, "app_base_url", cfg.AppBaseURL, "env_file", envFile)
 		errCh <- srv.ListenAndServe()
 	}()
 

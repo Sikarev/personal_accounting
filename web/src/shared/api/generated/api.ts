@@ -272,6 +272,7 @@ export const getRegisterUrl = () => {
  *
  * E-mail сервер обрезает от пробелов и приводит к нижнему регистру.
  * Ошибки: 422 `validation_failed` (в т. ч. `email_taken` у поля `email`,
+ * `email_unsupported` у поля `email` — адрес с не-ASCII символами,
  * неизвестный часовой пояс у поля `timezone`, `invalid_token` у поля
  * `inviteToken` — приглашение недействительно, пользователь не создаётся),
  * 429 `too_many_requests`.
@@ -342,6 +343,7 @@ export type RegisterMutationVariables = { data: RegisterRequest }
  *
  * E-mail сервер обрезает от пробелов и приводит к нижнему регистру.
  * Ошибки: 422 `validation_failed` (в т. ч. `email_taken` у поля `email`,
+ * `email_unsupported` у поля `email` — адрес с не-ASCII символами,
  * неизвестный часовой пояс у поля `timezone`, `invalid_token` у поля
  * `inviteToken` — приглашение недействительно, пользователь не создаётся),
  * 429 `too_many_requests`.
@@ -373,7 +375,9 @@ export const getLoginUrl = () => {
 
 /**
  * Неверный e-mail и неверный пароль дают один и тот же ответ —
- * 401 `invalid_credentials`. При превышении лимитов — 429 `too_many_requests`
+ * 401 `invalid_credentials`. Адрес с не-ASCII символами — 422
+ * `email_unsupported` у поля `email`, как при регистрации (по самой строке,
+ * до поиска аккаунта). При превышении лимитов — 429 `too_many_requests`
  * с заголовком `Retry-After`: 5 попыток за 15 минут для пары «e-mail + IP»,
  * 50 неудачных попыток в час для e-mail со всех адресов, 20 запросов
  * в минуту с одного IP.
@@ -435,7 +439,9 @@ export type LoginMutationVariables = { data: LoginRequest }
 
 /**
  * Неверный e-mail и неверный пароль дают один и тот же ответ —
- * 401 `invalid_credentials`. При превышении лимитов — 429 `too_many_requests`
+ * 401 `invalid_credentials`. Адрес с не-ASCII символами — 422
+ * `email_unsupported` у поля `email`, как при регистрации (по самой строке,
+ * до поиска аккаунта). При превышении лимитов — 429 `too_many_requests`
  * с заголовком `Retry-After`: 5 попыток за 15 минут для пары «e-mail + IP»,
  * 50 неудачных попыток в час для e-mail со всех адресов, 20 запросов
  * в минуту с одного IP.
@@ -712,6 +718,8 @@ export const getRequestPasswordResetUrl = () => {
  * не выдавал, зарегистрирован ли e-mail. Письмо со ссылкой (действует 1 час)
  * уходит, только если аккаунт есть и на адрес отправлено меньше 3 писем
  * за час. Лимит по IP — 20 запросов в час (429 `too_many_requests`).
+ * Адрес с не-ASCII символами — 422 `email_unsupported` у поля `email`
+ * (по самой строке, до поиска аккаунта).
  * @summary Запросить письмо для сброса пароля
  */
 export const requestPasswordReset = async (
@@ -776,6 +784,8 @@ export type RequestPasswordResetMutationVariables = { data: PasswordResetRequest
  * не выдавал, зарегистрирован ли e-mail. Письмо со ссылкой (действует 1 час)
  * уходит, только если аккаунт есть и на адрес отправлено меньше 3 писем
  * за час. Лимит по IP — 20 запросов в час (429 `too_many_requests`).
+ * Адрес с не-ASCII символами — 422 `email_unsupported` у поля `email`
+ * (по самой строке, до поиска аккаунта).
  * @summary Запросить письмо для сброса пароля
  */
 export const useRequestPasswordReset = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -1208,7 +1218,8 @@ export const getRequestEmailChangeUrl = () => {
  * новый запрос гасит ссылку из прежнего письма. Неверный пароль — 422,
  * `invalid_password` у поля `password` (5 неудачных проверок за 15 минут
  * на пользователя, затем 429); адрес занят — `email_taken`, совпадает
- * с текущим — `same_email` у поля `email`. Не больше 3 писем в час
+ * с текущим — `same_email`, с не-ASCII символами — `email_unsupported`
+ * у поля `email`. Не больше 3 писем в час
  * на пользователя (429 `too_many_requests`).
  * @summary Запросить смену e-mail
  */
@@ -1275,7 +1286,8 @@ export type RequestEmailChangeMutationVariables = { data: EmailChangeRequest }
  * новый запрос гасит ссылку из прежнего письма. Неверный пароль — 422,
  * `invalid_password` у поля `password` (5 неудачных проверок за 15 минут
  * на пользователя, затем 429); адрес занят — `email_taken`, совпадает
- * с текущим — `same_email` у поля `email`. Не больше 3 писем в час
+ * с текущим — `same_email`, с не-ASCII символами — `email_unsupported`
+ * у поля `email`. Не больше 3 писем в час
  * на пользователя (429 `too_many_requests`).
  * @summary Запросить смену e-mail
  */

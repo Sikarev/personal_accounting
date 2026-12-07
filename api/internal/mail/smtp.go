@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -19,12 +20,27 @@ import (
 	"time"
 )
 
+// TLSMode — режим шифрования соединения с SMTP-сервером.
+type TLSMode string
+
+const (
+	// TLSStartTLS — открытое соединение, затем обязательный STARTTLS (порт 587).
+	// Если сервер STARTTLS не предлагает — ошибка: ни пароль, ни письмо
+	// не уходят по открытому каналу (защита от атаки «вычеркнуть STARTTLS»).
+	TLSStartTLS TLSMode = "starttls"
+	// TLSImplicit — TLS с первого байта, «неявный TLS» (порт 465, RFC 8314).
+	TLSImplicit TLSMode = "tls"
+	// TLSNone — без шифрования, STARTTLS не выполняется, даже если предложен.
+	// Только для Mailpit в разработке; в production запрещён конфигурацией.
+	TLSNone TLSMode = "none"
+)
+
 // SMTP отправляет письма через SMTP-сервер (в разработке — Mailpit).
 //
-// Поведение как у smtp.SendMail: STARTTLS, если сервер его предлагает;
-// вход (PLAIN), если задан Username. smtp.PlainAuth откажется передавать
-// пароль по соединению без TLS (кроме localhost) — это защита стандартной
-// библиотеки, а не ошибка настройки. Mailpit логина не требует.
+// Режим TLS задаётся явно (TLS), без «STARTTLS, если сервер предложит»:
+// посредник в сети мог бы убрать STARTTLS из ответа EHLO, и пароль ушёл бы
+// открытым текстом. Вход (PLAIN) — если задан Username, и только по TLS.
+// Сертификат сервера проверяется по Host.
 //
 // В отличие от smtp.SendMail, учитывает ctx: соединение закрывается
 // по таймауту или отмене, и горутина отправки не висит вечно.
@@ -34,16 +50,49 @@ type SMTP struct {
 	Username string
 	Password string
 	From     mail.Address
+	TLS      TLSMode
+	// EHLOName — имя, которым клиент представляется в EHLO. Пустое —
+	// «localhost», как у net/smtp (годится только для Mailpit).
+	EHLOName string
+
+	// rootCAs — доверенные корневые сертификаты; nil — системные.
+	// Задают только тесты пакета (самоподписанный сертификат тестового сервера).
+	rootCAs *x509.CertPool
 }
+
+// ErrUnsupportedAddress — адрес с не-ASCII символами: без расширения SMTPUTF8
+// (его не поддерживаем) такой адрес нельзя передать в RCPT TO.
+var ErrUnsupportedAddress = errors.New("mail: адрес с не-ASCII символами не поддерживается (нет SMTPUTF8)")
 
 func (s SMTP) Send(ctx context.Context, msg Message) error {
 	raw, to, err := build(s.From, msg, time.Now())
 	if err != nil {
 		return err
 	}
+	// Контракт API такие адреса не принимает, но в БД могли остаться
+	// записанные раньше. Отказ здесь понятнее в логе, чем ответ сервера.
+	if !IsASCII(to) || !IsASCII(s.From.Address) {
+		return ErrUnsupportedAddress
+	}
+	switch s.TLS {
+	case TLSStartTLS, TLSImplicit, TLSNone:
+	default:
+		return fmt.Errorf("smtp: неизвестный режим TLS %q", s.TLS)
+	}
+	if s.TLS == TLSNone && s.Username != "" {
+		return errors.New("smtp: вход без TLS запрещён — пароль ушёл бы открытым текстом")
+	}
 
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(s.Host, s.Port))
+	tlsConfig := &tls.Config{ServerName: s.Host, RootCAs: s.rootCAs, MinVersion: tls.VersionTLS12}
+	addr := net.JoinHostPort(s.Host, s.Port)
+	var conn net.Conn
+	if s.TLS == TLSImplicit {
+		d := tls.Dialer{Config: tlsConfig}
+		conn, err = d.DialContext(ctx, "tcp", addr)
+	} else {
+		var d net.Dialer
+		conn, err = d.DialContext(ctx, "tcp", addr)
+	}
 	if err != nil {
 		return fmt.Errorf("smtp dial: %w", err)
 	}
@@ -56,6 +105,8 @@ func (s SMTP) Send(ctx context.Context, msg Message) error {
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 
+	// NewClient сам замечает *tls.Conn (неявный TLS) и считает соединение
+	// защищённым — это нужно smtp.PlainAuth.
 	c, err := smtp.NewClient(conn, s.Host)
 	if err != nil {
 		_ = conn.Close()
@@ -63,8 +114,18 @@ func (s SMTP) Send(ctx context.Context, msg Message) error {
 	}
 	defer c.Close()
 
-	if ok, _ := c.Extension("STARTTLS"); ok {
-		if err := c.StartTLS(&tls.Config{ServerName: s.Host}); err != nil {
+	// Hello — до любой другой команды, иначе net/smtp пошлёт EHLO localhost.
+	// После STARTTLS net/smtp повторяет EHLO с тем же именем.
+	if s.EHLOName != "" {
+		if err := c.Hello(s.EHLOName); err != nil {
+			return fmt.Errorf("smtp EHLO: %w", err)
+		}
+	}
+	if s.TLS == TLSStartTLS {
+		if ok, _ := c.Extension("STARTTLS"); !ok {
+			return errors.New("smtp: сервер не предлагает STARTTLS, а SMTP_TLS=starttls — письмо не отправлено")
+		}
+		if err := c.StartTLS(tlsConfig); err != nil {
 			return fmt.Errorf("smtp starttls: %w", err)
 		}
 	}
@@ -151,6 +212,17 @@ func build(from mail.Address, msg Message, now time.Time) (raw []byte, rcpt stri
 	b.WriteString("\r\n")
 	b.Write(body.Bytes())
 	return b.Bytes(), to.Address, nil
+}
+
+// IsASCII сообщает, что в строке только ASCII-символы. Адрес с другими
+// символами без SMTPUTF8 (его не поддерживаем) в письмо не передать.
+func IsASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 // messageID — уникальный идентификатор письма вида <случайное@домен-отправителя>.

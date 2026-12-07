@@ -867,3 +867,60 @@ func TestSanitizeUserAgent(t *testing.T) {
 		t.Fatalf("длина %d", len(got))
 	}
 }
+
+// Адрес с не-ASCII символами (кириллица в имени или домене, в т. ч. одна
+// русская буква из-за раскладки) — 422 email_unsupported у поля email на всех
+// операциях, где вводят адрес (техдолг №22): письма на него не уйдут без
+// SMTPUTF8. Отказ — по самой строке (валидатор контракта, до обработчика),
+// поэтому при входе и сбросе пароля факт регистрации не раскрывается.
+func TestNonASCIIEmailRejected(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	email := uniqueEmail()
+	cookie, _ := e.register(t, email)
+
+	for _, addr := range []string{
+		"иван@example.com",
+		"ivan@почта.рф",
+		"ivаn@example.com", // «а» — кириллическая
+		"  Иван@Example.com ",
+		"josé@example.com",
+	} {
+		for _, c := range []struct {
+			name, path, body string
+			opts             []reqOption
+		}{
+			{"регистрация", "/api/v1/auth/register", registerBody(addr, testPassword), nil},
+			{"вход", "/api/v1/auth/login", loginBody(addr, testPassword), nil},
+			{"сброс пароля", "/api/v1/auth/password-reset", `{"email":` + strconv.Quote(addr) + `}`, nil},
+			{"смена e-mail", "/api/v1/me/email", emailChangeBody(addr, testPassword), []reqOption{withCookie(cookie)}},
+		} {
+			t.Run(c.name+" "+addr, func(t *testing.T) {
+				body := decodeProblem(t, e.send(http.MethodPost, c.path, c.body, c.opts...), http.StatusUnprocessableEntity, "validation_failed")
+				if got := fieldErrors(t, body); !reflect.DeepEqual(got, []string{"email:email_unsupported"}) {
+					t.Fatalf("errors = %v", got)
+				}
+			})
+		}
+	}
+
+	// Не адрес вовсе — по-прежнему invalid_format, а не email_unsupported.
+	body := decodeProblem(t, e.send(http.MethodPost, "/api/v1/auth/register", registerBody("иван", testPassword)),
+		http.StatusUnprocessableEntity, "validation_failed")
+	if got := fieldErrors(t, body); !reflect.DeepEqual(got, []string{"email:invalid_format"}) {
+		t.Fatalf("errors = %v", got)
+	}
+	// Вместе с ошибками других полей — все сразу, форма подсветит каждое.
+	body = decodeProblem(t, e.send(http.MethodPost, "/api/v1/auth/register", registerBody("иван@example.com", "short")),
+		http.StatusUnprocessableEntity, "validation_failed")
+	if got := fieldErrors(t, body); len(got) != 2 {
+		t.Fatalf("errors = %v", got)
+	}
+
+	if n := queryInt(t, e.pool, `SELECT count(*) FROM users WHERE email ~ '[^[:ascii:]]'`); n != 0 {
+		t.Fatalf("создано пользователей с не-ASCII адресом: %d", n)
+	}
+	// Писем — только подтверждение первой регистрации.
+	if got := e.mailsTo(t, email); len(got) != 1 || len(e.mailbox.Messages()) != 1 {
+		t.Fatalf("писем: %d", len(e.mailbox.Messages()))
+	}
+}

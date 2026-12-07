@@ -127,6 +127,8 @@ function genericFieldText(code: string, t: Messages): string {
       return t.errors.field.sameEmail
     case 'email_taken':
       return t.errors.field.emailTaken
+    case 'email_unsupported':
+      return t.errors.field.emailUnsupported
     case 'invalid_token':
       return t.errors.field.invalidToken
     default:

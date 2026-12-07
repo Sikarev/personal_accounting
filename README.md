@@ -116,11 +116,11 @@ cd web && pnpm dev --host   # Vite покажет адрес Network: http://192
 
 | Переменная | По умолчанию | Что делает |
 |---|---|---|
-| `APP_ENV` | `development` | `production` — логи в JSON, cookie с `Secure` |
+| `APP_ENV` | `development` | `production` — логи в JSON, cookie с `Secure`; обязательны `DATABASE_URL`, `APP_BASE_URL`, `SMTP_HOST`, `MAIL_FROM` |
 | `API_ADDR` | `:8080` | адрес HTTP-сервера |
-| `DATABASE_URL` | Postgres из `docker-compose.yml` | строка подключения к БД |
-| `COOKIE_SECURE` | `true` в production, `false` в development | флаг `Secure` у cookie сессии; в production без HTTPS вход не заработает |
-| `TRUSTED_PROXIES` | пусто | CIDR или IP обратных прокси через запятую; только им API верит в `X-Forwarded-For` |
+| `DATABASE_URL` | Postgres из `docker-compose.yml`; в production **обязателен** | строка подключения к БД |
+| `COOKIE_SECURE` | `true` в production, `false` в development | флаг `Secure` у cookie сессии; в production `false` — ошибка запуска (только HTTPS) |
+| `TRUSTED_PROXIES` | пусто | CIDR или IP обратных прокси через запятую; только им API верит в `X-Forwarded-For`. **За обратным прокси обязательно укажи его адрес**: иначе клиентом считается прокси и все пользователи делят его лимиты частоты (один подбирает пароль — вход блокируется всем). В production пустое значение — предупреждение в логе при запуске; первый запрос с `X-Forwarded-For` от адреса не из списка — ещё одно (с адресом соединения: это и есть адрес прокси, который нужно добавить) |
 | `CSRF_TRUSTED_ORIGINS` | пусто | origin через запятую, с которых разрешены запросы, меняющие данные (нужен, только если фронт на другом origin) |
 | `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email?token=…`) и ссылки-приглашения в семью (`/invite?token=…`) |
 | `SMTP_HOST` | `localhost` (Mailpit); в production **обязателен** | SMTP-сервер для писем |

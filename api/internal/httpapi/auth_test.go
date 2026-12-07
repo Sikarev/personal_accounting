@@ -845,6 +845,63 @@ func TestRealIPReachesSessionAndLog(t *testing.T) {
 	}
 }
 
+// X-Forwarded-For от адреса не из TRUSTED_PROXIES (API за прокси, которого
+// забыли указать) — одно предупреждение в лог за процесс, с адресом
+// соединения и без адресов из заголовка. От доверенного прокси — тишина.
+func TestUntrustedForwardedForWarnsOnce(t *testing.T) {
+	pool := testdb.Pool(t)
+	const warning = "X-Forwarded-For от адреса не из TRUSTED_PROXIES"
+	send := func(h http.Handler, remote string, xff string) {
+		t.Helper()
+		e := authEnv{h: h}
+		opts := []reqOption{withRemote(remote)}
+		if xff != "" {
+			opts = append(opts, withHeader("X-Forwarded-For", xff))
+		}
+		if rec := e.send(http.MethodGet, "/api/v1/currencies", "", opts...); rec.Code != http.StatusOK {
+			t.Fatalf("GET /currencies: %d %s", rec.Code, rec.Body)
+		}
+	}
+
+	t.Run("прокси не указан", func(t *testing.T) {
+		logger, logBuf := jsonLogger()
+		h, err := NewRouter(logger, pool, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(h, "172.18.0.5:40000", "")
+		if strings.Contains(logBuf.String(), warning) {
+			t.Fatal("предупреждение без X-Forwarded-For")
+		}
+		send(h, "172.18.0.5:40000", "198.51.100.77")
+		send(h, "172.18.0.6:40000", "198.51.100.78")
+		log := logBuf.String()
+		if n := strings.Count(log, warning); n != 1 {
+			t.Fatalf("предупреждений %d, ожидалось 1:\n%s", n, log)
+		}
+		if !strings.Contains(log, `"peer":"172.18.0.5"`) || !strings.Contains(log, `"level":"WARN"`) {
+			t.Fatalf("в предупреждении нет адреса прокси:\n%s", log)
+		}
+		// Адреса пользователей из заголовка в лог не попадают — только поле ip
+		// запросов (адрес соединения).
+		if strings.Contains(log, "198.51.100.77") || strings.Contains(log, "198.51.100.78") {
+			t.Fatalf("в логе адрес из X-Forwarded-For:\n%s", log)
+		}
+	})
+
+	t.Run("доверенный прокси", func(t *testing.T) {
+		logger, logBuf := jsonLogger()
+		h, err := NewRouter(logger, pool, Options{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		send(h, "172.18.0.5:40000", "198.51.100.77")
+		if strings.Contains(logBuf.String(), warning) {
+			t.Fatalf("предупреждение для доверенного прокси:\n%s", logBuf)
+		}
+	})
+}
+
 func TestRateLimitKeyGroupsIPv6By64(t *testing.T) {
 	a := rateLimitKey(netip.MustParseAddr("2001:db8:1:2::1"))
 	b := rateLimitKey(netip.MustParseAddr("2001:db8:1:2:ffff::9"))

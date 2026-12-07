@@ -39,7 +39,8 @@ func TestCookieSecureDefault(t *testing.T) {
 	}{
 		{EnvDevelopment, "", false, false},
 		{EnvProduction, "", true, false},
-		{EnvProduction, "false", false, false},
+		{EnvProduction, "false", false, true}, // в production только HTTPS
+		{EnvProduction, "true", true, false},
 		{EnvDevelopment, "true", true, false},
 		{EnvDevelopment, "maybe", false, true},
 	} {
@@ -89,7 +90,7 @@ func TestAppBaseURL(t *testing.T) {
 // mailEnv — переменные почты; тесты очищают их, чтобы окружение
 // разработчика (например, SMTP_TLS в оболочке) не влияло на результат.
 var mailEnv = []string{"APP_ENV", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
-	"SMTP_TLS", "SMTP_EHLO_NAME", "MAIL_FROM", "APP_BASE_URL", "COOKIE_SECURE", "TRUSTED_PROXIES"}
+	"SMTP_TLS", "SMTP_EHLO_NAME", "MAIL_FROM", "APP_BASE_URL", "COOKIE_SECURE", "TRUSTED_PROXIES", "DATABASE_URL"}
 
 func clearMailEnv(t *testing.T) {
 	t.Helper()
@@ -98,11 +99,12 @@ func clearMailEnv(t *testing.T) {
 	}
 }
 
-// setProductionMail задаёт обязательные в production настройки почты,
-// чтобы тесты других переменных не упирались в их отсутствие.
+// setProductionMail задаёт обязательные в production настройки почты
+// и DATABASE_URL, чтобы тесты других переменных не упирались в их отсутствие.
 func setProductionMail(t *testing.T) {
 	t.Helper()
 	clearMailEnv(t)
+	t.Setenv("DATABASE_URL", "postgres://app@db.internal:5432/pa")
 	t.Setenv("SMTP_HOST", "smtp.example.com")
 	t.Setenv("MAIL_FROM", "no-reply@example.com")
 }
@@ -218,6 +220,50 @@ func TestMailDevelopment(t *testing.T) {
 				t.Fatalf("SMTP: %+v", cfg.SMTP)
 			}
 		})
+	}
+}
+
+// Production-проверки, не связанные с почтой: без DATABASE_URL и с
+// COOKIE_SECURE=false API не стартует; в development без настроек — умолчания.
+func TestProductionRequired(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+	}{
+		{"без DATABASE_URL", map[string]string{"DATABASE_URL": ""}, "DATABASE_URL обязателен"},
+		{"COOKIE_SECURE=false", map[string]string{"COOKIE_SECURE": "false"}, "COOKIE_SECURE=false запрещён"},
+		{"COOKIE_SECURE=0", map[string]string{"COOKIE_SECURE": "0"}, "COOKIE_SECURE=false запрещён"},
+		{"всё задано", nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setProductionMail(t)
+			t.Setenv("APP_ENV", EnvProduction)
+			t.Setenv("APP_BASE_URL", "https://app.example.com")
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if c.wantErr == "" {
+				if err != nil || cfg.DatabaseURL != "postgres://app@db.internal:5432/pa" || !cfg.CookieSecure {
+					t.Fatalf("%+v, %v", cfg, err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("ошибка %v, ожидалось %q", err, c.wantErr)
+			}
+		})
+	}
+
+	// В development без .env и переменных — Postgres из docker-compose.yml.
+	clearMailEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DatabaseURL != defaultDatabaseURL || cfg.CookieSecure {
+		t.Fatalf("development: DatabaseURL = %q, CookieSecure = %v", cfg.DatabaseURL, cfg.CookieSecure)
 	}
 }
 

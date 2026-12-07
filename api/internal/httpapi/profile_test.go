@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"personal-accounting/api/internal/auth"
 	"personal-accounting/api/internal/ratelimit"
 )
 
@@ -84,6 +85,11 @@ func TestEmailChangeFlow(t *testing.T) {
 	oldEmail, newEmail := uniqueEmail(), uniqueEmail()
 	cookie, _ := e.register(t, oldEmail)
 	_, verifyToken := e.lastLink(t, oldEmail) // письмо подтверждения при регистрации
+	// Прежний адрес подтверждён — в уведомлении на него будет новый адрес
+	// (на неподтверждённый — нет, см. TestLettersWithoutUserText).
+	if rec := e.verifyEmail(verifyToken); rec.Code != http.StatusNoContent {
+		t.Fatalf("подтверждение: %d %s", rec.Code, rec.Body)
+	}
 
 	// Адрес — в любом регистре, хранится в нижнем.
 	rec := e.send(http.MethodPost, "/api/v1/me/email", emailChangeBody(strings.ToUpper(newEmail), testPassword), withCookie(cookie))
@@ -208,6 +214,79 @@ func TestPasswordChangeCancelsEmailChange(t *testing.T) {
 			t.Fatal("адрес сменился")
 		}
 	})
+}
+
+// Гонка №54: запрос смены e-mail по украденной сессии прошёл проверку
+// сессии и пароля, а владелец в этот момент сменил пароль (остальные
+// сессии и токены смены удалены). Токен после этого выдан быть не должен.
+//
+// Смену пароля здесь изображает транзакция теста теми же запросами, что
+// ChangePassword: она держит блокировку строки пользователя, пока запрос
+// смены e-mail не встанет её ждать, — так порядок «проверка сессии → смена
+// пароля → выдача токена» получается детерминированно, без sleep.
+func TestEmailChangeRacesPasswordChange(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	ctx := context.Background()
+	u := e.newUser(t)
+	email := e.meUser(t, u.cookie)["email"].(string)
+	attacker := e.login(email, testPassword) // вторая сессия — «украденная»
+	if attacker.Code != http.StatusOK {
+		t.Fatalf("вход: %d %s", attacker.Code, attacker.Body)
+	}
+	attackerCookie := mustSessionCookie(t, attacker)
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, u.id); err != nil {
+		t.Fatal(err)
+	}
+
+	target := uniqueEmail()
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		done <- e.send(http.MethodPost, "/api/v1/me/email", emailChangeBody(target, testPassword), withCookie(attackerCookie))
+	}()
+
+	// Ждём, пока запрос встанет в очередь за блокировкой строки пользователя:
+	// сессию и пароль он к этому моменту уже проверил.
+	deadline := time.Now().Add(5 * time.Second)
+	for queryInt(t, e.pool, `SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'
+		  AND query LIKE '%FROM users%FOR UPDATE%'`) == 0 {
+		select {
+		case rec := <-done:
+			t.Fatalf("запрос не ждал блокировку: %d %s", rec.Code, rec.Body)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("запрос смены e-mail не дошёл до блокировки")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// «Смена пароля» владельцем: остальные сессии и ожидающая смена e-mail удаляются.
+	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`,
+		u.id, auth.HashToken(u.cookie.Value)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'change_email'`, u.id); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := <-done
+	decodeProblem(t, rec, http.StatusUnauthorized, "unauthorized")
+	if n := queryInt(t, e.pool, `SELECT count(*) FROM email_tokens WHERE user_id = $1 AND purpose = 'change_email'`, u.id); n != 0 {
+		t.Fatalf("токен смены e-mail выдан после смены пароля: %d", n)
+	}
+	if n := len(e.mailsTo(t, target)); n != 0 {
+		t.Fatalf("письмо на адрес злоумышленника: %d", n)
+	}
 }
 
 func TestEmailChangeErrors(t *testing.T) {

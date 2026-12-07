@@ -129,7 +129,7 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 		return nil, fmt.Errorf("commit registration: %w", err)
 	}
 	s.sendVerifyLetter(ctx, userID, mail.Letter{
-		Name: name, Email: email, Link: s.emailLink(verifyEmailPath, verifyToken),
+		Email: email, Link: s.emailLink(verifyEmailPath, verifyToken),
 	})
 
 	me, err := s.me(ctx, userID, familyID)

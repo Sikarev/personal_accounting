@@ -41,6 +41,15 @@ WHERE id = @user_id;
 DELETE FROM email_tokens
 WHERE user_id = @user_id;
 
+-- name: SessionExists :one
+-- Действующая сессия пользователя — перепроверка под блокировкой строки
+-- пользователя (LockUser) перед выдачей токена смены e-mail: смена пароля
+-- могла удалить её, пока шёл запрос (техдолг №54).
+SELECT EXISTS (
+    SELECT 1 FROM sessions
+    WHERE token_hash = @token_hash AND user_id = @user_id AND expires_at > @now
+);
+
 -- name: DeleteOtherSessions :exec
 -- Все сессии пользователя, кроме текущей.
 DELETE FROM sessions

@@ -54,6 +54,13 @@ func run() error {
 	// в лог без явного логгера (в т. ч. ошибки в main выше) — формат будет тем же.
 	logger := logging.New(os.Stdout, cfg.IsProduction())
 	slog.SetDefault(logger)
+	if cfg.IsProduction() && len(cfg.TrustedProxies) == 0 {
+		// Не ошибка: API может принимать соединения и напрямую. Но за обратным
+		// прокси без этой настройки клиентом считается прокси, и все
+		// пользователи делят его лимиты по IP (docs/api.md, «Реальный IP клиента»).
+		logger.Warn("TRUSTED_PROXIES не задан: X-Forwarded-For игнорируется; " +
+			"если API работает за обратным прокси, все клиенты будут делить один лимит частоты по IP прокси")
+	}
 
 	// ctx отменится по Ctrl+C или SIGTERM (так останавливает контейнер Docker).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

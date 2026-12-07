@@ -424,9 +424,12 @@ func (q *Queries) LockFamilyAccounts(ctx context.Context, familyID uuid.UUID) er
 const reorderAccounts = `-- name: ReorderAccounts :execrows
 UPDATE accounts
 SET sort_order = array_position($1::uuid[], id) - 1, updated_at = $2
-WHERE family_id = $3
-  AND (owner_user_id IS NULL OR owner_user_id = $4::uuid)
-  AND id = ANY($1::uuid[])
+WHERE id IN (SELECT a.id FROM accounts a
+             WHERE a.family_id = $3
+               AND (a.owner_user_id IS NULL OR a.owner_user_id = $4::uuid)
+               AND a.id = ANY($1::uuid[])
+             ORDER BY a.id
+             FOR UPDATE)
 `
 
 type ReorderAccountsParams struct {
@@ -439,6 +442,12 @@ type ReorderAccountsParams struct {
 // sort_order = позиция id в массиве (с 0). Обработчик сравнивает число
 // изменённых строк с длиной массива: если какой-то id не найден среди видимых
 // счетов семьи, транзакция откатывается.
+// Строки блокируются подзапросом в порядке id — как у LockTransactionAccounts
+// (FOR UPDATE счетов при записи операции): сам UPDATE берёт их в порядке
+// плана (при полном просмотре — физическом), и встречный порядок с записью
+// операции по двум счетам давал взаимоблокировку (500).
+// Фильтр по семье и видимости — в подзапросе: внешний UPDATE меняет только
+// найденные им строки (повтор @family_id снаружи sqlc считает неоднозначным).
 func (q *Queries) ReorderAccounts(ctx context.Context, arg ReorderAccountsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reorderAccounts,
 		arg.Ids,

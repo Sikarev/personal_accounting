@@ -126,11 +126,20 @@ RETURNING id;
 -- sort_order = позиция id в массиве (с 0). Обработчик сравнивает число
 -- изменённых строк с длиной массива: если какой-то id не найден среди видимых
 -- счетов семьи, транзакция откатывается.
+-- Строки блокируются подзапросом в порядке id — как у LockTransactionAccounts
+-- (FOR UPDATE счетов при записи операции): сам UPDATE берёт их в порядке
+-- плана (при полном просмотре — физическом), и встречный порядок с записью
+-- операции по двум счетам давал взаимоблокировку (500).
 UPDATE accounts
 SET sort_order = array_position(@ids::uuid[], id) - 1, updated_at = @now
-WHERE family_id = @family_id
-  AND (owner_user_id IS NULL OR owner_user_id = @user_id::uuid)
-  AND id = ANY(@ids::uuid[]);
+-- Фильтр по семье и видимости — в подзапросе: внешний UPDATE меняет только
+-- найденные им строки (повтор @family_id снаружи sqlc считает неоднозначным).
+WHERE id IN (SELECT a.id FROM accounts a
+             WHERE a.family_id = @family_id
+               AND (a.owner_user_id IS NULL OR a.owner_user_id = @user_id::uuid)
+               AND a.id = ANY(@ids::uuid[])
+             ORDER BY a.id
+             FOR UPDATE);
 
 -- name: LockAccount :one
 -- Блокирует видимый счёт до конца транзакции. FOR UPDATE конфликтует с

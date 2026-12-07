@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // --- Размер и кодировка тела ---------------------------------------------------
@@ -546,6 +548,57 @@ func TestBalanceLocksNoDeadlock(t *testing.T) {
 		send(http.MethodPost, "/accounts/"+a+"/adjust-balance", `{"balance":500}`)
 	}
 	send(http.MethodDelete, "/transactions/"+ba, "")
+	wg.Wait()
+	close(codes)
+	for c := range codes {
+		t.Error(c)
+	}
+}
+
+// Порядок счетов (PUT /accounts/order) против записи операций: UPDATE
+// нескольких строк берёт их в порядке плана (при полном просмотре — в
+// физическом), а запись операций — FOR UPDATE в порядке id. Без упорядоченной
+// блокировки в ReorderAccounts встречный порядок давал deadlock → 500.
+// Индексные просмотры выключены, а счёт A переписан, чтобы физически стоять
+// после B: тогда UPDATE берёт B раньше A.
+func TestReorderAccountsNoDeadlock(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	cfg := e.pool.Config().Copy()
+	cfg.ConnConfig.RuntimeParams["enable_indexscan"] = "off"
+	cfg.ConnConfig.RuntimeParams["enable_bitmapscan"] = "off"
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	h, err := NewRouter(discardLogger, pool, Options{Now: e.clock.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.h, e.pool = h, pool
+
+	u := e.newUser(t)
+	today := e.clock.Now().UTC().Format(time.DateOnly)
+	a := e.createAccount(t, u, accountBody("A", "shared", 1000))["id"].(string)
+	b := e.createAccount(t, u, accountBody("B", "shared", 1000))["id"].(string)
+	if _, err := pool.Exec(context.Background(), `UPDATE accounts SET name = name WHERE id = $1`, a); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	codes := make(chan string, 60)
+	send := func(method, path, body string) {
+		wg.Go(func() {
+			if rec := e.as(u, method, path, body); rec.Code >= 300 {
+				codes <- method + " " + path + ": " + strconv.Itoa(rec.Code)
+			}
+		})
+	}
+	for range 15 {
+		send(http.MethodPost, "/transactions", transferReq(a, b, 1, today).json())
+		send(http.MethodPost, "/accounts/"+b+"/adjust-balance", `{"balance":700}`)
+		send(http.MethodPut, "/accounts/order", `{"accountIds":["`+a+`","`+b+`"]}`)
+	}
 	wg.Wait()
 	close(codes)
 	for c := range codes {

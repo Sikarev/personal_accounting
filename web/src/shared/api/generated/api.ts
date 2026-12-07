@@ -2186,6 +2186,9 @@ export const getAdjustAccountBalanceUrl = (accountId: string) => {
  * `adjustment` на разницу (фактический − текущий) с датой «сегодня»
  * в часовом поясе пользователя. Разница 0 — операция не создаётся,
  * `transactionId` в ответе нет. Архивный счёт — 409 `account_archived`.
+ * Остаток, записанный до инварианта и не помещающийся в int64 с запасом
+ * (по модулю больше 2^63 − 1 − 10^15), — 409 `balance_out_of_range`:
+ * разницу с ним не посчитать.
  * @summary Корректировка остатка
  */
 export const adjustAccountBalance = async (
@@ -2254,6 +2257,9 @@ export type AdjustAccountBalanceMutationVariables = {
  * `adjustment` на разницу (фактический − текущий) с датой «сегодня»
  * в часовом поясе пользователя. Разница 0 — операция не создаётся,
  * `transactionId` в ответе нет. Архивный счёт — 409 `account_archived`.
+ * Остаток, записанный до инварианта и не помещающийся в int64 с запасом
+ * (по модулю больше 2^63 − 1 − 10^15), — 409 `balance_out_of_range`:
+ * разницу с ним не посчитать.
  * @summary Корректировка остатка
  */
 export const useAdjustAccountBalance = <TError = ErrorType<ProblemResponse>, TContext = unknown>(

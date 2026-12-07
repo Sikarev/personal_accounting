@@ -387,8 +387,6 @@ func fullyVisible(r txRow, userID uuid.UUID) bool {
 		(r.ToAccountID == nil || accountVisible(r.ToAccountOwnerID, userID))
 }
 
-// abs — модуль суммы. В БД расход и списание перевода хранятся со знаком
-// минус, в API суммы положительные.
 // addSat складывает неотрицательные a и b; при переполнении — math.MaxInt64.
 func addSat(a, b int64) int64 {
 	if a > math.MaxInt64-b {
@@ -397,6 +395,8 @@ func addSat(a, b int64) int64 {
 	return a + b
 }
 
+// abs — модуль суммы. В БД расход и списание перевода хранятся со знаком
+// минус, в API суммы положительные.
 func abs(v int64) int64 {
 	if v < 0 {
 		return -v

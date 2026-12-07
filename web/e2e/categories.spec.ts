@@ -323,7 +323,7 @@ test.describe('категории: состояния', () => {
     // Ответ не приходит: скелетон появляется после 300 мс.
     await page.route(`**${API}/categories`, () => undefined)
     await page.goto('/settings/categories')
-    await expect(page.getByRole('status')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: t.common.loading })).toBeVisible()
     await fontsReady(page)
     await expect(page).toHaveScreenshot('categories-loading.png')
   })

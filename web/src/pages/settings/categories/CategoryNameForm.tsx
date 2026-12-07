@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiErrorText, fieldErrorTexts } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import { useFormState } from '../../../shared/lib/useFormState'
+import { useOfflineSubmit } from '../../../shared/ui'
 import { icons } from '../../../theme'
 import { categoryErrorOverrides } from './categoryErrors'
 
@@ -31,6 +32,7 @@ export function CategoryNameForm({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const offline = useOfflineSubmit()
 
   // После ошибки фокус возвращается в поле: диктор прочитает ошибку, можно сразу исправлять.
   useEffect(() => {
@@ -39,7 +41,7 @@ export function CategoryNameForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (pending) return
+    if (pending || offline.blocked()) return
     const name = form.values.name.trim()
     if (name === '') return form.showErrors({ name: t.categories.form.nameRequired })
     // Символы, а не UTF-16: эмодзи считается одним, как на сервере.
@@ -84,9 +86,10 @@ export function CategoryNameForm({
           data-autofocus
           required
         />
-        <Button type="submit" size="md" fullWidth loading={pending}>
+        <Button type="submit" size="md" fullWidth loading={pending} {...offline.buttonProps}>
           {submitLabel}
         </Button>
+        {offline.note}
       </Stack>
     </form>
   )

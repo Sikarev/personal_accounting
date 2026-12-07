@@ -43,6 +43,8 @@ pnpm dev                      # http://localhost:5173, /api проксирует
 pnpm build                    # tsc -b + vite build
 pnpm typecheck                # только tsc -b
 pnpm generate:api             # ../api/openapi.yaml → src/shared/api/generated (orval); результат коммитится
+pnpm generate:icons           # public/favicon.svg → PNG-иконки PWA (Chromium от Playwright); результат коммитится
+pnpm preview                  # после pnpm build: production-сборка с service worker (PWA), http://localhost:4173
 pnpm lint                     # oxlint
 pnpm format                   # prettier --write; format:check — проверка без записи (CI)
 pnpm test                     # vitest: юнит-тесты форматтеров (src/**/*.test.ts)
@@ -53,7 +55,7 @@ pnpm test:a11y                # только @a11y — то, что идёт в 
 pnpm test:e2e:update          # переснять эталоны скриншотов после намеренного изменения UI
 ```
 
-Playwright сам собирает приложение и поднимает `vite preview` на :4180; порт меняется переменной `E2E_PORT` (например, `E2E_PORT=4181 pnpm test:e2e` в соседнем worktree). Чужой сервер на этом порту не переиспользуется — тест упадёт с ошибкой «порт занят», а не проверит чужую сборку. Эталоны скриншотов (`web/e2e/*-snapshots/*-win32.png`) сняты на Windows: рендеринг шрифтов зависит от ОС, поэтому в CI (Linux, `.github/workflows/web.yml`) запускаются только `@a11y`-тесты. Меняешь UI — переснимай эталоны локально и смотри диф глазами. Сравнение строгое: `maxDiffPixels: 0` и `threshold: 0.005` (порог цвета пикселя; при умолчании Playwright 0.2 устаревшие эталоны проходили) — см. комментарий в `playwright.config.ts`.
+Playwright сам собирает приложение и поднимает `vite preview` на :4180; service worker в тестах заблокирован (`serviceWorkers: 'block'`), кроме `pwa.spec.ts`; порт меняется переменной `E2E_PORT` (например, `E2E_PORT=4181 pnpm test:e2e` в соседнем worktree). Чужой сервер на этом порту не переиспользуется — тест упадёт с ошибкой «порт занят», а не проверит чужую сборку. Эталоны скриншотов (`web/e2e/*-snapshots/*-win32.png`) сняты на Windows: рендеринг шрифтов зависит от ОС, поэтому в CI (Linux, `.github/workflows/web.yml`) запускаются только `@a11y`-тесты. Меняешь UI — переснимай эталоны локально и смотри диф глазами. Сравнение строгое: `maxDiffPixels: 0` и `threshold: 0.005` (порог цвета пикселя; при умолчании Playwright 0.2 устаревшие эталоны проходили) — см. комментарий в `playwright.config.ts`.
 
 **Вывод команд — коротко** (он целиком попадает в контекст агента):
 - `go test ./...` без `-v`; подробности — только по упавшему пакету (`-run`);
@@ -95,6 +97,7 @@ Playwright сам собирает приложение и поднимает `v
 - `package.json` → `"sideEffects": ["*.css"]`: без этого реэкспорт из `shared/ui/index.ts` тянул бы `@dnd-kit` и прочее в основной чанк, даже если экран грузится лениво. Модуль с побочным эффектом при импорте (кроме CSS) — не делать.
 - Иконки: размеры — `icons.size.*` (rem, растут со шрифтом), толщина — только `icons.stroke`.
 - Новый базовый компонент — сразу с историей в Storybook во всех состояниях; новый экран — в `e2e/` (скриншот + axe). Бэкенда под `vite preview` нет: API подменяется `page.route`, помощники (`mockSignedIn`, `mockSignedOut`, `problem`, `expectNoAxeViolations`, `mockTransactionsApi` — быстрый ввод: счета, категории, `defaults`, создание и удаление операций; `mockFeedApi` + `transaction()` — лента с фильтрами, курсором и итогами, счета, категории, валюты, `defaults`, создание (`POST`), правка (`PUT`), удаление и восстановление; `mockReportsApi` — `GET /reports/categories`, `/reports/monthly`, `/reports/balance` с ответом по параметрам, счета и категории; `monthsOf` — месяцы периода; `mockFamilyApi` — семья и приглашения: участники и роли, исключение, выход, приглашения, `/invites/preview`, `/invites/accept`, регистрация и вход, с `fail`/`delay` на запрос и журналом `requests`, гость — `signedIn: false`; `mockFamilyMembers` — только `GET /family/members` для фильтра «Чьи операции»; `ivan`, `meAsMember`, `INVITE_TOKEN`) — в `e2e/support.ts`. Экраны внутри оболочки требуют входа — в тесте сначала `mockSignedIn(page)`.
+- Без сети (ux.md §4) ничего не отправляется молча: форма с отправкой — через `SubmitForm` (своя разметка — `useOfflineSubmit()`), действие с запросом — `BusyButton`; оба блокируют отправку без сети и объясняют почему. Состояние сети — только `useOnline()` из `shared/lib/network.ts` (с ним же синхронизирован `onlineManager` TanStack Query).
 - Плейсхолдеры в полях не используем, только подписи (`label`): цвет placeholder Mantine не проходит AA (техдолг №6). Поля форм — `size="md"` (шрифт 16 px: iOS не масштабирует страницу при фокусе; высота 44 px — `global.css`).
 
 ## Git

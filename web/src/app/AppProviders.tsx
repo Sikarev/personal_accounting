@@ -9,6 +9,8 @@ import { createQueryClient } from '../shared/api'
 import { useMobileLayout } from '../shared/lib/useMobileLayout'
 import { cssVariablesResolver, theme } from '../theme'
 import classes from './AppProviders.module.css'
+import { AppUpdatePrompt } from './layout/AppUpdatePrompt'
+import { NetworkBanner } from './layout/NetworkBanner'
 
 /** Тема и тосты: всё, что нужно компонентам Mantine. Используется и в Storybook. */
 export function ThemeProviders({
@@ -71,7 +73,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProviders>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        {/* После маршрутов: плашка прилипает к низу экрана и видна на любом экране. */}
+        <NetworkBanner />
+      </QueryClientProvider>
+      {/* Service worker есть только в production-сборке (vite-plugin-pwa). */}
+      {import.meta.env.PROD && <AppUpdatePrompt />}
     </ThemeProviders>
   )
 }

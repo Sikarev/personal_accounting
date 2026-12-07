@@ -1,14 +1,96 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+import { pwaColors } from './src/app/pwaColors.ts'
 
 // Куда dev-сервер проксирует /api. По умолчанию — API на :8080; в соседнем worktree
 // можно запустить API на другом порту: API_PROXY_TARGET=http://localhost:8091 pnpm dev.
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8080'
 
+// PWA (requirements.md §7): устанавливается на домашний экран, оболочка открывается из
+// кэша service worker. Офлайн-ввода нет — ответы API не кэшируются, без сети приложение
+// показывает плашку «Нет соединения» (app/layout/NetworkBanner).
+const pwa = VitePWA({
+  // Новая версия не подменяет текущую сама: service worker ждёт, пока закроют все
+  // вкладки (тогда она и применится при следующем открытии), а открытой вкладке
+  // предлагается тост «Обновить» (app/layout/AppUpdatePrompt). Перезагрузка без
+  // согласия могла бы потерять введённое в форме.
+  registerType: 'prompt',
+  // Регистрация — из кода приложения (useRegisterSW), не отдельным скриптом.
+  injectRegister: false,
+  // Иконки в public/ — из favicon.svg скриптом `pnpm generate:icons`.
+  // Иконки манифеста плагин по умолчанию добавляет в precache — не нужно (см. ниже).
+  includeManifestIcons: false,
+  manifest: {
+    id: '/',
+    name: 'Домашняя бухгалтерия',
+    short_name: 'Бухгалтерия',
+    description: 'Учёт личных и семейных финансов',
+    lang: 'ru',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    theme_color: pwaColors.light,
+    background_color: pwaColors.light,
+    icons: [
+      { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+      {
+        src: '/maskable-icon-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+    ],
+  },
+  workbox: {
+    // Precache — только оболочка: index.html, весь JS и CSS, favicon и шрифты.
+    // Ленивые чанки экранов — тоже (весь precache ~0,65 МБ в сжатом виде, из них шрифт
+    // ~0,15 МБ, против ~0,25 МБ первой загрузки; качается один раз в фоне после неё и
+    // потом только при новой версии): экраны открываются без сети
+    // с плашкой, а вкладка со старой версией после выкладки не получает 404 на чанк,
+    // которого на сервере уже нет (старый service worker отдаёт свой набор целиком).
+    // PNG-иконки не кэшируются: их берёт браузер при установке, приложению они не нужны.
+    // Шрифт — только подмножества, нужные интерфейсу на русском (кириллица, латиница,
+    // latin-ext — в нём «₽»); остальные (греческий, вьетнамский, cyrillic-ext) браузер
+    // скачает с сервера, если встретит такой символ.
+    globPatterns: [
+      '**/*.{js,css,html}',
+      'favicon.svg',
+      'assets/inter-{cyrillic,latin,latin-ext}-wght-normal-*.woff2',
+    ],
+    // Навигация по адресам SPA (/transactions, /settings/…) — из index.html в кэше.
+    navigateFallback: '/index.html',
+    // …кроме API и служебного /healthz: их ответы service worker не трогает вовсе.
+    navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/healthz$/],
+    // runtimeCaching не задан: ни ответы /api, ни что-то ещё в кэш во время работы
+    // не попадает — только precache сборки.
+    cleanupOutdatedCaches: true,
+  },
+})
+
+/** `<meta name="theme-color">` для светлой и тёмной системной темы (строка состояния). */
+function themeColorMeta(): Plugin {
+  return {
+    name: 'app-theme-color',
+    transformIndexHtml: () =>
+      (['light', 'dark'] as const).map((scheme) => ({
+        tag: 'meta',
+        attrs: {
+          name: 'theme-color',
+          media: `(prefers-color-scheme: ${scheme})`,
+          content: pwaColors[scheme],
+        },
+        injectTo: 'head',
+      })),
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwa, themeColorMeta()],
   build: {
     // Бюджет проекта — 250 КБ gzip на первую загрузку (ux.md §8), его проверяем отдельно.
     // Ленивый чанк «Отчётов» с графиками (recharts) больше 500 КБ до сжатия осознанно:

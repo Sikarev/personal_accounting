@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
+import { syncQueryOnlineManager } from '../lib/network'
 import { ApiError, NetworkError } from './http'
 
 /**
@@ -41,6 +42,10 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
   const handleError = (error: unknown) => {
     if (onUnauthorized && isUnauthorizedError(error)) onUnauthorized(error)
   }
+  // Состояние сети TanStack Query — из того же источника, что плашка «Нет соединения»
+  // и блокировка форм (shared/lib/network.ts). onlineManager — общий синглтон, повторный
+  // вызов просто переподключает тот же обработчик.
+  syncQueryOnlineManager()
   return new QueryClient({
     queryCache: new QueryCache({ onError: handleError }),
     mutationCache: new MutationCache({ onError: handleError }),
@@ -50,6 +55,10 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
         staleTime: DEFAULT_STALE_TIME,
         // refetchOnWindowFocus остаётся по умолчанию (true): вернулся во вкладку —
         // увидел изменения, сделанные с другого устройства.
+        // Сеть вернулась — перечитать всё показанное, даже «свежее» по staleTime: пока
+        // связи не было, данные могли поменять с другого устройства (плашка «Нет
+        // соединения» исчезла — на экране должны быть актуальные данные).
+        refetchOnReconnect: 'always',
       },
       mutations: {
         // Изменения не повторяются автоматически: повтор POST после 5xx может создать дубль.

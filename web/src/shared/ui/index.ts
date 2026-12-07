@@ -20,6 +20,7 @@ export { CategoryPicker, type CategoryPickerProps } from './CategoryPicker/Categ
 export { DateQuickPicker, type DateQuickPickerProps } from './DateQuickPicker/DateQuickPicker'
 export { EmptyState, type EmptyStateProps } from './EmptyState/EmptyState'
 export { Money, type MoneyProps, type MoneyVariant } from './Money/Money'
+export { OfflineBanner } from './OfflineBanner/OfflineBanner'
 export { notifyWithUndo, type NotifyWithUndoOptions } from './notifyWithUndo/notifyWithUndo'
 export { PageHeader, type PageHeaderProps } from './PageHeader/PageHeader'
 export { PeriodField, type PeriodFieldProps } from './PeriodField/PeriodField'
@@ -32,6 +33,7 @@ export {
 } from './SegmentedChoice/SegmentedChoice'
 export { SortableList, type SortableListProps } from './SortableList/SortableList'
 export { SubmitForm, type SubmitFormProps } from './SubmitForm/SubmitForm'
+export { useOfflineSubmit, type OfflineSubmit } from './SubmitForm/useOfflineSubmit'
 export { TimezoneSelect, type TimezoneSelectProps } from './TimezoneSelect/TimezoneSelect'
 export {
   TransactionDayHeader,

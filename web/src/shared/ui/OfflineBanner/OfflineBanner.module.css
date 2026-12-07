@@ -1,0 +1,13 @@
+.root {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+/* Иконка по первой строке текста: при переносе (узкий экран, крупный шрифт) не съезжает
+   в середину абзаца. */
+.icon {
+  flex-shrink: 0;
+  margin-top: 0.125em;
+}

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import type { Category } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import type { CategoryNode } from '../../../shared/lib/categoryTree'
+import { useOfflineSubmit } from '../../../shared/ui'
 import classes from './MoveCategoryForm.module.css'
 
 const TOP_LEVEL = 'top'
@@ -30,13 +31,14 @@ export function MoveCategoryForm({
   onSubmit: (parentId: string | null) => void
 }) {
   const t = useT()
+  const offline = useOfflineSubmit()
   const current = category.parentId ?? TOP_LEVEL
   const parents = nodes.filter((n) => n.id !== category.id)
   const [value, setValue] = useState<string | null>(null)
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (value === null) return
+    if (value === null || offline.blocked()) return
     onSubmit(value === TOP_LEVEL ? null : value)
   }
 
@@ -66,9 +68,16 @@ export function MoveCategoryForm({
             {t.categories.move.hasChildren}
           </Text>
         )}
-        <Button type="submit" size="md" fullWidth disabled={value === null}>
+        <Button
+          type="submit"
+          size="md"
+          fullWidth
+          disabled={value === null}
+          {...offline.buttonProps}
+        >
           {t.categories.move.submit}
         </Button>
+        {offline.note}
       </Stack>
     </form>
   )

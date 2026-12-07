@@ -87,6 +87,10 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// До проверки APP_ENV: APP_ENV=production из .env тоже останавливает команду.
+	if _, err := config.LoadDotEnv(); err != nil {
+		return err
+	}
 	// Тестовые пользователи и пароль devseed-password в рабочей базе — дыра,
 	// а -cleanup удаляет данные: в production команда не запускается вовсе.
 	if os.Getenv("APP_ENV") == "production" {

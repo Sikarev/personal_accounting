@@ -41,6 +41,10 @@ func main() {
 }
 
 func run() error {
+	envFile, err := config.LoadDotEnv()
+	if err != nil {
+		return err
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -107,7 +111,7 @@ func run() error {
 	go func() {
 		logger.Info("api listening", "addr", cfg.Addr, "env", cfg.Env,
 			"cookie_secure", cfg.CookieSecure, "trusted_proxies", len(cfg.TrustedProxies),
-			"smtp", cfg.SMTP.Host+":"+cfg.SMTP.Port, "app_base_url", cfg.AppBaseURL)
+			"smtp", cfg.SMTP.Host+":"+cfg.SMTP.Port, "app_base_url", cfg.AppBaseURL, "env_file", envFile)
 		errCh <- srv.ListenAndServe()
 	}()
 

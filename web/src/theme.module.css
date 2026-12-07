@@ -1,0 +1,19 @@
+/* Классы компонентов Mantine, подключаемые в theme.components (theme.ts): правило
+   действует на каждый экземпляр компонента, отдельный вызов не может его забыть.
+   Стили Mantine — в слое, эти — вне слоя, поэтому перекрывают их без !important. */
+
+/* Текст тоста под заголовком: у Mantine gray-6 на белом (3.3:1) и dark-2 на dark-6
+   (3.5:1) — ниже AA. dimmed усилен в cssVariablesResolver: 5.4:1 на фоне тоста
+   в обеих темах (white и dark-6), а иерархия «заголовок — пояснение» сохраняется. */
+.notificationDescription[data-with-title] {
+  color: var(--mantine-color-dimmed);
+}
+
+/* Крестик тоста — зона касания 44 px (ux.md, раздел 6) вместо 28 px Mantine.
+   Размер у CloseButton задан переменной в атрибуте style, поэтому — свойствами. */
+.notificationCloseButton {
+  width: var(--app-touch-target);
+  height: var(--app-touch-target);
+  min-width: var(--app-touch-target);
+  min-height: var(--app-touch-target);
+}

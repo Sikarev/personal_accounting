@@ -212,7 +212,7 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 	// middleware.RealIP из chi не используется: он безусловно доверяет
 	// X-Forwarded-For. Свой withClientInfo верит заголовку только от
 	// доверенных прокси (TRUSTED_PROXIES).
-	r.Use(withClientInfo(opts.TrustedProxies))
+	r.Use(withClientInfo(logger, opts.TrustedProxies))
 	r.Use(requestID)
 	r.Use(requestLogger(logger))
 	r.Use(recoverer(logger))

@@ -300,6 +300,29 @@ func (q *Queries) LockUser(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const sessionExists = `-- name: SessionExists :one
+SELECT EXISTS (
+    SELECT 1 FROM sessions
+    WHERE token_hash = $1 AND user_id = $2 AND expires_at > $3
+)
+`
+
+type SessionExistsParams struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	Now       time.Time
+}
+
+// Действующая сессия пользователя — перепроверка под блокировкой строки
+// пользователя (LockUser) перед выдачей токена смены e-mail: смена пароля
+// могла удалить её, пока шёл запрос (техдолг №54).
+func (q *Queries) SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sessionExists, arg.TokenHash, arg.UserID, arg.Now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const setUserEmail = `-- name: SetUserEmail :exec
 UPDATE users
 SET email = lower($1::text),

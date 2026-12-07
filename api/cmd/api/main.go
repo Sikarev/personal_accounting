@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"personal-accounting/api/internal/cleanup"
 	"personal-accounting/api/internal/config"
 	"personal-accounting/api/internal/httpapi"
 	"personal-accounting/api/internal/logging"
@@ -54,6 +55,13 @@ func run() error {
 	// в лог без явного логгера (в т. ч. ошибки в main выше) — формат будет тем же.
 	logger := logging.New(os.Stdout, cfg.IsProduction())
 	slog.SetDefault(logger)
+	if cfg.IsProduction() && len(cfg.TrustedProxies) == 0 {
+		// Не ошибка: API может принимать соединения и напрямую. Но за обратным
+		// прокси без этой настройки клиентом считается прокси, и все
+		// пользователи делят его лимиты по IP (docs/api.md, «Реальный IP клиента»).
+		logger.Warn("TRUSTED_PROXIES не задан: X-Forwarded-For игнорируется; " +
+			"если API работает за обратным прокси, все клиенты будут делить один лимит частоты по IP прокси")
+	}
 
 	// ctx отменится по Ctrl+C или SIGTERM (так останавливает контейнер Docker).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -89,6 +97,15 @@ func run() error {
 		close(ratesDone)
 		logger.Info("rates: sync disabled (RATES_SYNC=false)")
 	}
+
+	// Чистка просроченных сессий и токенов писем — тоже в фоне: при старте
+	// и раз в cleanup.DefaultInterval. Несколько экземпляров API ей не мешают
+	// (SKIP LOCKED, удаление идемпотентно — см. internal/cleanup).
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		cleanup.New(db, logger, cleanup.Options{}).Run(ctx, cleanup.DefaultInterval)
+	}()
 
 	router, err := httpapi.NewRouter(logger, db, httpapi.Options{
 		CookieSecure:       cfg.CookieSecure,
@@ -149,6 +166,12 @@ func run() error {
 	case <-ratesDone:
 	case <-time.After(shutdownTimeout):
 		logger.Warn("shutdown: синхронизация курсов не остановилась вовремя")
+	}
+	// Так же ждём чистку: запросы к БД отменяются вместе с ctx.
+	select {
+	case <-cleanupDone:
+	case <-time.After(shutdownTimeout):
+		logger.Warn("shutdown: чистка таблиц не остановилась вовремя")
 	}
 	return shutdownErr
 }

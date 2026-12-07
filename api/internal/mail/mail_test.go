@@ -28,7 +28,7 @@ import (
 var testFrom = mail.Address{Name: "Домашняя бухгалтерия", Address: "no-reply@example.com"}
 
 func TestBuildMultipartAndCyrillic(t *testing.T) {
-	msg, err := VerifyEmail(Letter{Name: "Иван <b>", Email: "ivan@example.com", Link: "http://localhost:5173/verify-email?token=abc_-1"})
+	msg, err := VerifyEmail(Letter{Email: "ivan@example.com", Link: "http://localhost:5173/verify-email?token=abc_-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,12 +88,8 @@ func TestBuildMultipartAndCyrillic(t *testing.T) {
 	if len(parts) != 2 || parts[0] != "text/plain; charset=utf-8" || parts[1] != "text/html; charset=utf-8" {
 		t.Fatalf("части: %v", parts)
 	}
-	if !strings.Contains(bodies[0], "Здравствуйте, Иван <b>!") || !strings.Contains(bodies[0], "http://localhost:5173/verify-email?token=abc_-1") {
+	if !strings.Contains(bodies[0], "Здравствуйте!") || !strings.Contains(bodies[0], "http://localhost:5173/verify-email?token=abc_-1") {
 		t.Fatalf("текст: %s", bodies[0])
-	}
-	// html/template экранирует имя.
-	if !strings.Contains(bodies[1], "Иван &lt;b&gt;") || strings.Contains(bodies[1], "<b>") {
-		t.Fatalf("HTML: %s", bodies[1])
 	}
 	if !strings.Contains(bodies[1], `href="http://localhost:5173/verify-email?token=abc_-1"`) {
 		t.Fatalf("ссылка в HTML: %s", bodies[1])
@@ -113,7 +109,7 @@ func TestBuildRejectsHeaderInjection(t *testing.T) {
 }
 
 func TestResetPasswordTemplate(t *testing.T) {
-	msg, err := ResetPassword(Letter{Name: "Анна", Email: "anna@example.com", Link: "https://app.example/reset-password?token=t"})
+	msg, err := ResetPassword(Letter{Email: "anna@example.com", Link: "https://app.example/reset-password?token=t"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +117,43 @@ func TestResetPasswordTemplate(t *testing.T) {
 		!strings.Contains(msg.Text, "https://app.example/reset-password?token=t") ||
 		!strings.Contains(msg.HTML, `href="https://app.example/reset-password?token=t"`) {
 		t.Fatalf("%+v", msg)
+	}
+}
+
+// Обращение во всех письмах — без имени (Letter имени не содержит вовсе:
+// письма уходят и на неподтверждённые адреса, см. templates.go).
+func TestTemplatesGreetWithoutName(t *testing.T) {
+	l := Letter{Email: "ivan@example.com", Link: "https://app.example/x?token=t", NewEmail: "new@example.com"}
+	for name, build := range map[string]func(Letter) (Message, error){
+		"VerifyEmail": VerifyEmail, "ResetPassword": ResetPassword,
+		"ChangeEmail": ChangeEmail, "EmailChangeNotice": EmailChangeNotice,
+	} {
+		msg, err := build(l)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.HasPrefix(msg.Text, "Здравствуйте!\n") || !strings.Contains(msg.HTML, "<p>Здравствуйте!</p>") {
+			t.Errorf("%s: обращение:\n%s", name, msg.Text)
+		}
+	}
+}
+
+// Новый адрес в уведомлении — только если он передан (прежний адрес
+// подтверждён); иначе «на другой адрес».
+func TestEmailChangeNoticeNewEmail(t *testing.T) {
+	with, err := EmailChangeNotice(Letter{Email: "old@example.com", NewEmail: "new@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(with.Text, "с old@example.com на new@example.com.") || !strings.Contains(with.HTML, "на new@example.com.") {
+		t.Fatalf("с новым адресом:\n%s", with.Text)
+	}
+	without, err := EmailChangeNotice(Letter{Email: "old@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(without.Text, "с old@example.com на другой адрес.") || !strings.Contains(without.HTML, "на другой адрес.") {
+		t.Fatalf("без нового адреса:\n%s", without.Text)
 	}
 }
 
@@ -387,7 +420,7 @@ func sendTo(t *testing.T, opts fakeOptions, s SMTP, msg Message) (error, transcr
 }
 
 func TestSMTPSend(t *testing.T) {
-	msg, _ := VerifyEmail(Letter{Name: "Иван", Email: "ivan@example.com", Link: "http://x/verify-email?token=t"})
+	msg, _ := VerifyEmail(Letter{Email: "ivan@example.com", Link: "http://x/verify-email?token=t"})
 	err, tr := sendTo(t, fakeOptions{}, SMTP{TLS: TLSNone, EHLOName: "app.example.com"}, msg)
 	if err != nil {
 		t.Fatal(err)

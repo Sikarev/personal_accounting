@@ -1,7 +1,12 @@
-/* В мобильной раскладке тосты сверху — ниже «чёлки» телефона (safe-area).
+/* В мобильной раскладке тосты сверху — ниже «чёлки» телефона (safe-area) и ниже шапки
+   открытого окна (--app-sheet-header-bottom задаёт ResponsiveSheet, toastOffset.ts):
+   иначе тост на 6 с закрывал бы заголовок и крестик окна быстрого ввода.
    Mantine рендерит контейнер на каждую позицию, поэтому сдвигаем только верхние:
    у нижних появился бы и top, и bottom — контейнер растянулся бы на весь экран
    и перехватывал бы клики. Позиция Mantine задана через :where(), !important не нужен. */
 .belowSafeArea[data-position^='top'] {
-  top: calc(env(safe-area-inset-top) + var(--mantine-spacing-sm));
+  top: max(
+    calc(env(safe-area-inset-top) + var(--mantine-spacing-sm)),
+    calc(var(--app-sheet-header-bottom, 0px) + var(--mantine-spacing-sm))
+  );
 }

@@ -92,6 +92,10 @@ func TestListCurrencies(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Fatalf("Content-Type = %q", ct)
 	}
+	// Справочник общий для всех, но своего кэша у него нет: действует общий no-store.
+	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
+		t.Fatalf("Cache-Control = %q", cc)
+	}
 
 	// Сравниваем с «сырым» JSON, а не с Go-структурой: так тест ловит и
 	// переименование полей (camelCase), и лишние поля вроде isActive.

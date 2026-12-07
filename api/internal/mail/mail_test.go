@@ -28,7 +28,7 @@ import (
 var testFrom = mail.Address{Name: "Домашняя бухгалтерия", Address: "no-reply@example.com"}
 
 func TestBuildMultipartAndCyrillic(t *testing.T) {
-	msg, err := VerifyEmail(Letter{Name: "Иван <b>", Email: "ivan@example.com", Link: "http://localhost:5173/verify-email?token=abc_-1"})
+	msg, err := VerifyEmail(Letter{Name: "Иван <b>", Email: "ivan@example.com", Link: "http://localhost:5173/verify-email#token=abc_-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,14 +88,14 @@ func TestBuildMultipartAndCyrillic(t *testing.T) {
 	if len(parts) != 2 || parts[0] != "text/plain; charset=utf-8" || parts[1] != "text/html; charset=utf-8" {
 		t.Fatalf("части: %v", parts)
 	}
-	if !strings.Contains(bodies[0], "Здравствуйте, Иван <b>!") || !strings.Contains(bodies[0], "http://localhost:5173/verify-email?token=abc_-1") {
+	if !strings.Contains(bodies[0], "Здравствуйте, Иван <b>!") || !strings.Contains(bodies[0], "http://localhost:5173/verify-email#token=abc_-1") {
 		t.Fatalf("текст: %s", bodies[0])
 	}
 	// html/template экранирует имя.
 	if !strings.Contains(bodies[1], "Иван &lt;b&gt;") || strings.Contains(bodies[1], "<b>") {
 		t.Fatalf("HTML: %s", bodies[1])
 	}
-	if !strings.Contains(bodies[1], `href="http://localhost:5173/verify-email?token=abc_-1"`) {
+	if !strings.Contains(bodies[1], `href="http://localhost:5173/verify-email#token=abc_-1"`) {
 		t.Fatalf("ссылка в HTML: %s", bodies[1])
 	}
 }
@@ -113,13 +113,13 @@ func TestBuildRejectsHeaderInjection(t *testing.T) {
 }
 
 func TestResetPasswordTemplate(t *testing.T) {
-	msg, err := ResetPassword(Letter{Name: "Анна", Email: "anna@example.com", Link: "https://app.example/reset-password?token=t"})
+	msg, err := ResetPassword(Letter{Name: "Анна", Email: "anna@example.com", Link: "https://app.example/reset-password#token=t"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if msg.To != "anna@example.com" || msg.Subject != "Восстановление пароля в Домашней бухгалтерии" ||
-		!strings.Contains(msg.Text, "https://app.example/reset-password?token=t") ||
-		!strings.Contains(msg.HTML, `href="https://app.example/reset-password?token=t"`) {
+		!strings.Contains(msg.Text, "https://app.example/reset-password#token=t") ||
+		!strings.Contains(msg.HTML, `href="https://app.example/reset-password#token=t"`) {
 		t.Fatalf("%+v", msg)
 	}
 }
@@ -387,7 +387,7 @@ func sendTo(t *testing.T, opts fakeOptions, s SMTP, msg Message) (error, transcr
 }
 
 func TestSMTPSend(t *testing.T) {
-	msg, _ := VerifyEmail(Letter{Name: "Иван", Email: "ivan@example.com", Link: "http://x/verify-email?token=t"})
+	msg, _ := VerifyEmail(Letter{Name: "Иван", Email: "ivan@example.com", Link: "http://x/verify-email#token=t"})
 	err, tr := sendTo(t, fakeOptions{}, SMTP{TLS: TLSNone, EHLOName: "app.example.com"}, msg)
 	if err != nil {
 		t.Fatal(err)

@@ -43,7 +43,7 @@ type Config struct {
 	CSRFTrustedOrigins []string
 
 	// AppBaseURL — адрес фронтенда без завершающего «/» (APP_BASE_URL), из него
-	// собираются ссылки в письмах: AppBaseURL + "/verify-email?token=…".
+	// собираются ссылки в письмах: AppBaseURL + "/verify-email#token=…".
 	// В production обязателен: ссылка на localhost в письме бесполезна.
 	AppBaseURL string
 	// SMTP — сервер исходящей почты. Умолчания — Mailpit из docker-compose.yml.

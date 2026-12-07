@@ -36,7 +36,7 @@ func (e authEnv) mailsTo(t *testing.T, to string) []mail.Message {
 	return out
 }
 
-var linkRe = regexp.MustCompile(`(https?://[^\s?]+)\?token=([A-Za-z0-9_-]+)`)
+var linkRe = regexp.MustCompile(`(https?://[^\s?#]+)#token=([A-Za-z0-9_-]+)`)
 
 // lastLink — адрес страницы и токен из последнего письма на адрес to.
 func (e authEnv) lastLink(t *testing.T, to string) (page, token string) {
@@ -110,7 +110,7 @@ func TestRegisterSendsVerificationAndVerify(t *testing.T) {
 	if page != "https://app.example.com/verify-email" {
 		t.Fatalf("ссылка ведёт на %s", page)
 	}
-	if !strings.Contains(msgs[0].HTML, `href="https://app.example.com/verify-email?token=`+token+`"`) {
+	if !strings.Contains(msgs[0].HTML, `href="https://app.example.com/verify-email#token=`+token+`"`) {
 		t.Fatalf("ссылка в HTML: %s", msgs[0].HTML)
 	}
 	// В БД — только SHA-256 токена из письма (не сам токен и не обратимое

@@ -2567,9 +2567,10 @@ components:
         url:
           type: string
           description: |
-            Ссылка для отправки: `APP_BASE_URL` + `/invite?token=…`. Токен больше
-            нигде не отдаётся.
-          example: https://example.com/invite?token=abc
+            Ссылка для отправки: `APP_BASE_URL` + `/invite#token=…`. Токен —
+            во фрагменте: браузер не отправляет его на сервер, и он не попадает
+            в логи прокси. Токен больше нигде не отдаётся.
+          example: https://example.com/invite#token=abc
         expiresAt:
           type: string
           format: date-time

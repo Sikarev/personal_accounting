@@ -32,7 +32,8 @@ const OFFLINE_TOAST_ID = 'busy-button-offline'
  *
  * Без сети действие не запускается (ux.md, §4 «Нет сети»): кнопка выглядит неактивной
  * (`aria-disabled`, в порядке фокуса остаётся), нажатие объясняет причину тостом.
- * Иначе изменение TanStack Query встало бы на паузу до появления сети без объяснения.
+ * Запрос и не начинается: без этого он сразу упал бы с `NetworkError` (`networkMode:
+ * 'always'` в `createQueryClient`), а так кнопка объясняет причину ещё до нажатия.
  */
 export function BusyButton({ onClick, leftSection, ...rest }: BusyButtonProps) {
   const running = useRef(false)

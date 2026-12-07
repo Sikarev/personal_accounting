@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
@@ -8,9 +8,11 @@ import {
   expectNoAxeViolations,
   fontsReady,
   horizontalOverflow,
+  mockFeedApi,
   mockSignedIn,
   mockSignedOut,
   mockTransactionsApi,
+  transaction,
 } from './support.ts'
 
 // Состояние «Нет сети» (ux.md, §4): плашка «Нет соединения» на всех экранах и явная
@@ -82,6 +84,8 @@ test.describe('плашка «Нет соединения»', () => {
     'доступность; исчезает с возвращением сети, данные перечитываются',
     { tag: '@a11y' },
     async ({ page, context }) => {
+      // Часы под управлением теста: «прошло больше staleTime» без ожидания.
+      await page.clock.install()
       await mockApi(page)
       let accountRequests = 0
       page.on('request', (r) => {
@@ -103,10 +107,12 @@ test.describe('плашка «Нет соединения»', () => {
       await expectNoAxeViolations(page)
       expect(await horizontalOverflow(page)).toBe(0)
 
+      // Без сети прошло больше staleTime (30 с) — данные устарели.
+      await page.clock.fastForward(31_000)
       const before = accountRequests
       await context.setOffline(false)
       await expect(banner(page)).toHaveCount(0)
-      // Сеть вернулась — показанные данные перечитываются, хотя ещё «свежие» по staleTime.
+      // Сеть вернулась — устаревшие данные перечитываются (refetchOnReconnect).
       await expect.poll(() => accountRequests).toBeGreaterThan(before)
     },
   )
@@ -173,6 +179,88 @@ test.describe('блокировка отправки', () => {
       await submit.click()
       await expect.poll(() => api.created.length).toBe(1)
       expect(api.created[0]).toMatchObject({ kind: 'expense', amount: 59_000 })
+    },
+  )
+})
+
+// Изменения без сети не ставятся на паузу (mutations.networkMode: 'always'): сразу
+// ошибка «Нет связи» по обычному пути — откат и тост, ничего не уходит позже само.
+test.describe('действия без сети', () => {
+  const toast = (page: Page, text: string) =>
+    page.locator('.mantine-Notification-root').filter({ hasText: text })
+
+  /**
+   * Выключатель сети. context.setOffline меняет navigator.onLine и шлёт события, но
+   * обработчики page.route отвечают и «без сети» — поэтому, пока сеть выключена, запросы
+   * к API обрываются, как в настоящем браузере. Маршрут добавлен последним — проверяется
+   * первым; при включённой сети отдаёт запрос обычным мокам (fallback).
+   */
+  async function networkSwitch(page: Page, context: BrowserContext) {
+    let offline = false
+    await page.route(`**${API}/**`, (route) =>
+      offline ? route.abort('internetdisconnected') : route.fallback(),
+    )
+    return async (value: boolean) => {
+      offline = value
+      await context.setOffline(value)
+    }
+  }
+
+  test(
+    'удаление операции: строка возвращается, тост «Нет связи», позже не уходит',
+    { tag: '@a11y' },
+    async ({ page, context }) => {
+      await mockSignedIn(page)
+      const api = await mockFeedApi(page, {
+        transactions: [transaction({ date: '2026-11-23', comment: 'Кофе' })],
+      })
+      const setOffline = await networkSwitch(page, context)
+      await page.goto('/transactions')
+      await expect(page.getByText('Кофе')).toBeVisible()
+      await fontsReady(page)
+
+      await setOffline(true)
+      await page.getByRole('button', { name: /^Действия с операцией/ }).click()
+      await page.getByRole('menuitem', { name: t.feed.actions.delete }).click()
+
+      await expect(toast(page, t.errors.network)).toBeVisible()
+      await expect(page.getByText('Кофе')).toBeVisible()
+      await expect(toast(page, t.feed.toasts.deleted)).toHaveCount(0)
+
+      // Сеть вернулась — удаление не отправляется задним числом.
+      await setOffline(false)
+      await expect(banner(page)).toHaveCount(0)
+      await page.waitForTimeout(500)
+      expect(api.received.filter((r) => r.startsWith('DELETE'))).toEqual([])
+    },
+  )
+
+  test(
+    '«Выйти» без сети: ошибка, остаёмся в приложении',
+    { tag: '@a11y' },
+    async ({ page, context, isMobile }) => {
+      let logoutRequests = 0
+      await mockSignedIn(page)
+      await page.route(`**${API}/auth/logout`, (route) => {
+        logoutRequests += 1
+        return route.fulfill({ status: 204 })
+      })
+      const setOffline = await networkSwitch(page, context)
+      // На телефоне «Выйти» — на экране «Ещё», на desktop — в боковом меню.
+      await page.goto(isMobile ? '/more' : '/')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      await setOffline(true)
+      await page.getByRole('button', { name: t.auth.logout }).click()
+      await expect(toast(page, t.errors.network)).toBeVisible()
+      await expect(page).not.toHaveURL(/\/login/)
+
+      // Сеть вернулась — выход не случается сам по себе.
+      await setOffline(false)
+      await expect(banner(page)).toHaveCount(0)
+      await page.waitForTimeout(500)
+      await expect(page).not.toHaveURL(/\/login/)
+      expect(logoutRequests).toBe(0)
     },
   )
 })

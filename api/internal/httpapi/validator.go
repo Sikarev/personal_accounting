@@ -23,8 +23,9 @@ import (
 
 // Формат uuid kin-openapi по умолчанию не проверяет, а его встроенный шаблон
 // RFC 4122 допускает только версии 1–5 — наши id это uuidv7. Регистрация
-// глобальная (реестр форматов kin-openapi): опция Options.SchemaValidationOptions
-// в v0.142.0 не применяется к параметрам. init выполняется один раз до main,
+// глобальная (реестр форматов kin-openapi): когда это писалось (v0.142.0), опция
+// Options.SchemaValidationOptions не применялась к параметрам (с v0.153.0 применяется,
+// но реестр по-прежнему работает — переносить незачем). init выполняется один раз до main,
 // поэтому гонок нет, а значение не меняется — это настройка библиотеки, не состояние.
 func init() {
 	openapi3.DefineStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(
@@ -154,7 +155,8 @@ func requestValidator(logger *slog.Logger, routes specRoutes) func(http.Handler)
 	opts := &openapi3filter.Options{
 		MultiError: true, // собрать ошибки по всем полям сразу, а не только первую
 		// RejectWhenRequestBodyNotSpecified не используем: в kin-openapi v0.142.0
-		// он срабатывает на любое тело, даже описанное в контракте. Проверяем сами ниже.
+		// он срабатывал на любое тело, даже описанное в контракте (в v0.153.0 исправлено).
+		// Проверяем сами ниже — со своим текстом ошибки, а не «Не удалось разобрать запрос».
 		// Сессию проверяет свой middleware (authenticate) до валидатора,
 		// поэтому здесь проверка схем безопасности — пустая.
 		AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
@@ -253,7 +255,10 @@ func collectFieldErrors(err error, param string, out *[]problem.FieldError) (mal
 	return true
 }
 
-// kin-openapi сообщает о лишнем поле только текстом причины, имя поля — в кавычках.
+// kin-openapi сообщает о лишнем поле только текстом причины, имя поля — в кавычках
+// (Reason = fmt.Sprintf("property %q is unsupported", k)). Отдельного поля с именем
+// у SchemaError нет и в v0.153.0, поэтому регулярка остаётся; если текст изменится
+// при обновлении, упадут тесты на unknown_field (validator_test.go и др.).
 var unsupportedProperty = regexp.MustCompile(`^property (".*") is unsupported$`)
 
 func schemaFieldError(e *openapi3.SchemaError, param string) problem.FieldError {

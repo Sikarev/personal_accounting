@@ -39,7 +39,7 @@ docker-compose.yml  Postgres и Mailpit для разработки
 
 ## Требования
 
-- Go 1.26+
+- Go 1.21+ с `GOTOOLCHAIN=auto` (по умолчанию): нужная версия — `go 1.26.11` в `api/go.mod` — скачается сама при первой команде в `api/`. Проверка: `go version` в `api/`
 - Node.js 22+, pnpm 12+ (`corepack enable` установит нужную версию из `package.json`)
 - Docker Desktop
 

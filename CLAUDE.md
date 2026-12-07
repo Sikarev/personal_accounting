@@ -30,6 +30,8 @@ go vet ./...
 gofmt -l .                    # должно быть пусто
 go generate ./...             # openapi.yaml → internal/oapi, queries/*.sql → internal/db/dbgen; результат коммитится
 go test ./...                 # реальный Postgres: временная БД на пакет (TEST_DATABASE_URL)
+go mod tidy -diff             # должно быть пусто (go.mod/go.sum актуальны); go mod verify — целостность модулей
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # известные уязвимости, достижимые из кода; версию менять вместе с api.yml
 go run ./cmd/migrate up
 go run ./cmd/rates sync       # разовая догрузка курсов ЦБ РФ в exchange_rates (API делает это и сам, в фоне)
 go run ./cmd/devseed -api http://localhost:8093   # тестовый пользователь с данными через запущенный API, печатает логин и cookie; -ops N, -seed

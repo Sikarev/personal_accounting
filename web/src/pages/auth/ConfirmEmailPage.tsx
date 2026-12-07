@@ -13,7 +13,7 @@ import {
   useGetMe,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { forgetLinkToken, useLinkToken } from '../../shared/lib/linkToken'
+import { forgetLinkToken, isInvalidTokenError, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, EmptyState } from '../../shared/ui'
 
@@ -48,6 +48,9 @@ export function ConfirmEmailPage() {
         const queryKey = getGetMeQueryKey()
         await queryClient.cancelQueries({ queryKey })
         void queryClient.invalidateQueries({ queryKey })
+      },
+      onError: (error) => {
+        if (isInvalidTokenError(error)) forgetLinkToken('confirm-email')
       },
     },
   })

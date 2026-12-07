@@ -62,6 +62,7 @@ export function ResetPasswordPage() {
           // Токен неверный, просрочен или уже использован — форма бесполезна,
           // нужен новый запрос письма.
           if (state.fieldErrors.token) {
+            forgetLinkToken('reset-password')
             setTokenInvalid(true)
             return
           }

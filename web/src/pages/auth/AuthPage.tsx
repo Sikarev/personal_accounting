@@ -1,4 +1,5 @@
-import { Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
+import { Alert, Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
+import { IconInfoCircle } from '@tabler/icons-react'
 import { useRef, useState } from 'react'
 import { notifications } from '@mantine/notifications'
 import { Link, useLocation, useSearchParams } from 'react-router'
@@ -12,6 +13,7 @@ import { safeNextPath } from '../../shared/lib/safeNext'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
 import { useFormState, type FormErrors } from '../../shared/lib/useFormState'
 import { AuthLayout, PasswordField, SubmitForm } from '../../shared/ui'
+import { icons } from '../../theme'
 import classes from './AuthPage.module.css'
 
 export type AuthMode = 'login' | 'register'
@@ -73,10 +75,18 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const register = useRegister()
   const pending = login.isPending || register.isPending
   const isRegister = mode === 'register'
-  // Хранилище читается при каждом рендере: это дёшево, а значение меняет только экран
-  // приглашения (другой маршрут).
-  const inviteToken = (params.has('invite') && readLinkToken('invite')) || null
-  const next = safeNextPath(params.get('next') ?? (inviteToken ? paths.invite : null))
+  // Токен приглашения читается из хранилища один раз: если сервер ответит «недействительно»,
+  // токен забывается, а экран остаётся в режиме приглашения со своим сообщением об ошибке.
+  const [storedInvite] = useState(() => readLinkToken('invite'))
+  const inviteRequested = params.has('invite')
+  const inviteToken = (inviteRequested && storedInvite) || null
+  // `?invite=1` без токена — вход или регистрацию открыли в другой вкладке, где ссылки-
+  // приглашения не открывали. Тогда это обычный вход: `next=/invite` вёл бы на
+  // «приглашение недействительно», поэтому он не учитывается.
+  const inviteLost = inviteRequested && !inviteToken
+  const next = safeNextPath(
+    inviteLost ? null : (params.get('next') ?? (inviteToken ? paths.invite : null)),
+  )
 
   const fieldOverrides = {
     email: {
@@ -94,6 +104,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   const onError = (error: unknown) => {
     if (isRegister && isInviteError(error)) {
+      forgetLinkToken('invite')
       form.showErrors({})
       setFormError({ text: t.invite.invalidOnRegister, retryable: false, invite: true })
       return
@@ -174,6 +185,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         <Text size="sm" mb="md">
           {isRegister ? t.invite.registerNote : t.invite.loginNote}
         </Text>
+      )}
+      {inviteLost && (
+        <Alert
+          variant="light"
+          mb="md"
+          icon={<IconInfoCircle size={icons.size.md} stroke={icons.stroke} />}
+        >
+          {t.invite.linkLost}
+        </Alert>
       )}
 
       <SubmitForm

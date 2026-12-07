@@ -8,10 +8,12 @@ import {
   expectNoAxeViolations,
   fontsReady,
   horizontalOverflow,
+  API,
   INVITE_TOKEN,
   meAsMember,
   meFixture,
   mockFamilyApi,
+  mockSignedOut,
   problem,
 } from './support.ts'
 
@@ -39,6 +41,10 @@ function requestUrls(page: Page): string[] {
   page.on('request', (request) => urls.push(request.url()))
   return urls
 }
+
+/** Ключи токенов из ссылок в `sessionStorage` вкладки (`shared/lib/linkToken.ts`). */
+const storedLinkTokens = (page: Page) =>
+  page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('linkToken:')))
 
 /** Токена нет ни в адресной строке, ни в адресах запросов. */
 async function expectTokenHidden(page: Page, urls: string[] = []) {
@@ -145,6 +151,14 @@ test.describe('приглашение: экран', () => {
     ])
   })
 
+  test('недействительная ссылка — токен не хранится', async ({ page }) => {
+    const api = await mockFamilyApi(page, { signedIn: false })
+    api.fail.preview = (route) => problem(route, 422, 'validation_failed', invalidToken)
+    await openInvite(page)
+    await expect(page.getByRole('heading', { level: 1, name: t.invite.invalidTitle })).toBeVisible()
+    expect(await storedLinkTokens(page)).toEqual([])
+  })
+
   test('без токена — недействительна, запроса нет', { tag: '@a11y' }, async ({ page }) => {
     const api = await mockFamilyApi(page, { signedIn: false })
     await openInvite(page, '/invite')
@@ -212,6 +226,9 @@ test.describe('приглашение: гость', () => {
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: t.auth.register.submit }).click()
     await expect(page.getByRole('alert')).toContainText(t.invite.invalidOnRegister)
+    // Недействительный токен забыт; пояснения «откройте ссылку ещё раз» нет.
+    expect(await storedLinkTokens(page)).toEqual([])
+    await expect(page.getByText(t.invite.linkLost)).toHaveCount(0)
     // Без приглашения — та же форма, введённое на месте.
     await page.getByRole('link', { name: t.invite.registerWithout }).click()
     await expect(page).toHaveURL(/\/register$/)
@@ -336,6 +353,48 @@ test.describe('приглашение: вошедший', () => {
     ])
   })
 })
+
+test('выход из аккаунта забывает токен приглашения', async ({ page, isMobile }) => {
+  await mockFamilyApi(page, alone())
+  await page.route(`**${API}/auth/logout`, async (route) => {
+    await mockSignedOut(page)
+    return route.fulfill({ status: 204 })
+  })
+  await openInvite(page)
+  await expect(page.getByRole('button', { name: t.invite.accept })).toBeVisible()
+  expect(await storedLinkTokens(page)).toEqual(['linkToken:invite'])
+  // Не вступил, ушёл в приложение и вышел — следующий в этой вкладке токена не получит.
+  await page.goto(isMobile ? '/more' : '/')
+  await page.getByRole('button', { name: t.auth.logout }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  expect(await storedLinkTokens(page)).toEqual([])
+  await page.goto('/invite')
+  await expect(page.getByRole('heading', { level: 1, name: t.invite.invalidTitle })).toBeVisible()
+})
+
+test(
+  'регистрация по ?invite=1 в вкладке без приглашения — пояснение, обычная регистрация',
+  {
+    tag: '@a11y',
+  },
+  async ({ page }) => {
+    const api = await mockFamilyApi(page, { signedIn: false })
+    await page.clock.setFixedTime(NOW)
+    await page.goto('/register?invite=1&next=%2Finvite')
+    await expect(page.getByText(t.invite.linkLost)).toBeVisible()
+    await expect(page.getByText(t.invite.registerNote)).toHaveCount(0)
+    await expectNoAxeViolations(page)
+    await page.getByRole('textbox', { name: t.auth.fields.name }).fill('Иван')
+    await page.getByRole('textbox', { name: t.auth.fields.email }).fill('ivan@example.com')
+    await page.getByLabel(t.auth.fields.password, { exact: true }).fill('correct-horse')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: t.auth.register.submit }).click()
+    // Не на «приглашение недействительно», а на главную; без inviteToken в теле.
+    await expect(page).toHaveURL(/\/$/)
+    const register = api.requests.find((r) => r.path === '/auth/register')
+    expect(register?.body).not.toHaveProperty('inviteToken')
+  },
+)
 
 test('вошедший по /register?invite=1 — к приглашению', async ({ page }) => {
   await mockFamilyApi(page, { me: meFixture(), members: [meAsMember()] })

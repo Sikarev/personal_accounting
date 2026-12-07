@@ -29,7 +29,7 @@ import {
   type Me,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { forgetLinkToken, useLinkToken } from '../../shared/lib/linkToken'
+import { forgetLinkToken, isInvalidTokenError, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, BusyButton, EmptyState, ResponsiveSheet } from '../../shared/ui'
 import { icons } from '../../theme'
@@ -62,7 +62,13 @@ export function InvitePage() {
   const t = useT()
   const token = useLinkToken('invite')
   const me = useGetMe()
-  const preview = usePreviewInvite()
+  const preview = usePreviewInvite({
+    mutation: {
+      onError: (error) => {
+        if (isInvalidTokenError(error)) forgetLinkToken('invite')
+      },
+    },
+  })
 
   // Один запрос на токен, и в StrictMode (ref переживает повторный запуск эффекта).
   const startedFor = useRef<string | null>(null)
@@ -235,6 +241,7 @@ function SignedInInvite({
           : code === 'not_sole_member'
             ? 'notSole'
             : null
+      if (next === 'invalid') forgetLinkToken('invite')
       if (next) {
         setConfirmOpened(false)
         setOutcome(next)

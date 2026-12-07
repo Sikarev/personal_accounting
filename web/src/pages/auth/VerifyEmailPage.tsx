@@ -13,7 +13,7 @@ import {
   useVerifyEmail,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { forgetLinkToken, useLinkToken } from '../../shared/lib/linkToken'
+import { forgetLinkToken, isInvalidTokenError, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, EmptyState } from '../../shared/ui'
 
@@ -43,6 +43,9 @@ export function VerifyEmailPage() {
         await queryClient.cancelQueries({ queryKey })
         // Без await: экран успеха не ждёт нового ответа /me.
         void queryClient.invalidateQueries({ queryKey })
+      },
+      onError: (error) => {
+        if (isInvalidTokenError(error)) forgetLinkToken('verify-email')
       },
     },
   })

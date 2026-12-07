@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { NavigateFunction } from 'react-router'
 
 import { isPublicPath, loginPath } from '../../app/navigation'
+import { forgetAllLinkTokens } from '../../shared/lib/linkToken'
 
 /**
  * Реакция на 401 от любого запроса (подключается в `createQueryClient({ onUnauthorized })`):
@@ -19,4 +20,6 @@ export function handleUnauthorized(queryClient: QueryClient, navigate: NavigateF
   if (isPublicPath(pathname)) return
   navigate(loginPath(pathname + search + hash), { replace: true })
   queryClient.clear()
+  // Сессия кончилась — недоделанные сценарии по ссылкам (сброс, приглашение) тоже забываем.
+  forgetAllLinkTokens()
 }

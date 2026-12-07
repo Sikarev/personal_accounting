@@ -640,6 +640,12 @@ test.describe('подтверждение e-mail', () => {
       )
       await page.goto('/verify-email#token=old')
       await ready(page, t.auth.verify.alreadyTitle)
+      // Недействительный токен не хранится во вкладке.
+      expect(
+        await page.evaluate(() =>
+          Object.keys(sessionStorage).filter((key) => key.startsWith('linkToken:')),
+        ),
+      ).toEqual([])
       await expect(page.getByRole('link', { name: t.auth.verify.toHome })).toBeVisible()
       await expectNoAxeViolations(page)
     },

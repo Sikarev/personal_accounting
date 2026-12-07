@@ -283,7 +283,7 @@ Middleware `securityHeaders` (`internal/httpapi/security.go`) ставит на 
 |---|---|---|
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | API отдаёт JSON и файлы, а не страницы: открытый в браузере ответ не выполнит ни скрипта, ни стиля и не встроится во фрейм |
 | `X-Content-Type-Options` | `nosniff` | браузер не угадывает тип ответа (JSON не станет HTML) |
-| `Referrer-Policy` | `no-referrer` | |
+| `Referrer-Policy` | `no-referrer` | если ответ API откроют как страницу и уйдут с неё по ссылке, адрес запроса (с параметрами фильтров, id) не уйдёт другому сайту в `Referer` |
 | `Cache-Control` | `no-store` | ответы — персональные и финансовые данные; их не сохраняют ни браузер, ни промежуточные кэши. Обработчик может задать свой (`w.Header().Set` после middleware) — сейчас свой есть только у экспорта, и он тоже `no-store`; справочник валют идёт с общим `no-store` |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | только в production (`APP_ENV=production` → `Options.HSTS`): локально API работает по http |
 

@@ -9,6 +9,7 @@ import { paths } from '../../../app/navigation'
 import { resetVerifyBannerDismissal } from '../../../features/auth/verifyBannerDismissal'
 import { ApiError, useDeleteMe, useListFamilyMembers, type MeFamily } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
+import { forgetAllLinkTokens } from '../../../shared/lib/linkToken'
 import { submitErrorState } from '../../../shared/lib/submitErrorState'
 import { useFormState } from '../../../shared/lib/useFormState'
 import { PasswordField, ResponsiveSheet, SubmitForm } from '../../../shared/ui'
@@ -117,6 +118,7 @@ function DeleteAccountForm() {
       {
         onSuccess: () => {
           resetVerifyBannerDismissal()
+          forgetAllLinkTokens()
           // Сначала уходим с защищённого экрана, потом чистим кэш — иначе экран успел бы
           // перезапросить данные и получить 401 (как в useLogoutAction).
           void navigate(paths.login, { replace: true })

@@ -75,7 +75,6 @@ export function MembersSection({ query, meId, isOwner }: Props) {
           notifications.show({
             color: 'red',
             message: `${t.family.members.roleFailed}. ${familyErrorText(error, t, 'member')}`,
-            closeButtonProps: { 'aria-label': t.common.close },
           })
         },
         onSettled: () => {

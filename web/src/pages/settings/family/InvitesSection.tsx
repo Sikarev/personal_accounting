@@ -140,7 +140,6 @@ function VerifyEmailNotice({ email }: { email: string }) {
         notifications.show({
           color: 'red',
           message: apiErrorText(error, t),
-          closeButtonProps: { 'aria-label': t.common.close },
         }),
     },
   })
@@ -191,7 +190,6 @@ function CreatedLink({ invite }: { invite: FamilyInviteCreated }) {
       notifications.show({
         color: 'red',
         message: t.family.invites.copyFailed,
-        closeButtonProps: { 'aria-label': t.common.close },
       })
     }
   }
@@ -273,7 +271,6 @@ function ActiveInvites({ onRevoked }: { onRevoked: (id: string) => void }) {
           notifications.show({
             color: 'red',
             message: `${t.family.invites.revokeFailed}. ${apiErrorText(error, t)}`,
-            closeButtonProps: { 'aria-label': t.common.close },
           })
         },
         onSettled: () => void queryClient.invalidateQueries({ queryKey: key }),

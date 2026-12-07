@@ -617,6 +617,39 @@ test.describe('раскладка на телефоне: «≤ 3 касаний�
     },
   )
 
+  test(
+    'тост после сохранения — под шапкой окна: заголовок и крестик открыты',
+    { tag: ['@visual', '@a11y'] },
+    async ({ page }) => {
+      await mockApi(page)
+      const dialog = await openQuickAdd(page)
+      await page.keyboard.type('590')
+      await pickChip(dialog, food.name)
+      await page.keyboard.press('Enter')
+      const done = toast(page, /^Расход/)
+      await expect(done).toBeVisible()
+
+      const header = (await dialog.locator('header').boundingBox())!
+      const box = (await done.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(header.y + header.height)
+      // «Отменить» — зона касания 44 px.
+      const undo = (await done.getByRole('button', { name: t.common.undo }).boundingBox())!
+      expect(undo.height).toBeGreaterThanOrEqual(44)
+      await expectNoAxeViolations(page)
+      await expect(page).toHaveScreenshot('quick-add-toast-below-header.png')
+
+      // Крестик нажимается, пока тост на экране (Playwright проверяет, что точку
+      // нажатия ничто не перекрывает); тост переживает закрытие окна.
+      await dialog.getByRole('button', { name: t.common.close }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(done).toBeVisible()
+      // Окна нет — тост возвращается к верху экрана.
+      await expect
+        .poll(async () => (await done.boundingBox())!.y)
+        .toBeLessThan(header.y + header.height)
+    },
+  )
+
   test('375×667: «Сохранить» видна без прокрутки', { tag: '@a11y' }, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await mockApi(page)

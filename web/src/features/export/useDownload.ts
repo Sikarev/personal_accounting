@@ -34,9 +34,7 @@ export function useDownload() {
       if (isUnauthorizedError(error)) return
       notifications.show({
         color: 'red',
-        // Без `title`: с заголовком Mantine красит текст тоста в gray-6 — ниже AA.
         message: `${t.download.failed}. ${downloadErrorText(error, t)}`,
-        closeButtonProps: { 'aria-label': t.common.close },
       })
     },
   })

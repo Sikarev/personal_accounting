@@ -1,5 +1,8 @@
 import { createTheme, rem, type CSSVariablesResolver } from '@mantine/core'
 
+import { messages } from './shared/i18n'
+import themeClasses from './theme.module.css'
+
 // Дизайн-токены приложения (docs/ux.md, раздел 2). Значения «на месте» в компонентах
 // запрещены: только токены отсюда или CSS-переменные, которые они порождают.
 //
@@ -129,6 +132,16 @@ export const theme = createTheme({
     },
     Notifications: {
       defaultProps: { transitionDuration: 200 },
+    },
+    // Каждый тост (notifications.show) рисуется этим компонентом, поэтому правила
+    // доступности тостов — здесь, а не в вызовах: новый вызов их не забудет.
+    // closeButtonProps вызова заменяет эти целиком — свой aria-label там обязателен.
+    Notification: {
+      defaultProps: { closeButtonProps: { 'aria-label': messages.common.close } },
+      classNames: {
+        description: themeClasses.notificationDescription,
+        closeButton: themeClasses.notificationCloseButton,
+      },
     },
   },
 })

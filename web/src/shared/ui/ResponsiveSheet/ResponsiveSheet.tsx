@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { useCloseOnBack } from '../../lib/useCloseOnBack'
 import { useMobileLayout } from '../../lib/useMobileLayout'
 import classes from './ResponsiveSheet.module.css'
+import { useToastsBelowSheetHeader } from './toastOffset'
 
 export type ResponsiveSheetProps = {
   opened: boolean
@@ -63,6 +64,7 @@ export function ResponsiveSheet({
   onHistoryReleased,
 }: ResponsiveSheetProps) {
   const mobileNow = useMobileLayout()
+  const headerRef = useToastsBelowSheetHeader()
   const [isMobile, setIsMobile] = useState(mobileNow)
   const [wasOpened, setWasOpened] = useState(opened)
   // Фиксируем вид при открытии. Это «подстройка состояния под пропсы» прямо в рендере
@@ -91,7 +93,8 @@ export function ResponsiveSheet({
         <Drawer
           opened={opened}
           onClose={onClose}
-          title={title}
+          // Обёртка заголовка — чтобы найти шапку: тосты опускаются ниже неё (toastOffset.ts).
+          title={<span ref={headerRef}>{title}</span>}
           position="bottom"
           size={fullHeight ? '100%' : 'auto'}
           returnFocus={returnFocus}

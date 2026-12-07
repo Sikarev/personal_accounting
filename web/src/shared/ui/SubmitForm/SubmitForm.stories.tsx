@@ -1,8 +1,26 @@
 import { Box, TextInput } from '@mantine/core'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useEffect, type ReactNode } from 'react'
 
 import { PasswordField } from '../PasswordField/PasswordField'
 import { SubmitForm } from './SubmitForm'
+
+/**
+ * «Нет сети» на время показа истории: `navigator.onLine` подменяется собственным
+ * свойством (до первого рендера — хук читает его сразу) и убирается при уходе с истории,
+ * тогда снова действует настоящее значение браузера.
+ */
+function Offline({ children }: { children: ReactNode }) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+  useEffect(
+    () => () => {
+      Reflect.deleteProperty(navigator, 'onLine')
+      window.dispatchEvent(new Event('online'))
+    },
+    [],
+  )
+  return children
+}
 
 const meta = {
   title: 'UI/SubmitForm',
@@ -80,4 +98,18 @@ export const Pending: Story = {
 /** Необратимое действие: красная кнопка отправки (удаление аккаунта). */
 export const Danger: Story = {
   args: { submitLabel: 'Удалить аккаунт навсегда', submitColor: 'red.9' },
+}
+
+/**
+ * Нет сети: кнопка выглядит неактивной, но остаётся в порядке фокуса (`aria-disabled`),
+ * под ней сказано почему; отправка не уходит, введённое остаётся в полях.
+ */
+export const NoConnection: Story = {
+  decorators: [
+    (Story) => (
+      <Offline>
+        <Story />
+      </Offline>
+    ),
+  ],
 }

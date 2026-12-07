@@ -45,6 +45,10 @@ export default defineConfig({
     timezoneId: 'Europe/Moscow',
     // Mantine отключает анимации при reduced motion — кадр не ловит середину перехода.
     reducedMotion: 'reduce',
+    // Service worker (PWA) в тестах экранов выключен: API подменяется page.route, а
+    // precache и предложение «Обновить» между тестами делали бы прогон зависимым от
+    // порядка. Сам service worker проверяет pwa.spec.ts — там он включён явно.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
   projects: [

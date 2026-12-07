@@ -22,7 +22,8 @@ export function Sidebar() {
 
   return (
     // AppShell.Navbar — это <nav>. В мобильной раскладке AppLayout его не рендерит вовсе.
-    <AppShell.Navbar aria-label={t.nav.label} className={classes.navbar}>
+    // data-app-navbar — по нему плашка «Нет соединения» центрируется в области контента.
+    <AppShell.Navbar aria-label={t.nav.label} className={classes.navbar} data-app-navbar>
       <AppShell.Section className={classes.top}>
         <Group gap="sm" wrap="nowrap" className={classes.brand}>
           <ThemeIcon size="lg" radius="md" aria-hidden>

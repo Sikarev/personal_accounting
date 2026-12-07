@@ -18,3 +18,8 @@
     position: static;
   }
 }
+
+/* Пояснение «Нет соединения» под кнопкой отправки. */
+.note {
+  margin-top: var(--mantine-spacing-xs);
+}

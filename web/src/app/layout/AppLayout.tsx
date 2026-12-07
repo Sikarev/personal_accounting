@@ -47,7 +47,8 @@ export function AppLayout() {
           </AppShell.Main>
 
           {mobile && (
-            <AppShell.Footer className={classes.footer}>
+            // data-app-bottom-nav — по нему плашка «Нет соединения» встаёт над панелью.
+            <AppShell.Footer className={classes.footer} data-app-bottom-nav>
               <BottomNav />
             </AppShell.Footer>
           )}

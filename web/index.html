@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Иконка на домашнем экране iOS (Safari не берёт иконки из манифеста). Манифест и
+         theme-color добавляет сборка (vite.config.ts: VitePWA, themeColorMeta). -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <!-- viewport-fit=cover: включает env(safe-area-inset-*) на iPhone с «чёлкой» и полоской «домой». -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Фон до загрузки JS совпадает с системной темой: нет белой вспышки в тёмной теме. -->

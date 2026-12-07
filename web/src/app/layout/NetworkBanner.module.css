@@ -1,0 +1,34 @@
+/* Плашка прилипает к низу экрана (sticky) и стоит в конце документа: пока страница
+   прокручивается, она висит над контентом, а в конце прокрутки занимает своё место —
+   последние строки не прячутся под ней. Ниже модальных окон (у них свои пояснения
+   у кнопки отправки) и тостов (они в своём слое, выше). */
+.region {
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom) + var(--mantine-spacing-md));
+  z-index: var(--mantine-z-index-app);
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--mantine-spacing-md);
+  /* Пустая полоса области не перехватывает касания у контента под ней. */
+  pointer-events: none;
+}
+
+/* Мобильная оболочка: над нижней панелью (AppLayout ставит data-app-bottom-nav). Тосты
+   на телефоне сверху — с плашкой они не встречаются. */
+:global(body:has([data-app-bottom-nav])) .region {
+  bottom: calc(
+    var(--app-bottom-nav-height) + env(safe-area-inset-bottom) + var(--mantine-spacing-xs)
+  );
+}
+
+/* Desktop-оболочка: по центру области контента, а не всего окна — не заходит под боковое
+   меню (data-app-navbar ставит Sidebar). */
+:global(body:has([data-app-navbar])) .region {
+  padding-inline-start: calc(var(--app-navbar-width) + var(--mantine-spacing-md));
+}
+
+.banner {
+  width: 100%;
+  max-width: 36rem;
+  pointer-events: auto;
+}

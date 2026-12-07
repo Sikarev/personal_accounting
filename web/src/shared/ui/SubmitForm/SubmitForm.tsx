@@ -5,11 +5,13 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { useT } from '../../i18n'
 import { icons } from '../../../theme'
 import classes from './SubmitForm.module.css'
+import { useOfflineSubmit } from './useOfflineSubmit'
 
 /**
  * Каркас формы с отправкой (вход, регистрация, восстановление пароля, формы счёта):
  * сообщение об ошибке над формой (с «Повторить» при ошибке сети), фокус на первом поле
- * с ошибкой, кнопка отправки во всю ширину.
+ * с ошибкой, кнопка отправки во всю ширину. Без сети форма не отправляется: кнопка
+ * неактивна, под ней пояснение (`useOfflineSubmit`).
  *
  * Форма с `noValidate`: проверку и тексты ошибок даём сами (из словаря), а не
  * всплывающие подсказки браузера на его языке.
@@ -61,6 +63,7 @@ export function SubmitForm({
 }: SubmitFormProps) {
   const t = useT()
   const formRef = useRef<HTMLFormElement>(null)
+  const offline = useOfflineSubmit()
 
   useEffect(() => {
     if (errorsShown === 0) return
@@ -69,7 +72,7 @@ export function SubmitForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (pending) return
+    if (pending || offline.blocked()) return
     onSubmit()
   }
 
@@ -90,6 +93,7 @@ export function SubmitForm({
                   variant="default"
                   size="md"
                   onClick={() => formRef.current?.requestSubmit()}
+                  {...offline.buttonProps}
                 >
                   {t.errors.retry}
                 </Button>
@@ -99,9 +103,17 @@ export function SubmitForm({
         )}
         {children}
         <div className={stickySubmit ? classes.sticky : undefined}>
-          <Button type="submit" size="md" fullWidth loading={loading} color={submitColor}>
+          <Button
+            type="submit"
+            size="md"
+            fullWidth
+            loading={loading}
+            color={submitColor}
+            {...offline.buttonProps}
+          >
             {submitLabel}
           </Button>
+          {offline.note && <div className={classes.note}>{offline.note}</div>}
         </div>
       </Stack>
     </form>

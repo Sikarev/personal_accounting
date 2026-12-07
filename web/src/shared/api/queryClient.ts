@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
+import { syncQueryOnlineManager } from '../lib/network'
 import { ApiError, NetworkError } from './http'
 
 /**
@@ -41,6 +42,10 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
   const handleError = (error: unknown) => {
     if (onUnauthorized && isUnauthorizedError(error)) onUnauthorized(error)
   }
+  // Состояние сети TanStack Query — из того же источника, что плашка «Нет соединения»
+  // и блокировка форм (shared/lib/network.ts). onlineManager — общий синглтон, повторный
+  // вызов просто переподключает тот же обработчик.
+  syncQueryOnlineManager()
   return new QueryClient({
     queryCache: new QueryCache({ onError: handleError }),
     mutationCache: new MutationCache({ onError: handleError }),
@@ -50,10 +55,20 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
         staleTime: DEFAULT_STALE_TIME,
         // refetchOnWindowFocus остаётся по умолчанию (true): вернулся во вкладку —
         // увидел изменения, сделанные с другого устройства.
+        // refetchOnReconnect — тоже по умолчанию (true): сеть вернулась — перечитываются
+        // данные старше staleTime. Не 'always': при «мигающей» сети на телефоне каждое
+        // переподключение перечитывало бы все подгруженные страницы ленты.
       },
       mutations: {
         // Изменения не повторяются автоматически: повтор POST после 5xx может создать дубль.
         retry: false,
+        // Без сети изменение не ставится на паузу (умолчание 'online'), а сразу падает
+        // с NetworkError и идёт по обычному пути ошибки: оптимистичное изменение
+        // откатывается, тост «Нет связи». На паузе оно висело бы молча, терялось при
+        // закрытии вкладки и уходило само, когда сеть вернётся, — в непредсказуемом
+        // порядке и в непредсказуемый момент («Выйти» разлогинивало бы позже).
+        // Формы и BusyButton без сети запрос и не начинают — объясняют заранее.
+        networkMode: 'always',
       },
     },
   })

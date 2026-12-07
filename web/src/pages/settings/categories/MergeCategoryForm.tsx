@@ -6,7 +6,7 @@ import { apiErrorText, fieldErrorTexts, type Category } from '../../../shared/ap
 import { useT } from '../../../shared/i18n'
 import { categoryOptions, childrenOf } from '../../../shared/lib/categoryTree'
 import { formatCount } from '../../../shared/lib/plural'
-import { CategoryPicker } from '../../../shared/ui'
+import { CategoryPicker, useOfflineSubmit } from '../../../shared/ui'
 import { icons } from '../../../theme'
 import { categoryErrorOverrides } from './categoryErrors'
 
@@ -27,6 +27,7 @@ export function MergeCategoryForm({
   onSubmit: (targetId: string) => Promise<unknown>
 }) {
   const t = useT()
+  const offline = useOfflineSubmit()
   const [targetId, setTargetId] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +42,7 @@ export function MergeCategoryForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (pending) return
+    if (pending || offline.blocked()) return
     if (targetId === null) return setFieldError(t.categories.merge.targetRequired)
     setPending(true)
     setError(null)
@@ -95,9 +96,17 @@ export function MergeCategoryForm({
               autoFocus
             />
             {/* red.9: белый текст на нём — 5.6:1; оттенок темы по умолчанию (red.7) — ниже AA. */}
-            <Button type="submit" size="md" color="red.9" fullWidth loading={pending}>
+            <Button
+              type="submit"
+              size="md"
+              color="red.9"
+              fullWidth
+              loading={pending}
+              {...offline.buttonProps}
+            >
               {t.categories.merge.submit}
             </Button>
+            {offline.note}
           </>
         ) : (
           <Text c="dimmed">{t.categories.merge.noTargets}</Text>

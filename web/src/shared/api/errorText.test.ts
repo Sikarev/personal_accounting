@@ -150,6 +150,18 @@ describe('fieldErrorTexts', () => {
     })
   })
 
+  it('адрес с русскими буквами — свой текст, а не «проверьте формат»', () => {
+    const error = validation([
+      { field: 'email', code: 'email_unsupported', message: 'server text' },
+    ])
+    expect(fieldErrorTexts(error, t)).toEqual({ email: t.errors.field.emailUnsupported })
+    // Формы входа и регистрации переопределяют только invalid_format, email_taken
+    // и required — для нового кода остаётся общий текст.
+    expect(
+      fieldErrorTexts(error, t, { email: { invalid_format: t.auth.validation.emailInvalid } }),
+    ).toEqual({ email: t.errors.field.emailUnsupported })
+  })
+
   it('тексты для поля и кода из overrides важнее общих', () => {
     const error = validation([
       { field: 'email', code: 'email_taken', message: 'x' },

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/mail"
+	netmail "net/mail"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,13 +17,15 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/go-chi/chi/v5"
 
+	"personal-accounting/api/internal/mail"
 	"personal-accounting/api/internal/problem"
 )
 
 // Формат uuid kin-openapi по умолчанию не проверяет, а его встроенный шаблон
 // RFC 4122 допускает только версии 1–5 — наши id это uuidv7. Регистрация
-// глобальная (реестр форматов kin-openapi): опция Options.SchemaValidationOptions
-// в v0.142.0 не применяется к параметрам. init выполняется один раз до main,
+// глобальная (реестр форматов kin-openapi): когда это писалось (v0.142.0), опция
+// Options.SchemaValidationOptions не применялась к параметрам (с v0.153.0 применяется,
+// но реестр по-прежнему работает — переносить незачем). init выполняется один раз до main,
 // поэтому гонок нет, а значение не меняется — это настройка библиотеки, не состояние.
 func init() {
 	openapi3.DefineStringFormatValidator("uuid", openapi3.NewRegexpFormatValidator(
@@ -31,7 +33,24 @@ func init() {
 	// format: email kin-openapi по умолчанию не проверяет. Пробелы по краям
 	// допускаем: сервер их обрезает (normalizeEmail), ошибкой они не считаются.
 	openapi3.DefineStringFormatCallback("email", func(s string) error {
-		if !isValidEmail(strings.TrimSpace(s)) || hasControlChars(s) {
+		s = strings.TrimSpace(s)
+		if hasControlChars(s) {
+			return errors.New("invalid email")
+		}
+		// Похоже на адрес, но с не латинскими буквами («иван@почта.рф»): свой
+		// код нарушения, чтобы клиент сказал не «проверьте формат», а «такие
+		// адреса не поддерживаются». Проверка до net/mail: его правила для UTF-8
+		// не должны решать, какой из двух кодов увидит пользователь.
+		// Остальные не-ASCII символы (неразрывный пробел, пробел нулевой
+		// ширины, «№») — ошибка формата: net/mail часть из них пропускает,
+		// а письмо на такой адрес всё равно не ушло бы.
+		if !mail.IsASCII(s) {
+			if validEmail.MatchString(s) && nonASCIIOnlyLetters(s) {
+				return errEmailUnsupported
+			}
+			return errors.New("invalid email")
+		}
+		if !isValidEmail(s) {
 			return errors.New("invalid email")
 		}
 		return nil
@@ -66,6 +85,21 @@ func hasControlChars(s string) bool {
 // проверять незачем: существование адреса подтвердит письмо.
 var validEmail = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
+// nonASCIIOnlyLetters сообщает, что все не-ASCII символы строки — буквы
+// (или диакритические знаки: «é» бывает записана как «e» + U+0301).
+// Неразрывный пробел, пробел нулевой ширины и прочие знаки — ошибка формата,
+// а не «русские буквы»: текст про раскладку там сбивал бы с толку.
+func nonASCIIOnlyLetters(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool {
+		return r > unicode.MaxASCII && !unicode.IsLetter(r) && !unicode.Is(unicode.Mark, r)
+	})
+}
+
+// errEmailUnsupported — адрес с не латинскими буквами (кириллица в имени или
+// домене, «josé»). Письма отправляются без расширения SMTPUTF8 (оно зависит от
+// провайдера), и на такой адрес они не уйдут. В ответе — код email_unsupported.
+var errEmailUnsupported = errors.New("email with non-ASCII characters is not supported")
+
 // isValidEmail — грубая проверка плюс требование, чтобы net/mail разбирал
 // строку ровно в тот же адрес: иначе («a,b@x.com», «a"b@x.com», «<a@x.com>»)
 // регистрация прошла бы, а письма на адрес молча не уходили бы.
@@ -73,7 +107,7 @@ func isValidEmail(s string) bool {
 	if !validEmail.MatchString(s) {
 		return false
 	}
-	a, err := mail.ParseAddress(s)
+	a, err := netmail.ParseAddress(s)
 	return err == nil && a.Address == s
 }
 
@@ -121,7 +155,8 @@ func requestValidator(logger *slog.Logger, routes specRoutes) func(http.Handler)
 	opts := &openapi3filter.Options{
 		MultiError: true, // собрать ошибки по всем полям сразу, а не только первую
 		// RejectWhenRequestBodyNotSpecified не используем: в kin-openapi v0.142.0
-		// он срабатывает на любое тело, даже описанное в контракте. Проверяем сами ниже.
+		// он срабатывал на любое тело, даже описанное в контракте (в v0.153.0 исправлено).
+		// Проверяем сами ниже — со своим текстом ошибки, а не «Не удалось разобрать запрос».
 		// Сессию проверяет свой middleware (authenticate) до валидатора,
 		// поэтому здесь проверка схем безопасности — пустая.
 		AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
@@ -220,7 +255,10 @@ func collectFieldErrors(err error, param string, out *[]problem.FieldError) (mal
 	return true
 }
 
-// kin-openapi сообщает о лишнем поле только текстом причины, имя поля — в кавычках.
+// kin-openapi сообщает о лишнем поле только текстом причины, имя поля — в кавычках
+// (Reason = fmt.Sprintf("property %q is unsupported", k)). Отдельного поля с именем
+// у SchemaError нет и в v0.153.0, поэтому регулярка остаётся; если текст изменится
+// при обновлении, упадут тесты на unknown_field (validator_test.go и др.).
 var unsupportedProperty = regexp.MustCompile(`^property (".*") is unsupported$`)
 
 func schemaFieldError(e *openapi3.SchemaError, param string) problem.FieldError {
@@ -247,6 +285,9 @@ func schemaFieldError(e *openapi3.SchemaError, param string) problem.FieldError 
 		code, msg = "too_few_items", "Слишком мало элементов."
 	case "pattern", "format":
 		code, msg = "invalid_format", "Неверный формат."
+		if errors.Is(e.Origin, errEmailUnsupported) {
+			code, msg = "email_unsupported", "Адреса с не латинскими буквами не поддерживаются."
+		}
 	case "properties":
 		if m := unsupportedProperty.FindStringSubmatch(e.Reason); m != nil {
 			if name, err := strconv.Unquote(m[1]); err == nil {

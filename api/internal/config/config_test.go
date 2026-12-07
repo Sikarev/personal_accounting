@@ -3,7 +3,10 @@ package config
 import (
 	"net/netip"
 	"reflect"
+	"strings"
 	"testing"
+
+	"personal-accounting/api/internal/mail"
 )
 
 func TestParsePrefixes(t *testing.T) {
@@ -40,6 +43,7 @@ func TestCookieSecureDefault(t *testing.T) {
 		{EnvDevelopment, "true", true, false},
 		{EnvDevelopment, "maybe", false, true},
 	} {
+		setProductionMail(t)
 		t.Setenv("APP_ENV", c.env)
 		t.Setenv("COOKIE_SECURE", c.secure)
 		t.Setenv("TRUSTED_PROXIES", "")
@@ -67,6 +71,7 @@ func TestAppBaseURL(t *testing.T) {
 		{EnvDevelopment, "ftp://app.example.com", "", true},
 		{EnvDevelopment, "https://app.example.com/?x=1", "", true},
 	} {
+		setProductionMail(t)
 		t.Setenv("APP_ENV", c.env)
 		t.Setenv("APP_BASE_URL", c.url)
 		t.Setenv("COOKIE_SECURE", "")
@@ -81,16 +86,35 @@ func TestAppBaseURL(t *testing.T) {
 	}
 }
 
-func TestMailDefaults(t *testing.T) {
-	for _, k := range []string{"APP_ENV", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "MAIL_FROM", "APP_BASE_URL", "COOKIE_SECURE", "TRUSTED_PROXIES"} {
+// mailEnv — переменные почты; тесты очищают их, чтобы окружение
+// разработчика (например, SMTP_TLS в оболочке) не влияло на результат.
+var mailEnv = []string{"APP_ENV", "SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD",
+	"SMTP_TLS", "SMTP_EHLO_NAME", "MAIL_FROM", "APP_BASE_URL", "COOKIE_SECURE", "TRUSTED_PROXIES"}
+
+func clearMailEnv(t *testing.T) {
+	t.Helper()
+	for _, k := range mailEnv {
 		t.Setenv(k, "")
 	}
+}
+
+// setProductionMail задаёт обязательные в production настройки почты,
+// чтобы тесты других переменных не упирались в их отсутствие.
+func setProductionMail(t *testing.T) {
+	t.Helper()
+	clearMailEnv(t)
+	t.Setenv("SMTP_HOST", "smtp.example.com")
+	t.Setenv("MAIL_FROM", "no-reply@example.com")
+}
+
+func TestMailDefaults(t *testing.T) {
+	clearMailEnv(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Умолчания — под Mailpit из docker-compose.yml.
-	if cfg.SMTP != (SMTP{Host: "localhost", Port: "1025"}) {
+	// Умолчания — под Mailpit из docker-compose.yml: открытый канал, порт 1025.
+	if cfg.SMTP != (SMTP{Host: "localhost", Port: "1025", TLS: mail.TLSNone, EHLOName: "localhost"}) {
 		t.Fatalf("SMTP: %+v", cfg.SMTP)
 	}
 	if cfg.MailFrom.Name != "Домашняя бухгалтерия" || cfg.MailFrom.Address != "no-reply@localhost" {
@@ -100,6 +124,100 @@ func TestMailDefaults(t *testing.T) {
 	t.Setenv("MAIL_FROM", "not an address")
 	if _, err := Load(); err == nil {
 		t.Fatal("неверный MAIL_FROM принят")
+	}
+	t.Setenv("MAIL_FROM", "почта@example.com")
+	if _, err := Load(); err == nil {
+		t.Fatal("MAIL_FROM с кириллицей принят")
+	}
+}
+
+func TestMailProduction(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		env     map[string]string
+		want    SMTP   // проверяется, если ошибки нет
+		wantErr string // часть текста ошибки
+	}{
+		{"без SMTP_HOST", map[string]string{"SMTP_HOST": ""}, SMTP{}, "SMTP_HOST обязателен"},
+		{"без MAIL_FROM", map[string]string{"MAIL_FROM": ""}, SMTP{}, "MAIL_FROM обязателен"},
+		{"открытый канал", map[string]string{"SMTP_TLS": "none"}, SMTP{}, "SMTP_TLS=none запрещён"},
+		{"неизвестный режим", map[string]string{"SMTP_TLS": "ssl"}, SMTP{}, "SMTP_TLS"},
+		{"умолчания: STARTTLS на 587, EHLO — хост APP_BASE_URL", nil,
+			SMTP{Host: "smtp.example.com", Port: "587", TLS: mail.TLSStartTLS, EHLOName: "app.example.com"}, ""},
+		{"неявный TLS на 465", map[string]string{"SMTP_TLS": "TLS", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p"},
+			SMTP{Host: "smtp.example.com", Port: "465", Username: "u", Password: "p", TLS: mail.TLSImplicit, EHLOName: "app.example.com"}, ""},
+		{"свои порт и имя EHLO", map[string]string{"SMTP_PORT": "2525", "SMTP_EHLO_NAME": "mail.example.com"},
+			SMTP{Host: "smtp.example.com", Port: "2525", TLS: mail.TLSStartTLS, EHLOName: "mail.example.com"}, ""},
+		{"имя EHLO с пробелом", map[string]string{"SMTP_EHLO_NAME": "mail example"}, SMTP{}, "SMTP_EHLO_NAME"},
+		// Кириллический домен — в punycode, а не ошибка запуска.
+		{"EHLO из домена .рф", map[string]string{"APP_BASE_URL": "https://Бухгалтерия.рф"},
+			SMTP{Host: "smtp.example.com", Port: "587", TLS: mail.TLSStartTLS, EHLOName: "xn--80abgjpq0bofu1j.xn--p1ai"}, ""},
+		// Подчёркивание в имени хоста для EHLO недопустимо: ошибка говорит,
+		// откуда имя, и предлагает SMTP_EHLO_NAME.
+		{"EHLO из хоста с подчёркиванием", map[string]string{"APP_BASE_URL": "https://my_app.example.com"}, SMTP{}, "взято из хоста APP_BASE_URL"},
+		{"хост с подчёркиванием и свой SMTP_EHLO_NAME", map[string]string{"APP_BASE_URL": "https://my_app.example.com", "SMTP_EHLO_NAME": "mail.example.com"},
+			SMTP{Host: "smtp.example.com", Port: "587", TLS: mail.TLSStartTLS, EHLOName: "mail.example.com"}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setProductionMail(t)
+			t.Setenv("APP_ENV", EnvProduction)
+			t.Setenv("APP_BASE_URL", "https://app.example.com")
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Fatalf("ошибка %v, ожидалось %q", err, c.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.SMTP != c.want {
+				t.Fatalf("SMTP: %+v", cfg.SMTP)
+			}
+		})
+	}
+}
+
+func TestMailDevelopment(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		env     map[string]string
+		want    SMTP
+		wantErr string
+	}{
+		{"настоящий сервер с STARTTLS", map[string]string{"SMTP_HOST": "smtp.example.com", "SMTP_TLS": "starttls", "SMTP_USERNAME": "u"},
+			SMTP{Host: "smtp.example.com", Port: "587", Username: "u", TLS: mail.TLSStartTLS, EHLOName: "localhost"}, ""},
+		// Пароль не уходит открытым текстом и в разработке: ошибка запуска, а не
+		// отказ net/smtp при первой отправке.
+		{"логин без TLS", map[string]string{"SMTP_HOST": "smtp.example.com", "SMTP_USERNAME": "u"}, SMTP{}, "SMTP_USERNAME задан при SMTP_TLS=none"},
+		{"EHLO для IP в APP_BASE_URL — адресный литерал", map[string]string{"APP_BASE_URL": "http://192.168.1.5:5173"},
+			SMTP{Host: "localhost", Port: "1025", TLS: mail.TLSNone, EHLOName: "[192.168.1.5]"}, ""},
+		{"EHLO для IPv6", map[string]string{"APP_BASE_URL": "http://[::1]:5173"},
+			SMTP{Host: "localhost", Port: "1025", TLS: mail.TLSNone, EHLOName: "[IPv6:::1]"}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clearMailEnv(t)
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Fatalf("ошибка %v, ожидалось %q", err, c.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.SMTP != c.want {
+				t.Fatalf("SMTP: %+v", cfg.SMTP)
+			}
+		})
 	}
 }
 

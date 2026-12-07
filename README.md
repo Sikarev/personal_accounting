@@ -39,7 +39,7 @@ docker-compose.yml  Postgres и Mailpit для разработки
 
 ## Требования
 
-- Go 1.26+
+- Go 1.21+ с `GOTOOLCHAIN=auto` (по умолчанию): нужная версия — `go 1.26.11` в `api/go.mod` — скачается сама при первой команде в `api/`. Проверка: `go version` в `api/`
 - Node.js 22+, pnpm 12+ (`corepack enable` установит нужную версию из `package.json`)
 - Docker Desktop
 
@@ -123,9 +123,12 @@ cd web && pnpm dev --host   # Vite покажет адрес Network: http://192
 | `TRUSTED_PROXIES` | пусто | CIDR или IP обратных прокси через запятую; только им API верит в `X-Forwarded-For` |
 | `CSRF_TRUSTED_ORIGINS` | пусто | origin через запятую, с которых разрешены запросы, меняющие данные (нужен, только если фронт на другом origin) |
 | `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email?token=…`) и ссылки-приглашения в семью (`/invite?token=…`) |
-| `SMTP_HOST`, `SMTP_PORT` | `localhost`, `1025` (Mailpit) | SMTP-сервер для писем; STARTTLS включается, если сервер его предлагает |
-| `SMTP_USERNAME`, `SMTP_PASSWORD` | пусто | логин SMTP; пустой — без входа. С логином нужен TLS (STARTTLS): по открытому соединению `net/smtp` пароль не передаст (кроме localhost) |
-| `MAIL_FROM` | `Домашняя бухгалтерия <no-reply@localhost>` | отправитель писем |
+| `SMTP_HOST` | `localhost` (Mailpit); в production **обязателен** | SMTP-сервер для писем |
+| `SMTP_TLS` | `none` в development, `starttls` в production | шифрование: `starttls` — обязательный STARTTLS (сервер без него — ошибка отправки, а не открытый канал), `tls` — TLS сразу (неявный, порт 465), `none` — без шифрования, только для Mailpit; в production `none` — ошибка запуска |
+| `SMTP_PORT` | по `SMTP_TLS`: `587` (`starttls`), `465` (`tls`), `1025` (`none`, Mailpit) | порт SMTP-сервера |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | пусто | логин SMTP; пустой — без входа. Логин при `SMTP_TLS=none` — ошибка запуска: пароль ушёл бы открытым текстом |
+| `SMTP_EHLO_NAME` | хост из `APP_BASE_URL` (кириллический домен — в punycode, IP — литералом `[192.168.1.5]`) | имя, которым API представляется в EHLO; `localhost` часть серверов отвергает |
+| `MAIL_FROM` | `Домашняя бухгалтерия <no-reply@localhost>`; в production **обязателен** | отправитель писем; адрес — только ASCII, на домене, для которого у почтового сервиса настроены SPF и DKIM |
 | `RATES_SYNC` | `true` | фоновая загрузка курсов ЦБ РФ в процессе API (при старте и раз в 3 часа); `false` — для работы без сети. На `cmd/rates` не влияет |
 | `CBR_BASE_URL` | `https://www.cbr.ru/scripts` | адрес XML-сервиса ЦБ РФ; менять только для проверки с заглушкой |
 | `TEST_DATABASE_URL` | Postgres из `docker-compose.yml` | сервер для временных БД тестов |

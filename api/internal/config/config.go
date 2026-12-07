@@ -4,12 +4,17 @@ package config
 import (
 	"errors"
 	"fmt"
-	"net/mail"
+	netmail "net/mail"
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/net/idna"
+
+	"personal-accounting/api/internal/mail"
 )
 
 // Окружения, в которых может работать приложение (переменная APP_ENV).
@@ -45,7 +50,7 @@ type Config struct {
 	SMTP SMTP
 	// MailFrom — отправитель писем (MAIL_FROM), например
 	// "Домашняя бухгалтерия <no-reply@example.com>".
-	MailFrom mail.Address
+	MailFrom netmail.Address
 
 	// RatesSync — фоновая загрузка курсов ЦБ РФ в процессе API (RATES_SYNC,
 	// по умолчанию включена). Выключают для работы без сети.
@@ -55,13 +60,26 @@ type Config struct {
 	CBRBaseURL string
 }
 
-// SMTP — настройки SMTP-сервера (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD).
-// Пустой Username — без входа (Mailpit входа не требует).
+// SMTP — настройки SMTP-сервера (SMTP_HOST, SMTP_PORT, SMTP_USERNAME,
+// SMTP_PASSWORD, SMTP_TLS, SMTP_EHLO_NAME). Пустой Username — без входа
+// (Mailpit входа не требует).
 type SMTP struct {
 	Host     string
 	Port     string
 	Username string
 	Password string
+	// TLS — режим шифрования (SMTP_TLS: starttls, tls или none).
+	TLS mail.TLSMode
+	// EHLOName — имя, которым API представляется серверу в EHLO.
+	EHLOName string
+}
+
+// defaultSMTPPort — порт по умолчанию для режима TLS: стандартные порты
+// отправки почты (RFC 8314) и порт Mailpit для открытого канала.
+var defaultSMTPPort = map[mail.TLSMode]string{
+	mail.TLSStartTLS: "587",
+	mail.TLSImplicit: "465",
+	mail.TLSNone:     "1025",
 }
 
 const (
@@ -95,18 +113,6 @@ func Load() (Config, error) {
 	}
 	cfg.TrustedProxies = proxies
 
-	cfg.SMTP = SMTP{
-		Host:     getEnv("SMTP_HOST", "localhost"),
-		Port:     getEnv("SMTP_PORT", "1025"),
-		Username: os.Getenv("SMTP_USERNAME"),
-		Password: os.Getenv("SMTP_PASSWORD"),
-	}
-	from, err := mail.ParseAddress(getEnv("MAIL_FROM", "Домашняя бухгалтерия <no-reply@localhost>"))
-	if err != nil {
-		return Config{}, fmt.Errorf("MAIL_FROM: %w", err)
-	}
-	cfg.MailFrom = *from
-
 	baseURL := os.Getenv("APP_BASE_URL")
 	if baseURL == "" {
 		if cfg.IsProduction() {
@@ -117,6 +123,26 @@ func Load() (Config, error) {
 	if cfg.AppBaseURL, err = parseBaseURL(baseURL); err != nil {
 		return Config{}, fmt.Errorf("APP_BASE_URL: %w", err)
 	}
+
+	if cfg.SMTP, err = loadSMTP(cfg.IsProduction(), cfg.AppBaseURL); err != nil {
+		return Config{}, err
+	}
+	fromValue := os.Getenv("MAIL_FROM")
+	if fromValue == "" {
+		if cfg.IsProduction() {
+			return Config{}, errors.New("MAIL_FROM обязателен в production: адрес на домене, для которого у почтового сервиса настроены SPF и DKIM")
+		}
+		fromValue = "Домашняя бухгалтерия <no-reply@localhost>"
+	}
+	from, err := netmail.ParseAddress(fromValue)
+	if err != nil {
+		return Config{}, fmt.Errorf("MAIL_FROM: %w", err)
+	}
+	if !mail.IsASCII(from.Address) {
+		// Без SMTPUTF8 такой адрес не уйдёт в MAIL FROM (см. mail.SMTP).
+		return Config{}, fmt.Errorf("MAIL_FROM: адрес %q с не-ASCII символами не поддерживается", from.Address)
+	}
+	cfg.MailFrom = *from
 
 	cfg.RatesSync = true
 	if v := os.Getenv("RATES_SYNC"); v != "" {
@@ -130,6 +156,89 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("CBR_BASE_URL: %w", err)
 	}
 	return cfg, nil
+}
+
+// loadSMTP читает настройки SMTP. Умолчание режима TLS зависит только от
+// окружения, как у COOKIE_SECURE: в development — открытый канал к Mailpit,
+// в production — STARTTLS; открытый канал в production запрещён.
+func loadSMTP(production bool, appBaseURL string) (SMTP, error) {
+	s := SMTP{
+		Host:     os.Getenv("SMTP_HOST"),
+		Username: os.Getenv("SMTP_USERNAME"),
+		Password: os.Getenv("SMTP_PASSWORD"),
+	}
+	if s.Host == "" {
+		if production {
+			return SMTP{}, errors.New("SMTP_HOST обязателен в production: без него письма подтверждения и сброса пароля не уйдут")
+		}
+		s.Host = "localhost"
+	}
+
+	s.TLS = mail.TLSMode(strings.ToLower(os.Getenv("SMTP_TLS")))
+	if s.TLS == "" {
+		s.TLS = mail.TLSNone
+		if production {
+			s.TLS = mail.TLSStartTLS
+		}
+	}
+	if _, ok := defaultSMTPPort[s.TLS]; !ok {
+		return SMTP{}, fmt.Errorf("SMTP_TLS: ожидается starttls, tls или none, получено %q", s.TLS)
+	}
+	if production && s.TLS == mail.TLSNone {
+		return SMTP{}, errors.New("SMTP_TLS=none запрещён в production: пароль SMTP и ссылки из писем ушли бы открытым текстом; укажите starttls (порт 587) или tls (порт 465)")
+	}
+	if s.TLS == mail.TLSNone && s.Username != "" {
+		// net/smtp сам не отдаст пароль по открытому каналу, кроме localhost;
+		// но и на localhost это ошибка настройки, а не то, что задумано.
+		return SMTP{}, errors.New("SMTP_USERNAME задан при SMTP_TLS=none: пароль ушёл бы открытым текстом; укажите SMTP_TLS=starttls или tls")
+	}
+	s.Port = getEnv("SMTP_PORT", defaultSMTPPort[s.TLS])
+
+	// EHLO — имя хоста API. По умолчанию — хост APP_BASE_URL: в production
+	// он обязателен и это реальное имя сервиса; «localhost», который шлёт
+	// net/smtp, часть серверов считает признаком спама или отвергает.
+	s.EHLOName = os.Getenv("SMTP_EHLO_NAME")
+	if s.EHLOName != "" {
+		if !validEHLOName.MatchString(s.EHLOName) {
+			return SMTP{}, fmt.Errorf("SMTP_EHLO_NAME: ожидается имя хоста вида app.example.com, получено %q", s.EHLOName)
+		}
+		return s, nil
+	}
+	u, err := url.Parse(appBaseURL)
+	if err != nil {
+		return SMTP{}, fmt.Errorf("APP_BASE_URL: %w", err)
+	}
+	host := u.Hostname()
+	// Кириллический домен («бухгалтерия.рф») в EHLO — только в punycode
+	// (xn--…): команды SMTP без SMTPUTF8 — ASCII. idna.Lookup — профиль для
+	// поиска имён в DNS, как у браузера; IP-адрес он не трогает.
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		host = ascii
+	}
+	s.EHLOName = ehloName(host)
+	if !validEHLOName.MatchString(s.EHLOName) {
+		// Пользователь SMTP_EHLO_NAME не задавал — ошибка должна сказать,
+		// откуда взялось имя и как это исправить.
+		return SMTP{}, fmt.Errorf("имя для EHLO взято из хоста APP_BASE_URL (%q) и не подходит для SMTP; задайте SMTP_EHLO_NAME, например mail.example.com", u.Hostname())
+	}
+	return s, nil
+}
+
+// validEHLOName — доменное имя или адресный литерал в квадратных скобках
+// (RFC 5321, 4.1.3): только ASCII, без пробелов и переводов строки.
+var validEHLOName = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*|\[[0-9A-Za-z:.]+\])$`)
+
+// ehloName — имя для EHLO из хоста адреса. IP-адрес по RFC 5321 передаётся
+// литералом: «[192.168.1.5]», «[IPv6:::1]».
+func ehloName(host string) string {
+	a, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	if a.Is4() || a.Is4In6() {
+		return "[" + a.Unmap().String() + "]"
+	}
+	return "[IPv6:" + a.String() + "]"
 }
 
 // parseBaseURL проверяет, что s — абсолютный http(s)-адрес без query и fragment,

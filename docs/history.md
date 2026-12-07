@@ -16,6 +16,8 @@
 | 35 | ~~`AuthForm` и `submitErrorState` вне экранов входа~~ — перенесены в `shared` (`refactor/web-shared-form`) | ✅ |
 | 36 | ~~`CategoryPicker` в `ResponsiveSheet` по высоте содержимого зацикливает позиционирование выпадающего списка (ResizeObserver loop) — окно слияния открыто на всю высоту. Быстрому вводу — тоже на всю высоту или проверить~~ — закрыт `feat/web-quick-add` (окно на всю высоту на mobile, e2e ловит `ResizeObserver loop`) | ✅ |
 | 37 | ~~Когда `CategoryPicker` попадёт в оболочку (быстрый ввод), его вес вернётся в первую загрузку — окно быстрого ввода грузить лениво~~ — закрыт `feat/web-quick-add` (окно — ленивый чанк, загрузка в простое; первая загрузка 189,8 КБ) | ✅ |
+| 21 | ~~SMTP для production: STARTTLS только если сервер предлагает (нет режима «только TLS» и неявного TLS :465), EHLO отправляется как `localhost`, `SMTP_HOST` и `MAIL_FROM` в production не обязательны (умолчание `no-reply@localhost`)~~ — закрыт `feat/api-smtp-production` (`SMTP_TLS`: `starttls`/`tls`/`none`, `none` запрещён в production; EHLO из хоста `APP_BASE_URL` в punycode или `SMTP_EHLO_NAME`; `SMTP_HOST`, `MAIL_FROM` обязательны в production); через настоящего провайдера не проверено | ✅ |
+| 22 | ~~Кириллические адреса (нужен SMTPUTF8) не поддерживаются при отправке: регистрация их пропускает, письма не уйдут~~ — закрыт `feat/api-smtp-production` без SMTPUTF8: адрес с не латинскими буквами — 422 `email_unsupported`, прочие не-ASCII символы — `invalid_format` | ✅ |
 
 ## Этапы 0–4
 

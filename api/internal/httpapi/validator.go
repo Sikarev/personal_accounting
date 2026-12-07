@@ -36,12 +36,18 @@ func init() {
 		if hasControlChars(s) {
 			return errors.New("invalid email")
 		}
-		// Похоже на адрес, но с не-ASCII символами («иван@почта.рф»): свой код
-		// нарушения, чтобы клиент сказал не «проверьте формат», а «такие адреса
-		// не поддерживаются». Проверка до net/mail: его правила для UTF-8
+		// Похоже на адрес, но с не латинскими буквами («иван@почта.рф»): свой
+		// код нарушения, чтобы клиент сказал не «проверьте формат», а «такие
+		// адреса не поддерживаются». Проверка до net/mail: его правила для UTF-8
 		// не должны решать, какой из двух кодов увидит пользователь.
-		if validEmail.MatchString(s) && !mail.IsASCII(s) {
-			return errEmailUnsupported
+		// Остальные не-ASCII символы (неразрывный пробел, пробел нулевой
+		// ширины, «№») — ошибка формата: net/mail часть из них пропускает,
+		// а письмо на такой адрес всё равно не ушло бы.
+		if !mail.IsASCII(s) {
+			if validEmail.MatchString(s) && nonASCIIOnlyLetters(s) {
+				return errEmailUnsupported
+			}
+			return errors.New("invalid email")
 		}
 		if !isValidEmail(s) {
 			return errors.New("invalid email")
@@ -78,8 +84,18 @@ func hasControlChars(s string) bool {
 // проверять незачем: существование адреса подтвердит письмо.
 var validEmail = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
-// errEmailUnsupported — адрес с не-ASCII символами (кириллица в имени или
-// домене). Письма отправляются без расширения SMTPUTF8 (оно зависит от
+// nonASCIIOnlyLetters сообщает, что все не-ASCII символы строки — буквы
+// (или диакритические знаки: «é» бывает записана как «e» + U+0301).
+// Неразрывный пробел, пробел нулевой ширины и прочие знаки — ошибка формата,
+// а не «русские буквы»: текст про раскладку там сбивал бы с толку.
+func nonASCIIOnlyLetters(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool {
+		return r > unicode.MaxASCII && !unicode.IsLetter(r) && !unicode.Is(unicode.Mark, r)
+	})
+}
+
+// errEmailUnsupported — адрес с не латинскими буквами (кириллица в имени или
+// домене, «josé»). Письма отправляются без расширения SMTPUTF8 (оно зависит от
 // провайдера), и на такой адрес они не уйдут. В ответе — код email_unsupported.
 var errEmailUnsupported = errors.New("email with non-ASCII characters is not supported")
 
@@ -265,7 +281,7 @@ func schemaFieldError(e *openapi3.SchemaError, param string) problem.FieldError 
 	case "pattern", "format":
 		code, msg = "invalid_format", "Неверный формат."
 		if errors.Is(e.Origin, errEmailUnsupported) {
-			code, msg = "email_unsupported", "Адреса с не-латинскими буквами не поддерживаются."
+			code, msg = "email_unsupported", "Адреса с не латинскими буквами не поддерживаются."
 		}
 	case "properties":
 		if m := unsupportedProperty.FindStringSubmatch(e.Reason); m != nil {

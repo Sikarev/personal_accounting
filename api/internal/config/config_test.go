@@ -149,6 +149,14 @@ func TestMailProduction(t *testing.T) {
 		{"свои порт и имя EHLO", map[string]string{"SMTP_PORT": "2525", "SMTP_EHLO_NAME": "mail.example.com"},
 			SMTP{Host: "smtp.example.com", Port: "2525", TLS: mail.TLSStartTLS, EHLOName: "mail.example.com"}, ""},
 		{"имя EHLO с пробелом", map[string]string{"SMTP_EHLO_NAME": "mail example"}, SMTP{}, "SMTP_EHLO_NAME"},
+		// Кириллический домен — в punycode, а не ошибка запуска.
+		{"EHLO из домена .рф", map[string]string{"APP_BASE_URL": "https://Бухгалтерия.рф"},
+			SMTP{Host: "smtp.example.com", Port: "587", TLS: mail.TLSStartTLS, EHLOName: "xn--80abgjpq0bofu1j.xn--p1ai"}, ""},
+		// Подчёркивание в имени хоста для EHLO недопустимо: ошибка говорит,
+		// откуда имя, и предлагает SMTP_EHLO_NAME.
+		{"EHLO из хоста с подчёркиванием", map[string]string{"APP_BASE_URL": "https://my_app.example.com"}, SMTP{}, "взято из хоста APP_BASE_URL"},
+		{"хост с подчёркиванием и свой SMTP_EHLO_NAME", map[string]string{"APP_BASE_URL": "https://my_app.example.com", "SMTP_EHLO_NAME": "mail.example.com"},
+			SMTP{Host: "smtp.example.com", Port: "587", TLS: mail.TLSStartTLS, EHLOName: "mail.example.com"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setProductionMail(t)

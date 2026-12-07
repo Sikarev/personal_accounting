@@ -127,7 +127,7 @@ cd web && pnpm dev --host   # Vite покажет адрес Network: http://192
 | `SMTP_TLS` | `none` в development, `starttls` в production | шифрование: `starttls` — обязательный STARTTLS (сервер без него — ошибка отправки, а не открытый канал), `tls` — TLS сразу (неявный, порт 465), `none` — без шифрования, только для Mailpit; в production `none` — ошибка запуска |
 | `SMTP_PORT` | по `SMTP_TLS`: `587` (`starttls`), `465` (`tls`), `1025` (`none`, Mailpit) | порт SMTP-сервера |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | пусто | логин SMTP; пустой — без входа. Логин при `SMTP_TLS=none` — ошибка запуска: пароль ушёл бы открытым текстом |
-| `SMTP_EHLO_NAME` | хост из `APP_BASE_URL` (IP — литералом `[192.168.1.5]`) | имя, которым API представляется в EHLO; `localhost` часть серверов отвергает |
+| `SMTP_EHLO_NAME` | хост из `APP_BASE_URL` (кириллический домен — в punycode, IP — литералом `[192.168.1.5]`) | имя, которым API представляется в EHLO; `localhost` часть серверов отвергает |
 | `MAIL_FROM` | `Домашняя бухгалтерия <no-reply@localhost>`; в production **обязателен** | отправитель писем; адрес — только ASCII, на домене, для которого у почтового сервиса настроены SPF и DKIM |
 | `RATES_SYNC` | `true` | фоновая загрузка курсов ЦБ РФ в процессе API (при старте и раз в 3 часа); `false` — для работы без сети. На `cmd/rates` не влияет |
 | `CBR_BASE_URL` | `https://www.cbr.ru/scripts` | адрес XML-сервиса ЦБ РФ; менять только для проверки с заглушкой |

@@ -868,8 +868,8 @@ func TestSanitizeUserAgent(t *testing.T) {
 	}
 }
 
-// Адрес с не-ASCII символами (кириллица в имени или домене, в т. ч. одна
-// русская буква из-за раскладки) — 422 email_unsupported у поля email на всех
+// Адрес с не латинскими буквами (кириллица в имени или домене, в т. ч. одна
+// русская буква из-за раскладки, «josé») — 422 email_unsupported у поля email на всех
 // операциях, где вводят адрес (техдолг №22): письма на него не уйдут без
 // SMTPUTF8. Отказ — по самой строке (валидатор контракта, до обработчика),
 // поэтому при входе и сбросе пароля факт регистрации не раскрывается.
@@ -884,6 +884,7 @@ func TestNonASCIIEmailRejected(t *testing.T) {
 		"ivаn@example.com", // «а» — кириллическая
 		"  Иван@Example.com ",
 		"josé@example.com",
+		"jose\u0301@example.com", // «é» из «e» и комбинируемого ударения
 	} {
 		for _, c := range []struct {
 			name, path, body string
@@ -903,12 +904,24 @@ func TestNonASCIIEmailRejected(t *testing.T) {
 		}
 	}
 
-	// Не адрес вовсе — по-прежнему invalid_format, а не email_unsupported.
-	body := decodeProblem(t, e.send(http.MethodPost, "/api/v1/auth/register", registerBody("иван", testPassword)),
-		http.StatusUnprocessableEntity, "validation_failed")
-	if got := fieldErrors(t, body); !reflect.DeepEqual(got, []string{"email:invalid_format"}) {
-		t.Fatalf("errors = %v", got)
+	// Не адрес вовсе, а также не-ASCII символы, которые не буквы (неразрывный
+	// пробел, пробел нулевой ширины, знаки), — invalid_format: текст про
+	// русские буквы и раскладку тут сбил бы с толку.
+	for _, addr := range []string{
+		"иван",
+		"ivan\u00a0@example.com",
+		"iv\u200ban@example.com",
+		"ivan@example.com\u200b",
+		"ivan№1@example.com",
+		"иван\u00a0@example.com", // буква и неразрывный пробел — формат
+	} {
+		body := decodeProblem(t, e.send(http.MethodPost, "/api/v1/auth/register", registerBody(addr, testPassword)),
+			http.StatusUnprocessableEntity, "validation_failed")
+		if got := fieldErrors(t, body); !reflect.DeepEqual(got, []string{"email:invalid_format"}) {
+			t.Fatalf("%q: errors = %v", addr, got)
+		}
 	}
+	var body map[string]any
 	// Вместе с ошибками других полей — все сразу, форма подсветит каждое.
 	body = decodeProblem(t, e.send(http.MethodPost, "/api/v1/auth/register", registerBody("иван@example.com", "short")),
 		http.StatusUnprocessableEntity, "validation_failed")

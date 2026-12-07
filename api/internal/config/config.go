@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/net/idna"
+
 	"personal-accounting/api/internal/mail"
 )
 
@@ -196,15 +198,28 @@ func loadSMTP(production bool, appBaseURL string) (SMTP, error) {
 	// он обязателен и это реальное имя сервиса; «localhost», который шлёт
 	// net/smtp, часть серверов считает признаком спама или отвергает.
 	s.EHLOName = os.Getenv("SMTP_EHLO_NAME")
-	if s.EHLOName == "" {
-		u, err := url.Parse(appBaseURL)
-		if err != nil {
-			return SMTP{}, fmt.Errorf("APP_BASE_URL: %w", err)
+	if s.EHLOName != "" {
+		if !validEHLOName.MatchString(s.EHLOName) {
+			return SMTP{}, fmt.Errorf("SMTP_EHLO_NAME: ожидается имя хоста вида app.example.com, получено %q", s.EHLOName)
 		}
-		s.EHLOName = ehloName(u.Hostname())
+		return s, nil
 	}
+	u, err := url.Parse(appBaseURL)
+	if err != nil {
+		return SMTP{}, fmt.Errorf("APP_BASE_URL: %w", err)
+	}
+	host := u.Hostname()
+	// Кириллический домен («бухгалтерия.рф») в EHLO — только в punycode
+	// (xn--…): команды SMTP без SMTPUTF8 — ASCII. idna.Lookup — профиль для
+	// поиска имён в DNS, как у браузера; IP-адрес он не трогает.
+	if ascii, err := idna.Lookup.ToASCII(host); err == nil {
+		host = ascii
+	}
+	s.EHLOName = ehloName(host)
 	if !validEHLOName.MatchString(s.EHLOName) {
-		return SMTP{}, fmt.Errorf("SMTP_EHLO_NAME: ожидается имя хоста вида app.example.com, получено %q", s.EHLOName)
+		// Пользователь SMTP_EHLO_NAME не задавал — ошибка должна сказать,
+		// откуда взялось имя и как это исправить.
+		return SMTP{}, fmt.Errorf("имя для EHLO взято из хоста APP_BASE_URL (%q) и не подходит для SMTP; задайте SMTP_EHLO_NAME, например mail.example.com", u.Hostname())
 	}
 	return s, nil
 }

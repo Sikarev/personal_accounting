@@ -23,8 +23,8 @@ export interface FieldError {
   /**
    * Машиночитаемый код нарушения (`required`, `invalid_format`, `too_long`, ...).
    * Коды бизнес-правил: `email_taken` — e-mail уже зарегистрирован;
-   * `email_unsupported` — адрес с не-ASCII символами (кириллица в имени
-   * или домене): письма на него не отправляются (нет SMTPUTF8);
+   * `email_unsupported` — адрес с не латинскими буквами (кириллица в имени
+   * или домене; прочие не-ASCII символы — `invalid_format`): письма на него не отправляются (нет SMTPUTF8);
    * `invalid_token` — токен из письма неверный, просрочен или уже использован;
    * категории: `invalid_parent`, `has_children`, `name_taken`, `invalid_target`
    * (см. описания операций категорий); операции: `invalid_account`,

@@ -4,9 +4,16 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"errors"
 	"io"
 	"log/slog"
+	"math/big"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -223,37 +230,87 @@ type failingMailer struct{}
 
 func (failingMailer) Send(context.Context, Message) error { return errors.New("connection refused") }
 
-// fakeSMTP — минимальный SMTP-сервер: принимает одно письмо и отдаёт его в канал.
-// Проверяет, что SMTP.Send говорит по протоколу и передаёт письмо целиком.
-func fakeSMTP(t *testing.T) (addr string, got <-chan string) {
+// fakeOptions — поведение тестового SMTP-сервера.
+type fakeOptions struct {
+	implicitTLS bool // TLS с первого байта (порт 465)
+	startTLS    bool // предлагать STARTTLS в ответе EHLO
+	auth        bool // предлагать AUTH PLAIN
+}
+
+// transcript — что сервер увидел за сеанс: команды по строке (данные письма
+// дописаны после DATA) и для каждой команды — шла ли она по TLS.
+type transcript struct {
+	lines []string
+	tls   []bool
+}
+
+func (tr transcript) String() string { return strings.Join(tr.lines, "\n") }
+
+// find — была ли команда с префиксом prefix и шла ли она по TLS.
+func (tr transcript) find(prefix string) (seen, overTLS bool) {
+	for i, l := range tr.lines {
+		if strings.HasPrefix(l, prefix) {
+			return true, tr.tls[i]
+		}
+	}
+	return false, false
+}
+
+// fakeSMTP — минимальный SMTP-сервер: принимает один сеанс и по его окончании
+// (QUIT или разрыв) отдаёт протокол в канал. Проверяет, что SMTP.Send говорит
+// по протоколу, передаёт письмо целиком и когда включает TLS.
+func fakeSMTP(t *testing.T, opts fakeOptions) (addr string, roots *x509.CertPool, got <-chan transcript) {
 	t.Helper()
+	cert, roots := testCertificate(t)
+	tlsCfg := &tls.Config{Certificates: []tls.Certificate{cert}}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	ch := make(chan string, 1)
+	ch := make(chan transcript, 1)
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		var tr transcript
+		defer func() { ch <- tr }()
+		isTLS := opts.implicitTLS
+		if isTLS {
+			conn = tls.Server(conn, tlsCfg)
+		}
+		defer func() { conn.Close() }()
 		tp := textproto.NewConn(conn)
 		_ = tp.PrintfLine("220 fake ESMTP")
-		var data strings.Builder
 		for {
 			line, err := tp.ReadLine()
 			if err != nil {
 				return
 			}
-			cmd := strings.ToUpper(strings.SplitN(line, " ", 2)[0])
-			switch cmd {
+			tr.lines = append(tr.lines, line)
+			tr.tls = append(tr.tls, isTLS)
+			switch strings.ToUpper(strings.SplitN(line, " ", 2)[0]) {
 			case "EHLO":
 				_ = tp.PrintfLine("250-fake")
+				if opts.startTLS && !isTLS {
+					_ = tp.PrintfLine("250-STARTTLS")
+				}
+				if opts.auth {
+					_ = tp.PrintfLine("250-AUTH PLAIN")
+				}
 				_ = tp.PrintfLine("250 8BITMIME")
+			case "STARTTLS":
+				_ = tp.PrintfLine("220 ready")
+				tc := tls.Server(conn, tlsCfg)
+				if err := tc.Handshake(); err != nil {
+					return
+				}
+				conn, isTLS = tc, true
+				tp = textproto.NewConn(conn)
+			case "AUTH":
+				_ = tp.PrintfLine("235 ok")
 			case "MAIL", "RCPT":
-				data.WriteString(line + "\n")
 				_ = tp.PrintfLine("250 ok")
 			case "DATA":
 				_ = tp.PrintfLine("354 go ahead")
@@ -261,33 +318,87 @@ func fakeSMTP(t *testing.T) (addr string, got <-chan string) {
 				if err != nil {
 					return
 				}
-				data.Write(b)
+				tr.lines = append(tr.lines, string(b))
+				tr.tls = append(tr.tls, isTLS)
 				_ = tp.PrintfLine("250 queued")
 			case "QUIT":
 				_ = tp.PrintfLine("221 bye")
-				ch <- data.String()
 				return
 			default:
 				_ = tp.PrintfLine("502 unknown")
 			}
 		}
 	}()
-	return ln.Addr().String(), ch
+	return ln.Addr().String(), roots, ch
+}
+
+// testCertificate — самоподписанный сертификат на 127.0.0.1 (как у
+// httptest.NewTLSServer) и пул доверенных корней, в котором он есть.
+func testCertificate(t *testing.T) (tls.Certificate, *x509.CertPool) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "fake smtp"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(leaf)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, roots
+}
+
+// sendTo запускает fakeSMTP и отправляет в него письмо; s — настройки без
+// адреса сервера. Возвращает ошибку Send и протокол сеанса.
+func sendTo(t *testing.T, opts fakeOptions, s SMTP, msg Message) (error, transcript) {
+	t.Helper()
+	addr, roots, got := fakeSMTP(t, opts)
+	s.Host, s.Port, _ = net.SplitHostPort(addr)
+	s.rootCAs = roots
+	if s.From.Address == "" {
+		s.From = testFrom
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := s.Send(ctx, msg)
+	select {
+	case tr := <-got:
+		return err, tr
+	case <-time.After(5 * time.Second):
+		t.Fatal("сервер не закончил сеанс")
+		return nil, transcript{}
+	}
 }
 
 func TestSMTPSend(t *testing.T) {
-	addr, got := fakeSMTP(t)
-	host, port, _ := net.SplitHostPort(addr)
-	s := SMTP{Host: host, Port: port, From: testFrom}
 	msg, _ := VerifyEmail(Letter{Name: "Иван", Email: "ivan@example.com", Link: "http://x/verify-email?token=t"})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := s.Send(ctx, msg); err != nil {
+	err, tr := sendTo(t, fakeOptions{}, SMTP{TLS: TLSNone, EHLOName: "app.example.com"}, msg)
+	if err != nil {
 		t.Fatal(err)
 	}
-	data := <-got
+	data := tr.String()
 	if !strings.Contains(data, "MAIL FROM:<no-reply@example.com>") || !strings.Contains(data, "RCPT TO:<ivan@example.com>") {
 		t.Fatalf("конверт: %s", data)
+	}
+	// EHLO — с именем хоста API, а не «localhost» по умолчанию net/smtp.
+	if tr.lines[0] != "EHLO app.example.com" {
+		t.Fatalf("приветствие: %q", tr.lines[0])
 	}
 	m, err := mail.ReadMessage(bufio.NewReader(strings.NewReader(data[strings.Index(data, "From:"):])))
 	if err != nil {
@@ -301,17 +412,122 @@ func TestSMTPSend(t *testing.T) {
 // Адрес в угловых скобках или с именем: в конверт и в To уходит только адрес.
 func TestSMTPSendUsesParsedRecipient(t *testing.T) {
 	for _, to := range []string{"<ivan@example.com>", "Иван <ivan@example.com>"} {
-		addr, got := fakeSMTP(t)
-		host, port, _ := net.SplitHostPort(addr)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		err := SMTP{Host: host, Port: port, From: testFrom}.Send(ctx, Message{To: to, Subject: "x", Text: "x", HTML: "x"})
-		cancel()
+		err, tr := sendTo(t, fakeOptions{}, SMTP{TLS: TLSNone}, Message{To: to, Subject: "x", Text: "x", HTML: "x"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		data := <-got
+		data := tr.String()
 		if !strings.Contains(data, "RCPT TO:<ivan@example.com>\n") || !strings.Contains(data, "\nTo: <ivan@example.com>\n") {
 			t.Fatalf("%s: %q", to, data)
+		}
+	}
+}
+
+var plainMsg = Message{To: "ivan@example.com", Subject: "x", Text: "x", HTML: "x"}
+
+// starttls: пароль и письмо — только после STARTTLS, сертификат проверяется,
+// EHLO повторяется по защищённому каналу с тем же именем.
+func TestSMTPSendStartTLS(t *testing.T) {
+	err, tr := sendTo(t, fakeOptions{startTLS: true, auth: true},
+		SMTP{TLS: TLSStartTLS, Username: "u", Password: "secret", EHLOName: "app.example.com"}, plainMsg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen, overTLS := tr.find("AUTH "); !seen || !overTLS {
+		t.Fatalf("AUTH: был %v, по TLS %v\n%s", seen, overTLS, tr)
+	}
+	if seen, overTLS := tr.find("MAIL FROM:"); !seen || !overTLS {
+		t.Fatalf("MAIL FROM: был %v, по TLS %v", seen, overTLS)
+	}
+	ehlos := 0
+	for _, l := range tr.lines {
+		if l == "EHLO app.example.com" {
+			ehlos++
+		}
+	}
+	if ehlos != 2 {
+		t.Fatalf("EHLO до и после STARTTLS: %d\n%s", ehlos, tr)
+	}
+}
+
+// starttls, а сервер (или посредник, вырезавший его из ответа) STARTTLS
+// не предлагает: ошибка, ни пароль, ни письмо не отправлены.
+func TestSMTPSendStartTLSRequired(t *testing.T) {
+	err, tr := sendTo(t, fakeOptions{auth: true},
+		SMTP{TLS: TLSStartTLS, Username: "u", Password: "secret"}, plainMsg)
+	if err == nil || !strings.Contains(err.Error(), "STARTTLS") {
+		t.Fatalf("Send: %v", err)
+	}
+	for _, cmd := range []string{"AUTH", "MAIL", "RCPT", "DATA"} {
+		if seen, _ := tr.find(cmd); seen {
+			t.Fatalf("%s отправлен без TLS:\n%s", cmd, tr)
+		}
+	}
+}
+
+// Сертификат, которому клиент не доверяет: STARTTLS не проходит, пароль не уходит.
+func TestSMTPSendStartTLSUntrustedCertificate(t *testing.T) {
+	addr, _, got := fakeSMTP(t, fakeOptions{startTLS: true, auth: true})
+	host, port, _ := net.SplitHostPort(addr)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// rootCAs не задан — системные корни, самоподписанного в них нет.
+	err := SMTP{Host: host, Port: port, From: testFrom, TLS: TLSStartTLS, Username: "u", Password: "secret"}.Send(ctx, plainMsg)
+	if err == nil {
+		t.Fatal("недоверенный сертификат принят")
+	}
+	if seen, _ := (<-got).find("AUTH"); seen {
+		t.Fatal("AUTH отправлен")
+	}
+}
+
+// Неявный TLS (порт 465): весь сеанс, включая вход, — по TLS.
+func TestSMTPSendImplicitTLS(t *testing.T) {
+	err, tr := sendTo(t, fakeOptions{implicitTLS: true, auth: true},
+		SMTP{TLS: TLSImplicit, Username: "u", Password: "secret", EHLOName: "app.example.com"}, plainMsg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.lines[0] != "EHLO app.example.com" || !tr.tls[0] {
+		t.Fatalf("приветствие: %q, TLS %v", tr.lines[0], tr.tls[0])
+	}
+	if seen, overTLS := tr.find("AUTH "); !seen || !overTLS {
+		t.Fatalf("AUTH: был %v, по TLS %v", seen, overTLS)
+	}
+	if !strings.Contains(tr.String(), "RCPT TO:<ivan@example.com>") {
+		t.Fatalf("письмо не дошло:\n%s", tr)
+	}
+}
+
+// none: STARTTLS не выполняется, даже если предложен (Mailpit с сертификатом
+// не сломает разработку), а с логином отправка отказывает до соединения.
+func TestSMTPSendNone(t *testing.T) {
+	err, tr := sendTo(t, fakeOptions{startTLS: true}, SMTP{TLS: TLSNone}, plainMsg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen, _ := tr.find("STARTTLS"); seen {
+		t.Fatal("STARTTLS в режиме none")
+	}
+
+	err = SMTP{Host: "127.0.0.1", Port: "1", From: testFrom, TLS: TLSNone, Username: "u", Password: "p"}.
+		Send(context.Background(), plainMsg)
+	if err == nil || !strings.Contains(err.Error(), "без TLS") {
+		t.Fatalf("вход без TLS: %v", err)
+	}
+	// Нулевое значение режима — ошибка, а не молчаливый открытый канал.
+	if err := (SMTP{Host: "127.0.0.1", Port: "1", From: testFrom}).Send(context.Background(), plainMsg); err == nil {
+		t.Fatal("пустой режим TLS принят")
+	}
+}
+
+// Адрес с не-ASCII символами без SMTPUTF8 не отправить — отказ до соединения.
+func TestSMTPSendRejectsNonASCIIAddress(t *testing.T) {
+	for _, to := range []string{"иван@example.com", "ivan@почта.рф"} {
+		err := SMTP{Host: "127.0.0.1", Port: "1", From: testFrom, TLS: TLSNone}.
+			Send(context.Background(), Message{To: to, Subject: "x"})
+		if !errors.Is(err, ErrUnsupportedAddress) {
+			t.Fatalf("%s: %v", to, err)
 		}
 	}
 }
@@ -334,7 +550,7 @@ func TestSMTPSendRespectsContext(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	err = SMTP{Host: host, Port: port, From: testFrom}.Send(ctx, Message{To: "a@example.com", Subject: "x"})
+	err = SMTP{Host: host, Port: port, From: testFrom, TLS: TLSNone}.Send(ctx, Message{To: "a@example.com", Subject: "x"})
 	if err == nil || time.Since(start) > 3*time.Second {
 		t.Fatalf("Send: %v за %v", err, time.Since(start))
 	}

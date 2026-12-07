@@ -34,6 +34,9 @@ func run(args []string) error {
 	if len(args) != 1 || args[0] != "sync" {
 		return fmt.Errorf("usage: rates sync")
 	}
+	if _, err := config.LoadDotEnv(); err != nil {
+		return err
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err

@@ -39,6 +39,9 @@ func run(args []string) error {
 		return goose.RunContext(context.Background(), command, nil, "migrations", rest...)
 	}
 
+	if _, err := config.LoadDotEnv(); err != nil {
+		return err
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err

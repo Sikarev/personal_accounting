@@ -72,19 +72,14 @@ export function loginPath(next?: string): string {
   return `${paths.login}?${new URLSearchParams({ next })}`
 }
 
-/** Экран приглашения в семью по ссылке (`/invite?token=…`, ссылку формирует API). */
-export function invitePath(token: string): string {
-  return `${paths.invite}?${new URLSearchParams({ token })}`
-}
-
 /**
- * Параметры входа и регистрации по приглашению: `invite` — токен для регистрации сразу
- * в семью, `next` — куда вернуться после входа (к приглашению). Оба в одном адресе, поэтому
- * переключатель «Вход / Регистрация» (он сохраняет параметры) токен не теряет.
+ * Параметры входа и регистрации по приглашению: `invite=1` — регистрация сразу в семью,
+ * `next` — куда вернуться после входа (к приглашению). Самого токена в адресе нет (техдолг
+ * №55): экран приглашения сохранил его в `sessionStorage` вкладки (`useLinkToken`), оттуда
+ * его берут и регистрация, и экран приглашения после входа. Переключатель «Вход /
+ * Регистрация» сохраняет параметры, поэтому режим приглашения не теряется.
  */
-export function inviteAuthSearch(token: string): string {
-  return `?${new URLSearchParams({ invite: token, next: invitePath(token) })}`
-}
+export const inviteAuthSearch = `?${new URLSearchParams({ invite: '1', next: paths.invite })}`
 
 export type NavItem = {
   to: string

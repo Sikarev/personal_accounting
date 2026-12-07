@@ -265,9 +265,11 @@ func (s *server) createEmailToken(ctx context.Context, q *dbgen.Queries, userID 
 	return token, nil
 }
 
-// emailLink — ссылка на страницу фронтенда с токеном.
+// emailLink — ссылка на страницу фронтенда с токеном во фрагменте (#token=…).
+// Фрагмент браузер не отправляет на сервер: токен не попадает в access-логи
+// прокси и в заголовок Referer. Страница читает его из адреса и сразу убирает.
 func (s *server) emailLink(path, token string) string {
-	return s.appBaseURL + path + "?token=" + url.QueryEscape(token)
+	return s.appBaseURL + path + "#token=" + url.QueryEscape(token)
 }
 
 // sendLetter отправляет письмо подтверждения e-mail в фоне. Ошибка сборки

@@ -10,7 +10,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import { inviteAuthSearch, paths } from '../../app/navigation'
 import { DownloadButtonIcon } from '../../features/export/DownloadButtonIcon'
@@ -29,6 +29,7 @@ import {
   type Me,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { forgetLinkToken, isInvalidTokenError, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, BusyButton, EmptyState, ResponsiveSheet } from '../../shared/ui'
 import { icons } from '../../theme'
@@ -44,8 +45,10 @@ function isInvalidToken(error: unknown): boolean {
 }
 
 /**
- * Экран ссылки-приглашения (`/invite?token=…`, requirements 5.3, решение Q1). Публичный:
- * его открывают и гость, и вошедший.
+ * Экран ссылки-приглашения (`/invite#token=…`, requirements 5.3, решение Q1). Публичный:
+ * его открывают и гость, и вошедший. Токен сразу убирается из адреса и хранится во вкладке
+ * (`useLinkToken`): ни на этом экране, ни на входе и регистрации по приглашению его в адресе
+ * нет (техдолг №55), а после входа экран берёт его из того же хранилища.
  *
  * Сначала `POST /invites/preview` — в какую семью и кто пригласил (токен в теле, а не
  * в адресе запроса: так он не попадает в логи прокси). Дальше:
@@ -53,14 +56,19 @@ function isInvalidToken(error: unknown): boolean {
  *   обратно сюда);
  * - вошедший — «Вступить в семью» (`POST /invites/accept`), с подтверждением, если в его
  *   нынешней семье есть данные.
- * После вступления — главная с заменой записи истории: одноразовый токен уходит из адреса.
+ * После вступления — главная; сохранённый токен забывается.
  */
 export function InvitePage() {
   const t = useT()
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const token = useLinkToken('invite')
   const me = useGetMe()
-  const preview = usePreviewInvite()
+  const preview = usePreviewInvite({
+    mutation: {
+      onError: (error) => {
+        if (isInvalidTokenError(error)) forgetLinkToken('invite')
+      },
+    },
+  })
 
   // Один запрос на токен, и в StrictMode (ref переживает повторный запуск эффекта).
   const startedFor = useRef<string | null>(null)
@@ -122,7 +130,7 @@ export function InvitePage() {
           <Stack gap="sm">
             <Button
               component={Link}
-              to={{ pathname: paths.register, search: inviteAuthSearch(token) }}
+              to={{ pathname: paths.register, search: inviteAuthSearch }}
               size="md"
               fullWidth
             >
@@ -130,7 +138,7 @@ export function InvitePage() {
             </Button>
             <Button
               component={Link}
-              to={{ pathname: paths.login, search: inviteAuthSearch(token) }}
+              to={{ pathname: paths.login, search: inviteAuthSearch }}
               variant="default"
               size="md"
               fullWidth
@@ -218,6 +226,7 @@ function SignedInInvite({
       const me = await accept.mutateAsync({
         data: confirmDataLoss ? { token, confirmDataLoss: true } : { token },
       })
+      forgetLinkToken('invite')
       switchFamily(me, t.invite.joined(me.family.name))
     } catch (e) {
       const code = e instanceof ApiError ? e.code : null
@@ -232,6 +241,7 @@ function SignedInInvite({
           : code === 'not_sole_member'
             ? 'notSole'
             : null
+      if (next === 'invalid') forgetLinkToken('invite')
       if (next) {
         setConfirmOpened(false)
         setOutcome(next)

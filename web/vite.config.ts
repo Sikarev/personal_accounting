@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+import securityHeaders from './security-headers.json' with { type: 'json' }
 import { pwaColors } from './src/app/pwaColors.ts'
 
 // Куда dev-сервер проксирует /api. По умолчанию — API на :8080; в соседнем worktree
@@ -73,7 +74,15 @@ const pwa = VitePWA({
   },
 })
 
-/** `<meta name="theme-color">` для светлой и тёмной системной темы (строка состояния). */
+/**
+ * `<meta name="theme-color">` для светлой и тёмной системной темы (строка состояния).
+ * В начало `<head>`: их читает и правит по выбранной теме `public/theme-init.js`,
+ * подключённый в index.html синхронно, — к его запуску метки уже должны быть разобраны.
+ * `head-prepend` ставит их перед `<meta charset>`, а объявление кодировки обязано остаться
+ * в первых 1024 байтах документа (HTML-спецификация; иначе браузер может угадать кодировку
+ * и исказить кириллицу). Две короткие метки — ~170 байт; много вставок `head-prepend`
+ * не добавлять — ставить их в `head`.
+ */
 function themeColorMeta(): Plugin {
   return {
     name: 'app-theme-color',
@@ -85,7 +94,7 @@ function themeColorMeta(): Plugin {
           media: `(prefers-color-scheme: ${scheme})`,
           content: pwaColors[scheme],
         },
-        injectTo: 'head',
+        injectTo: 'head-prepend',
       })),
   }
 }
@@ -98,6 +107,13 @@ export default defineConfig({
     // Ленивый чанк «Отчётов» с графиками (recharts) больше 500 КБ до сжатия осознанно:
     // он грузится только на этом экране, делить его искусственно незачем.
     chunkSizeWarningLimit: 600,
+  },
+  preview: {
+    // Заголовки безопасности статики (CSP и др.) — из общего файла: его же возьмёт
+    // конфигурация обратного прокси в production. `vite preview` — это и e2e (Playwright),
+    // поэтому все e2e идут под этой CSP. Dev-сервер (`pnpm dev`) — без CSP: HMR Vite
+    // и React Refresh вставляют инлайн-скрипты.
+    headers: securityHeaders,
   },
   server: {
     // В разработке фронт и API на одном origin: cookie сессии работают без CORS.

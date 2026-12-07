@@ -1,8 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 
 // Тексты берём из словаря: тест не ломается от правки формулировки.
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   enlargeFont,
   expectNoAxeViolations,
   fontsReady,

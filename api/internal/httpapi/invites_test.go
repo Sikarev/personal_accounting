@@ -46,7 +46,15 @@ func (e authEnv) invite(t *testing.T, u accUser) (id, token string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return body["id"].(string), link.Query().Get("token")
+	// Токен — во фрагменте (#token=…), в query его нет.
+	if link.RawQuery != "" {
+		t.Fatalf("query в ссылке: %s", link)
+	}
+	fragment, err := url.ParseQuery(link.Fragment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body["id"].(string), fragment.Get("token")
 }
 
 func (e authEnv) preview(token string) *httptest.ResponseRecorder {
@@ -124,7 +132,7 @@ func TestCreateFamilyInvite(t *testing.T) {
 		t.Fatalf("поля ответа: %v", body)
 	}
 	link := body["url"].(string)
-	const prefix = "http://localhost:5173/invite?token="
+	const prefix = "http://localhost:5173/invite#token="
 	if !strings.HasPrefix(link, prefix) {
 		t.Fatalf("ссылка: %s", link)
 	}

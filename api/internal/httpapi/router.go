@@ -31,6 +31,8 @@ const (
 type Options struct {
 	// CookieSecure — флаг Secure у cookie сессии (в production — true).
 	CookieSecure bool
+	// HSTS — отдавать Strict-Transport-Security (в production — true).
+	HSTS bool
 	// TrustedProxies — прокси, которым доверяем X-Forwarded-For (см. clientIP).
 	TrustedProxies []netip.Prefix
 	// CSRFTrustedOrigins — origin, с которых разрешены кросс-доменные запросы,
@@ -235,6 +237,8 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 	// доверенных прокси (TRUSTED_PROXIES).
 	r.Use(withClientInfo(logger, opts.TrustedProxies))
 	r.Use(requestID)
+	// Заголовки безопасности — на все ответы, включая 404, 429 и 500 от recoverer.
+	r.Use(securityHeaders(opts.HSTS))
 	r.Use(requestLogger(logger))
 	r.Use(recoverer(logger))
 	// HEAD на ресурсы с GET обрабатывается как GET без тела (RFC 9110).

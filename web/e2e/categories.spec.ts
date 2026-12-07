@@ -1,7 +1,9 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { type Page, type Request } from '@playwright/test'
 
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   API,
   enlargeFont,
   expectNoAxeViolations,

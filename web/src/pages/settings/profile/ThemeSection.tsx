@@ -9,8 +9,7 @@ const SCHEMES: readonly MantineColorScheme[] = ['auto', 'light', 'dark']
 /**
  * Тема оформления — настройка устройства, а не профиля: хранится в `localStorage` менеджером
  * цветовой схемы Mantine (`MantineProvider`, `defaultColorScheme="auto"`) и применяется сразу.
- * Ранней установки темы до загрузки скрипта нет (техдолг №4): при выбранной тёмной теме
- * возможна короткая светлая вспышка.
+ * При загрузке страницы тему до бандла выставляет `public/theme-init.js` — без светлой вспышки.
  */
 export function ThemeSection() {
   const t = useT()

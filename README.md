@@ -116,13 +116,13 @@ cd web && pnpm dev --host   # Vite покажет адрес Network: http://192
 
 | Переменная | По умолчанию | Что делает |
 |---|---|---|
-| `APP_ENV` | `development` | `production` — логи в JSON, cookie с `Secure`; обязательны `DATABASE_URL`, `APP_BASE_URL`, `SMTP_HOST`, `MAIL_FROM` |
+| `APP_ENV` | `development` | `production` — логи в JSON, cookie с `Secure`, заголовок HSTS; обязательны `DATABASE_URL`, `APP_BASE_URL`, `SMTP_HOST`, `MAIL_FROM` |
 | `API_ADDR` | `:8080` | адрес HTTP-сервера |
 | `DATABASE_URL` | Postgres из `docker-compose.yml`; в production **обязателен** | строка подключения к БД |
 | `COOKIE_SECURE` | `true` в production, `false` в development | флаг `Secure` у cookie сессии; в production `false` — ошибка запуска (только HTTPS) |
 | `TRUSTED_PROXIES` | пусто | CIDR или IP обратных прокси через запятую; только им API верит в `X-Forwarded-For`. **За обратным прокси обязательно укажи его адрес**: иначе клиентом считается прокси и все пользователи делят его лимиты частоты (один подбирает пароль — вход блокируется всем). В production пустое значение — предупреждение в логе при запуске; первый запрос с `X-Forwarded-For` от адреса не из списка — ещё одно (с адресом соединения: это и есть адрес прокси, который нужно добавить) |
 | `CSRF_TRUSTED_ORIGINS` | пусто | origin через запятую, с которых разрешены запросы, меняющие данные (нужен, только если фронт на другом origin) |
-| `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email?token=…`, `/reset-password?token=…`, `/confirm-email?token=…`) и ссылки-приглашения в семью (`/invite?token=…`) |
+| `APP_BASE_URL` | `http://localhost:5173`; в production **обязателен** | адрес фронтенда, из него собираются ссылки в письмах (`/verify-email#token=…`, `/reset-password#token=…`, `/confirm-email#token=…`) и ссылки-приглашения в семью (`/invite#token=…`); токен во фрагменте не уходит на сервер |
 | `SMTP_HOST` | `localhost` (Mailpit); в production **обязателен** | SMTP-сервер для писем |
 | `SMTP_TLS` | `none` в development, `starttls` в production | шифрование: `starttls` — обязательный STARTTLS (сервер без него — ошибка отправки, а не открытый канал), `tls` — TLS сразу (неявный, порт 465), `none` — без шифрования, только для Mailpit; в production `none` — ошибка запуска |
 | `SMTP_PORT` | по `SMTP_TLS`: `587` (`starttls`), `465` (`tls`), `1025` (`none`, Mailpit) | порт SMTP-сервера |
@@ -180,6 +180,32 @@ pnpm build && pnpm preview    # http://localhost:4173; /api проксирует
 cd web
 pnpm generate:icons   # рисует SVG в Chromium от Playwright (pnpm exec playwright install chromium)
 ```
+
+## Заголовки безопасности
+
+**API** ставит заголовки сам на все ответы: CSP `default-src 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, HSTS — только при `APP_ENV=production` (подробно — [docs/api.md](docs/api.md#заголовки-безопасности)).
+
+**Статика** (страница, JS, CSS, шрифты, service worker) — заголовки из **`web/security-headers.json`**: CSP, `Referrer-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`. Это единственный источник: его подключает `vite preview` (`preview.headers` в `web/vite.config.ts`) и должен брать обратный прокси в production (HSTS для статики добавляет прокси). Под `vite preview` идут все e2e — нарушение CSP в консоли валит тест (`e2e/support.ts`). `pnpm dev` идёт **без** CSP: HMR Vite вставляет инлайн-скрипты.
+
+CSP статики и почему так:
+
+| Директива | Значение | Почему |
+|---|---|---|
+| `default-src` | `'self'` | всё остальное — только со своего origin |
+| `script-src` | `'self'` | только файлы сборки и `public/theme-init.js`; **инлайн-скриптов нет и быть не должно** (тему до загрузки бандла ставит внешний `theme-init.js`, а не `ColorSchemeScript` Mantine) |
+| `style-src` | `'self' 'unsafe-inline'` | Mantine вставляет `<style>` с CSS-переменными темы, а style-пропсы Mantine, recharts и `react-remove-scroll` — атрибуты `style`; без `'unsafe-inline'` вёрстка ломается. Стили — не скрипты: риск — подмена вида, а не выполнение кода |
+| `font-src` | `'self'` | шрифт Inter из сборки (`@fontsource-variable/inter`), внешних шрифтов нет |
+| `img-src` | `'self'` | иконки — SVG-компоненты в разметке, `data:`-картинок в CSS и JS сборки нет (проверено по `dist/`) |
+| `connect-src` | `'self'` | `fetch` только к своему `/api`; service worker качает precache со своего origin |
+| `manifest-src`, `worker-src` | `'self'` | манифест PWA и `sw.js` |
+| `object-src` | `'none'` | плагины не нужны |
+| `base-uri` | `'none'` | `<base>` не используется — не дать его подменить |
+| `form-action` | `'self'` | формы отправляются JS, но и нативная отправка — только к себе |
+| `frame-ancestors` | `'none'` | приложение нельзя встроить во фрейм (кликджекинг) |
+
+`blob:` не нужен: скачивание экспорта создаёт `blob:`-ссылку и переходит по ней с `download` — это навигация-загрузка, на неё CSP не распространяется (проверено e2e `export.spec.ts`). Внешний сервис (мониторинг ошибок и т. п.) потребует добавить его адрес в `connect-src`.
+
+`theme-init.js` не хешируется сборкой (лежит в `public/`): при раздаче статики через прокси ему, как и `index.html` и `sw.js`, нужен `Cache-Control: no-cache`, а не долгий кэш файлов `assets/`.
 
 ## Миграции
 

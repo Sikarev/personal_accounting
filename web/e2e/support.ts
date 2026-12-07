@@ -1,7 +1,34 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, type Route } from '@playwright/test'
+import { test as base, expect, type Page, type Route } from '@playwright/test'
 
 // Общее для e2e-тестов: подмена API (под `vite preview` бэкенда нет), axe, проверки вёрстки.
+
+/**
+ * `test` и `expect` для всех спеков — отсюда, а не из `@playwright/test`: каждый тест
+ * проверяет, что на странице не было нарушений CSP. `vite preview` отдаёт заголовки
+ * из `security-headers.json` (vite.config.ts → `preview.headers`), то есть e2e идут
+ * под той же CSP, что и production. Chromium сообщает о нарушении ошибкой в консоли
+ * («Refused to … because it violates the following Content Security Policy directive»);
+ * слушаем консоль всего контекста — так видны и страницы, открытые самим тестом.
+ *
+ * `cspViolations` — собранные нарушения; тест, который вызывает нарушение намеренно
+ * (проверка самой защиты), очищает массив сам.
+ */
+export const test = base.extend<{ cspViolations: string[] }>({
+  cspViolations: [
+    async ({ context }, use) => {
+      const violations: string[] = []
+      context.on('console', (message) => {
+        if (/Content Security Policy/i.test(message.text())) violations.push(message.text())
+      })
+      await use(violations)
+      expect(violations, 'нарушения CSP на странице').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export { expect }
 
 /**
  * Ответ `GET /me` (схема `Me` контракта). Своя копия: сгенерированные типы импортируют
@@ -888,7 +915,7 @@ export async function mockFamilyApi(
     ]
     return route.fulfill({
       status: 201,
-      json: { id, url: `http://localhost:5173/invite?token=new-token-${inviteSeq}`, expiresAt },
+      json: { id, url: `http://localhost:5173/invite#token=new-token-${inviteSeq}`, expiresAt },
     })
   })
   await page.route(`**${API}/family/invites/*`, async (route) => {

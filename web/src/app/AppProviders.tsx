@@ -6,7 +6,14 @@ import { handleUnauthorized } from '../features/auth/unauthorized'
 import { createQueryClient } from '../shared/api'
 import { AppUpdatePrompt } from './layout/AppUpdatePrompt'
 import { NetworkBanner } from './layout/NetworkBanner'
+import { useThemeColorMeta } from './themeColor'
 import { ThemeProviders } from './ThemeProviders'
+
+/** Цвет строки состояния по выбранной теме (только приложение: в Storybook меток нет). */
+function ThemeColorMeta() {
+  useThemeColorMeta()
+  return null
+}
 
 /**
  * Все провайдеры приложения. Роутер — снаружи (main.tsx), чтобы тесты могли подставить свой;
@@ -34,6 +41,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProviders>
+      <ThemeColorMeta />
       <QueryClientProvider client={queryClient}>
         {children}
         {/* После маршрутов: плашка прилипает к низу экрана и видна на любом экране. */}

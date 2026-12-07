@@ -1,7 +1,5 @@
-import { expect, test } from '@playwright/test'
-
 import { ru as t } from '../src/shared/i18n/ru.ts'
-import { API, mockSignedIn } from './support.ts'
+import { expect, test, API, mockSignedIn } from './support.ts'
 
 // PWA (requirements.md §7): манифест, service worker с кэшем оболочки, запуск без сети.
 // В остальных спеках service worker заблокирован (playwright.config.ts), здесь — включён.

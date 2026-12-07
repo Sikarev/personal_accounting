@@ -2,7 +2,7 @@ import { Button } from '@mantine/core'
 import { IconCircleCheck, IconCloudOff, IconLinkOff, IconMailCheck } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
 import {
@@ -13,17 +13,18 @@ import {
   useVerifyEmail,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { forgetLinkToken, isInvalidTokenError, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, EmptyState } from '../../shared/ui'
 
 /**
- * Подтверждение e-mail по ссылке из письма (`/verify-email?token=…`). Подтверждает сразу
+ * Подтверждение e-mail по ссылке из письма (`/verify-email#token=…`, старые письма —
+ * `?token=…`; токен сразу убирается из адреса, см. `useLinkToken`). Подтверждает сразу
  * при открытии; входа не требует — ссылку могут открыть в другом браузере или на телефоне.
  */
 export function VerifyEmailPage() {
   const t = useT()
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const token = useLinkToken('verify-email')
   const queryClient = useQueryClient()
   // Вошёл ли пользователь — от этого зависит, куда ведёт кнопка. На публичной странице
   // 401 от /me не уводит на экран входа (см. handleUnauthorized).
@@ -37,10 +38,14 @@ export function VerifyEmailPage() {
       // ещё с emailVerified: false. invalidate не перезапрашивает запрос, который ещё
       // в пути без данных (дожидается его), поэтому сначала отменяем такой запрос.
       onSuccess: async () => {
+        forgetLinkToken('verify-email')
         const queryKey = getGetMeQueryKey()
         await queryClient.cancelQueries({ queryKey })
         // Без await: экран успеха не ждёт нового ответа /me.
         void queryClient.invalidateQueries({ queryKey })
+      },
+      onError: (error) => {
+        if (isInvalidTokenError(error)) forgetLinkToken('verify-email')
       },
     },
   })

@@ -1,16 +1,19 @@
-import { Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
+import { Alert, Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
+import { IconInfoCircle } from '@tabler/icons-react'
 import { useRef, useState } from 'react'
 import { notifications } from '@mantine/notifications'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { invitePath, paths } from '../../app/navigation'
+import { paths } from '../../app/navigation'
 import { browserTimezone, useCompleteSignIn } from '../../features/auth/session'
 import { ApiError, useLogin, useRegister } from '../../shared/api'
 import { useT, type Messages } from '../../shared/i18n'
+import { forgetLinkToken, readLinkToken } from '../../shared/lib/linkToken'
 import { safeNextPath } from '../../shared/lib/safeNext'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
 import { useFormState, type FormErrors } from '../../shared/lib/useFormState'
 import { AuthLayout, PasswordField, SubmitForm } from '../../shared/ui'
+import { icons } from '../../theme'
 import classes from './AuthPage.module.css'
 
 export type AuthMode = 'login' | 'register'
@@ -47,10 +50,11 @@ function isInviteError(error: unknown): boolean {
  * этот компонент на одном месте дерева, поэтому при переключении введённые e-mail
  * и пароль сохраняются.
  *
- * По приглашению в семью (`?invite=<токен>&next=/invite?token=…`, ссылки с экрана
- * приглашения): регистрация отправляет `inviteToken` и сразу ведёт на главную — человек уже
- * в семье; вход возвращает к приглашению (`next`). Переключатель сохраняет параметры,
- * поэтому токен не теряется.
+ * По приглашению в семью (`?invite=1&next=/invite`, ссылки с экрана приглашения): токен
+ * берётся из хранилища вкладки, куда его положил экран приглашения (в адресе токена нет),
+ * регистрация отправляет `inviteToken` и сразу ведёт на главную — человек уже в семье; вход
+ * возвращает к приглашению (`next`). Переключатель сохраняет параметры, поэтому режим
+ * приглашения не теряется.
  */
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
@@ -71,8 +75,18 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const register = useRegister()
   const pending = login.isPending || register.isPending
   const isRegister = mode === 'register'
-  const inviteToken = params.get('invite') || null
-  const next = safeNextPath(params.get('next') ?? (inviteToken ? invitePath(inviteToken) : null))
+  // Токен приглашения читается из хранилища один раз: если сервер ответит «недействительно»,
+  // токен забывается, а экран остаётся в режиме приглашения со своим сообщением об ошибке.
+  const [storedInvite] = useState(() => readLinkToken('invite'))
+  const inviteRequested = params.has('invite')
+  const inviteToken = (inviteRequested && storedInvite) || null
+  // `?invite=1` без токена — вход или регистрацию открыли в другой вкладке, где ссылки-
+  // приглашения не открывали. Тогда это обычный вход: `next=/invite` вёл бы на
+  // «приглашение недействительно», поэтому он не учитывается.
+  const inviteLost = inviteRequested && !inviteToken
+  const next = safeNextPath(
+    inviteLost ? null : (params.get('next') ?? (inviteToken ? paths.invite : null)),
+  )
 
   const fieldOverrides = {
     email: {
@@ -90,6 +104,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
   const onError = (error: unknown) => {
     if (isRegister && isInviteError(error)) {
+      forgetLinkToken('invite')
       form.showErrors({})
       setFormError({ text: t.invite.invalidOnRegister, retryable: false, invite: true })
       return
@@ -122,6 +137,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         {
           onSuccess: (me) => {
             if (!inviteToken) return completeSignIn(me, next)
+            forgetLinkToken('invite')
             // По приглашению человек уже в семье: на главную, а не обратно к приглашению.
             completeSignIn(me, paths.home)
             notifications.show({ message: t.invite.joined(me.family.name) })
@@ -169,6 +185,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         <Text size="sm" mb="md">
           {isRegister ? t.invite.registerNote : t.invite.loginNote}
         </Text>
+      )}
+      {inviteLost && (
+        <Alert
+          variant="light"
+          mb="md"
+          icon={<IconInfoCircle size={icons.size.md} stroke={icons.stroke} />}
+        >
+          {t.invite.linkLost}
+        </Alert>
       )}
 
       <SubmitForm

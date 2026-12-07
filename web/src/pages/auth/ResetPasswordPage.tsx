@@ -2,12 +2,13 @@ import { Button, Stack, Text, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconLinkOff } from '@tabler/icons-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
 import { useCompleteSignIn } from '../../features/auth/session'
 import { useConfirmPasswordReset } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { forgetLinkToken, useLinkToken } from '../../shared/lib/linkToken'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
 import { useFormState } from '../../shared/lib/useFormState'
 import { AuthLayout, EmptyState, PasswordField, SubmitForm } from '../../shared/ui'
@@ -15,13 +16,13 @@ import { AuthLayout, EmptyState, PasswordField, SubmitForm } from '../../shared/
 const MIN_PASSWORD = 8
 
 /**
- * Новый пароль по ссылке из письма (`/reset-password?token=…`). Успех возвращает `Me`
+ * Новый пароль по ссылке из письма (`/reset-password#token=…`, старые письма — `?token=…`;
+ * токен сразу убирается из адреса, см. `useLinkToken`). Успех возвращает `Me`
  * и cookie новой сессии — пользователь сразу внутри, на главной.
  */
 export function ResetPasswordPage() {
   const t = useT()
-  const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const token = useLinkToken('reset-password')
   const completeSignIn = useCompleteSignIn()
   const form = useFormState({ password: '' })
   const [formError, setFormError] = useState<{ text: string; retryable: boolean } | null>(null)
@@ -46,6 +47,7 @@ export function ResetPasswordPage() {
       { data: { token, password } },
       {
         onSuccess: (me) => {
+          forgetLinkToken('reset-password')
           completeSignIn(me, paths.home)
           notifications.show({ message: t.auth.reset.success })
         },
@@ -60,6 +62,7 @@ export function ResetPasswordPage() {
           // Токен неверный, просрочен или уже использован — форма бесполезна,
           // нужен новый запрос письма.
           if (state.fieldErrors.token) {
+            forgetLinkToken('reset-password')
             setTokenInvalid(true)
             return
           }

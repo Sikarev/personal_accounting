@@ -126,6 +126,7 @@ func run() error {
 
 	router, err := httpapi.NewRouter(logger, db, httpapi.Options{
 		CookieSecure:       cfg.CookieSecure,
+		HSTS:               cfg.IsProduction(),
 		TrustedProxies:     cfg.TrustedProxies,
 		CSRFTrustedOrigins: cfg.CSRFTrustedOrigins,
 		Mail:               mailer,

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { paths } from '../../app/navigation'
 import { apiErrorText, useLogout } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { forgetAllLinkTokens } from '../../shared/lib/linkToken'
 import { resetVerifyBannerDismissal } from './verifyBannerDismissal'
 
 /**
@@ -24,6 +25,7 @@ export function useLogoutAction() {
     mutation: {
       onSuccess: () => {
         resetVerifyBannerDismissal()
+        forgetAllLinkTokens()
         // Сначала уходим с защищённого экрана, потом чистим кэш — иначе он успел бы
         // перезапросить свои данные и получить 401.
         navigate(paths.login, { replace: true })

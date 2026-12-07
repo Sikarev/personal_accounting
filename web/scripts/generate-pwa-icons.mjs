@@ -10,23 +10,24 @@ import { chromium } from '@playwright/test'
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url))
 
-// Фон maskable- и apple-иконок — фон светлой темы (--mantine-color-body), как
-// background_color манифеста (vite.config.ts).
-const BACKGROUND = '#ffffff'
+const svg = (await readFile(new URL('../public/favicon.svg', import.meta.url))).toString()
+const src = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
+
+// Цвет плашки знака (fill у <rect> в favicon.svg) — им же заливается фон maskable- и
+// apple-иконок: углы плашки сливаются с фоном, остаётся знак на сплошном цвете.
+const plate = /<rect[^>]*\sfill="(#[0-9a-fA-F]{3,8})"/.exec(svg)?.[1]
+if (!plate) throw new Error('favicon.svg: не найден <rect fill="#…"> — цвет плашки')
 
 const icons = [
-  // Обычные иконки (purpose: any): прозрачный фон, знак почти во весь размер.
-  { file: 'pwa-192x192.png', size: 192, scale: 0.9, background: null },
-  { file: 'pwa-512x512.png', size: 512, scale: 0.9, background: null },
-  // Maskable: система обрезает иконку кругом или «сквиркелом» — знак целиком внутри
-  // безопасной зоны (круг диаметром 80 % стороны), поэтому он меньше; фон сплошной.
-  { file: 'maskable-icon-512x512.png', size: 512, scale: 0.56, background: BACKGROUND },
-  // iOS заливает прозрачное чёрным и скругляет углы сам — фон сплошной, знак с полями.
-  { file: 'apple-touch-icon-180x180.png', size: 180, scale: 0.7, background: BACKGROUND },
+  // Обычные иконки (purpose: any): знак со скруглённой плашкой, вне плашки — прозрачно.
+  { file: 'pwa-192x192.png', size: 192, scale: 1, background: null },
+  { file: 'pwa-512x512.png', size: 512, scale: 1, background: null },
+  // Maskable: система обрезает иконку кругом или «сквиркелом» — сам знак (≈60 % плашки)
+  // целиком внутри безопасной зоны (круг диаметром 80 % стороны); фон сплошной.
+  { file: 'maskable-icon-512x512.png', size: 512, scale: 0.8, background: plate },
+  // iOS заливает прозрачное чёрным и скругляет углы сам — фон сплошной, без своих углов.
+  { file: 'apple-touch-icon-180x180.png', size: 180, scale: 1, background: plate },
 ]
-
-const svg = await readFile(new URL('../public/favicon.svg', import.meta.url))
-const src = `data:image/svg+xml;base64,${svg.toString('base64')}`
 
 const browser = await chromium.launch()
 try {

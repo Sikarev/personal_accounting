@@ -5,7 +5,7 @@ import '../src/app/global.css'
 
 import type { Preview } from '@storybook/react-vite'
 
-import { ThemeProviders } from '../src/app/AppProviders'
+import { ThemeProviders } from '../src/app/ThemeProviders'
 
 type ColorScheme = 'light' | 'dark'
 

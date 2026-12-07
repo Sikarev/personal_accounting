@@ -26,7 +26,6 @@ export function ReportError({ failed }: { failed: readonly FailingQuery[] }) {
           <PendingButton
             variant="default"
             size="md"
-            className={classes.touchButton}
             pending={failed.some((q) => q.isFetching)}
             onClick={() => failed.forEach((q) => void q.refetch())}
           >

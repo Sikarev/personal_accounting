@@ -218,7 +218,6 @@ export function RecentTransactions({
             to={paths.transactions}
             variant="subtle"
             size="md"
-            className={classes.touchButton}
             rightSection={<IconChevronRight size={icons.size.md} stroke={icons.stroke} />}
             {...{ [RECENT_ALL_LINK]: true }}
           >

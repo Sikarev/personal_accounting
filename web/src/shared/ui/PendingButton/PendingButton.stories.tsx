@@ -1,12 +1,28 @@
 import { Stack, Text } from '@mantine/core'
+import { IconRefresh } from '@tabler/icons-react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 
+import { icons } from '../../../theme'
 import { PendingButton } from './PendingButton'
 
-/** «Повторить» с запросом, который идёт `delay` мс: счётчик показывает, сколько раз он ушёл. */
-function Demo({ delay, variant }: { delay: number; variant: 'filled' | 'default' | 'light' }) {
+/**
+ * «Повторить» с запросом, который идёт `delay` мс: счётчик показывает, сколько раз он ушёл.
+ * `offline` — атрибуты офлайн-блокировки, как их ставит `useOfflineSubmit`: кнопка выглядит
+ * неактивной, но в порядке фокуса; запрос не уходит (в форме его отсекает `offline.blocked()`).
+ */
+function Demo({
+  delay,
+  variant,
+  offline = false,
+  withIcon = false,
+}: {
+  delay: number
+  variant: 'filled' | 'default' | 'light'
+  offline?: boolean
+  withIcon?: boolean
+}) {
   const [pending, setPending] = useState(false)
   const [runs, setRuns] = useState(0)
   return (
@@ -15,7 +31,13 @@ function Demo({ delay, variant }: { delay: number; variant: 'filled' | 'default'
         size="md"
         variant={variant}
         pending={pending}
+        aria-disabled={offline || undefined}
+        data-disabled={offline || undefined}
+        leftSection={
+          withIcon ? <IconRefresh size={icons.size.md} stroke={icons.stroke} /> : undefined
+        }
         onClick={() => {
+          if (offline) return
           setRuns((n) => n + 1)
           setPending(true)
           setTimeout(() => setPending(false), delay)
@@ -72,5 +94,29 @@ export const SubmitPending: Story = {
   args: { delay: 3000, variant: 'filled' },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Повторить' }))
+  },
+}
+
+/** С иконкой: во время долгого запроса индикатор встаёт на её место, подпись не сдвигается. */
+export const WithIcon: Story = {
+  args: { delay: 3000, withIcon: true },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Повторить' }))
+  },
+}
+
+/**
+ * Офлайн-блокировка (`aria-disabled` + `data-disabled` из `useOfflineSubmit`): вид неактивной
+ * кнопки, но фокус на неё попадает, а нажатие запрос не отправляет.
+ */
+export const Offline: Story = {
+  args: { delay: 3000, offline: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = canvas.getByRole('button', { name: 'Повторить' })
+    await expect(button).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(button)
+    await expect(button).toHaveFocus()
+    await expect(canvas.getByTestId('runs')).toHaveTextContent('Запросов: 0')
   },
 }

@@ -127,7 +127,6 @@ function NoBalanceState({ reason }: { reason: 'noAccounts' | 'noneInTotal' }) {
             to={paths.accounts}
             variant={reason === 'noAccounts' ? 'light' : 'default'}
             size="md"
-            className={classes.touchButton}
           >
             {reason === 'noAccounts' ? t.accounts.create : t.reports.balance.noneInTotal.action}
           </Button>

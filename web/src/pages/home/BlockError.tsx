@@ -42,7 +42,6 @@ export function BlockError({
       <Button
         variant="default"
         size="md"
-        className={classes.touchButton}
         aria-busy={retrying || undefined}
         rightSection={retrying ? <Loader size="xs" aria-hidden /> : null}
         onClick={() => {

@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Text } from '@mantine/core'
+import { Alert, Stack, Text } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { useMemo, useState, type FormEvent } from 'react'
 
@@ -6,7 +6,7 @@ import { apiErrorText, fieldErrorTexts, type Category } from '../../../shared/ap
 import { useT } from '../../../shared/i18n'
 import { categoryOptions, childrenOf } from '../../../shared/lib/categoryTree'
 import { formatCount } from '../../../shared/lib/plural'
-import { CategoryPicker, useOfflineSubmit } from '../../../shared/ui'
+import { CategoryPicker, PendingButton, useOfflineSubmit } from '../../../shared/ui'
 import { icons } from '../../../theme'
 import { categoryErrorOverrides } from './categoryErrors'
 
@@ -96,16 +96,16 @@ export function MergeCategoryForm({
               autoFocus
             />
             {/* red.9: белый текст на нём — 5.6:1; оттенок темы по умолчанию (red.7) — ниже AA. */}
-            <Button
+            <PendingButton
               type="submit"
               size="md"
               color="red.9"
               fullWidth
-              loading={pending}
+              pending={pending}
               {...offline.buttonProps}
             >
               {t.categories.merge.submit}
-            </Button>
+            </PendingButton>
             {offline.note}
           </>
         ) : (

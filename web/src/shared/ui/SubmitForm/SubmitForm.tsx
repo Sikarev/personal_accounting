@@ -3,6 +3,7 @@ import { IconAlertCircle } from '@tabler/icons-react'
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 
 import { useT } from '../../i18n'
+import { PendingButton } from '../PendingButton/PendingButton'
 import { icons } from '../../../theme'
 import classes from './SubmitForm.module.css'
 import { useOfflineSubmit } from './useOfflineSubmit'
@@ -29,13 +30,11 @@ export type SubmitFormProps = {
   /** Показать у сообщения кнопку «Повторить» (ошибка сети). */
   retryable?: boolean
   submitLabel: string
-  /** Идёт отправка: повторная отправка (второй Enter) игнорируется. */
-  pending: boolean
   /**
-   * Показывать индикатор на кнопке. По умолчанию — всё время `pending`; форма быстрого
-   * ввода передаёт `useDelayedLoading(pending)`, чтобы быстрый ответ не мигал (ux.md, §4).
+   * Идёт отправка: повторная отправка (второй Enter) игнорируется, кнопка остаётся в фокусе
+   * с `aria-busy`, индикатор — если ответ дольше 300 мс (`PendingButton`).
    */
-  loading?: boolean
+  pending: boolean
   /**
    * Кнопка закреплена внизу прокручиваемого окна (sticky), содержимое прокручивается над ней:
    * быстрый ввод на телефоне — «Сохранить» видна, даже когда чипы и комментарий ниже экрана.
@@ -56,7 +55,6 @@ export function SubmitForm({
   retryable,
   submitLabel,
   pending,
-  loading = pending,
   stickySubmit = false,
   submitColor,
   children,
@@ -103,16 +101,16 @@ export function SubmitForm({
         )}
         {children}
         <div className={stickySubmit ? classes.sticky : undefined}>
-          <Button
+          <PendingButton
             type="submit"
             size="md"
             fullWidth
-            loading={loading}
+            pending={pending}
             color={submitColor}
             {...offline.buttonProps}
           >
             {submitLabel}
-          </Button>
+          </PendingButton>
           {offline.note && <div className={classes.note}>{offline.note}</div>}
         </div>
       </Stack>

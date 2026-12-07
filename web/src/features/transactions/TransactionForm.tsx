@@ -1,4 +1,3 @@
-import { Button } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
@@ -16,7 +15,7 @@ import {
   type TransactionRequest,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { EmptyState } from '../../shared/ui'
+import { EmptyState, PendingButton } from '../../shared/ui'
 import { useToday } from '../auth/session'
 import { TransactionFormSkeleton } from './TransactionFormSkeleton'
 import { TransactionFormView, type TransactionFormState } from './TransactionFormView'
@@ -94,17 +93,17 @@ export function TransactionForm({
         title={t.transactions.loadError}
         description={apiErrorText(failed.error, t)}
         action={
-          <Button
+          <PendingButton
             variant="light"
             size="md"
-            loading={accounts.isFetching || categories.isFetching}
+            pending={accounts.isFetching || categories.isFetching}
             onClick={() => {
               void accounts.refetch()
               void categories.refetch()
             }}
           >
             {t.errors.retry}
-          </Button>
+          </PendingButton>
         }
       />
     )

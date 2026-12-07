@@ -39,6 +39,7 @@ import {
   EmptyState,
   Money,
   PageHeader,
+  PendingButton,
   ResponsiveSheet,
   SortableList,
 } from '../../shared/ui'
@@ -191,14 +192,14 @@ export function AccountsPage() {
           title={t.accounts.loadError}
           description={apiErrorText(query.error, t)}
           action={
-            <Button
+            <PendingButton
               variant="default"
               size="md"
-              loading={query.isFetching}
+              pending={query.isFetching}
               onClick={() => void query.refetch()}
             >
               {t.errors.retry}
-            </Button>
+            </PendingButton>
           }
         />
       </Paper>

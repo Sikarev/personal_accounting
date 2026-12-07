@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { useQuickAdd } from '../../features/quick-add/quickAddContext'
 import { apiErrorText } from '../../shared/api'
 import { useT } from '../../shared/i18n'
-import { EmptyState } from '../../shared/ui'
+import { EmptyState, PendingButton } from '../../shared/ui'
 import { icons } from '../../theme'
 import type { FailingQuery } from './reportQuery'
 import classes from './ReportsPage.module.css'
@@ -23,15 +23,15 @@ export function ReportError({ failed }: { failed: readonly FailingQuery[] }) {
         title={t.reports.loadError}
         description={apiErrorText(failed[0]?.error ?? null, t)}
         action={
-          <Button
+          <PendingButton
             variant="default"
             size="md"
             className={classes.touchButton}
-            loading={failed.some((q) => q.isFetching)}
+            pending={failed.some((q) => q.isFetching)}
             onClick={() => failed.forEach((q) => void q.refetch())}
           >
             {t.errors.retry}
-          </Button>
+          </PendingButton>
         }
       />
     </div>

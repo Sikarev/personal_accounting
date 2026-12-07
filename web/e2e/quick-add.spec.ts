@@ -221,9 +221,9 @@ test.describe('расход', () => {
       await dialog.getByRole('textbox', { name: t.transactions.comment }).fill('  в аэропорт  ')
       await page.keyboard.press('Enter')
       await page.keyboard.press('Enter')
-      // Дольше 300 мс — индикатор на кнопке; введённое держится до ответа.
+      // Кнопка занята (aria-busy, не disabled — фокус не теряется); введённое держится до ответа.
       const submit = dialog.getByRole('button', { name: t.transactions.submit.expense })
-      await expect(submit).toHaveAttribute('data-loading', 'true')
+      await expect(submit).toHaveAttribute('aria-busy', 'true')
       await expect(amountField(dialog)).toHaveValue('1200')
       await expect(toast(page, /^Расход/)).toBeVisible()
       expect(api.created).toHaveLength(1)
@@ -336,6 +336,30 @@ test.describe('ошибка сохранения', () => {
     await failOnce(page)
     await expect(page).toHaveScreenshot('quick-add-error.png')
   })
+
+  test(
+    'долгий ответ с ошибкой: фокус остаётся на кнопке в окне',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      const api = await mockApi(page)
+      api.failCreate = async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        return problem(route, 500, 'internal')
+      }
+      const dialog = await openQuickAdd(page)
+      await page.keyboard.type('590')
+      await pickChip(dialog, food.name)
+      const submit = dialog.getByRole('button', { name: t.transactions.submit.expense })
+      await submit.click()
+      // Mantine loading делал кнопку disabled — фокус уходил на body, за пределы окна.
+      await expect(submit).toHaveAttribute('aria-busy', 'true')
+      await expect(submit).toBeFocused()
+      await submit.click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(submit).toBeFocused()
+      expect(api.created).toHaveLength(0)
+    },
+  )
 
   test('введённое на месте, «Повторить» сохраняет', { tag: '@a11y' }, async ({ page }) => {
     const { api, dialog } = await failOnce(page)
@@ -766,10 +790,10 @@ test.describe('«Назад» закрывает окно', () => {
       await page.getByRole('button', { name: t.categories.add }).first().click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
-      // Вкладка под окном переключается с replace: true — так же лента меняет фильтры
+      // Вид категорий под окном переключается с replace: true — так же лента меняет фильтры
       // в открытом окне. Щелчок из кода: подложка окна перехватила бы настоящий.
       await page
-        .getByRole('tab', { name: t.categories.kinds.income })
+        .getByRole('radio', { name: t.categories.kinds.income })
         .evaluate((el) => (el as HTMLElement).click())
       await expect(page).toHaveURL(/kind=income/)
       await dialog.getByRole('button', { name: t.common.close }).click()

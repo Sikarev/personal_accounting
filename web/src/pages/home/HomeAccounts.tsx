@@ -64,7 +64,6 @@ export function HomeAccounts({ accounts }: { accounts: readonly Account[] }) {
           to={paths.accounts}
           variant="subtle"
           size="md"
-          className={classes.touchButton}
           rightSection={<IconChevronRight size={icons.size.md} stroke={icons.stroke} />}
         >
           {t.home.allAccounts}

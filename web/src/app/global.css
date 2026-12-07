@@ -32,9 +32,14 @@
   text-align: center;
 }
 
-/* Поля ввода размера md (формы входа и далее) — высотой в зону касания 44 px (ux.md,
-   раздел 6) вместо 42 px Mantine. Переменная Mantine задана на :root в слое mantine,
-   наше правило вне слоя её перекрывает. */
-:root {
-  --input-height-md: var(--app-touch-target);
+/* Фокус полей ввода — то же кольцо, что у кнопок: у Mantine фокус поля — только смена
+   цвета рамки в 1 px, заметно слабее кольца 2 px у кнопок, а в тёмной теме рамка indigo-8
+   на dark-7 — 2.7:1, ниже 3:1 (WCAG 1.4.11). Отступ кольца 0, а не 2 px, как у кнопок:
+   поле часто во всю ширину прокручиваемого окна, и отступающее кольцо обрезалось бы.
+   :focus-within — для полей-контейнеров (PasswordInput, PillsInput): фокус у <input> внутри.
+   Высота полей и кнопок md (44 px) — в theme.ts, components.Input/Button. */
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 0;
 }

@@ -5,6 +5,7 @@ import { useInRouterContext, useLocation, useNavigate, useNavigationType } from 
 import { useT } from '../../i18n'
 import { useCloseOnBack } from '../../lib/useCloseOnBack'
 import { useMobileLayout } from '../../lib/useMobileLayout'
+import { icons } from '../../../theme'
 import classes from './ResponsiveSheet.module.css'
 import { useToastsBelowSheetHeader } from './toastOffset'
 
@@ -84,7 +85,14 @@ export function ResponsiveSheet({
   )
 
   const t = useT()
-  const closeButtonProps = { 'aria-label': t.common.close }
+  // Крестик с зоной касания 44 px (ux.md, раздел 6; size xl у CloseButton — 44 px и растёт
+  // со шрифтом), значок — прежнего размера. Отрицательные отступы (.close) не дают шапке
+  // окна вырасти из-за кнопки.
+  const closeButtonProps = {
+    'aria-label': t.common.close,
+    size: 'xl',
+    iconSize: icons.size.md,
+  } as const
 
   if (isMobile) {
     return (
@@ -104,6 +112,7 @@ export function ResponsiveSheet({
             content: fullHeight ? classes.sheetFull : classes.sheet,
             header: classes.header,
             title: classes.title,
+            close: classes.close,
             body: classes.body,
           }}
         >
@@ -126,7 +135,12 @@ export function ResponsiveSheet({
         radius="lg"
         centered
         closeButtonProps={closeButtonProps}
-        classNames={{ header: classes.header, title: classes.title, body: classes.body }}
+        classNames={{
+          header: classes.header,
+          title: classes.title,
+          close: classes.close,
+          body: classes.body,
+        }}
       >
         {children}
       </Modal>

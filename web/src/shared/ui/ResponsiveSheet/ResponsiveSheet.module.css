@@ -23,6 +23,13 @@
   padding-inline-start: var(--mantine-spacing-lg);
 }
 
+/* Крестик 44 px (size xl) — шире прежних 28 px на 16: отступы −8 px сверху и снизу
+   сохраняют высоту шапки, справа — положение значка. */
+.close {
+  margin-block: calc(var(--mantine-spacing-sm) * -1);
+  margin-inline-end: calc(var(--mantine-spacing-sm) * -1);
+}
+
 .title {
   font-size: var(--mantine-font-size-lg);
   font-weight: 600;

@@ -18,7 +18,6 @@ import { useT } from '../../shared/i18n'
 import { minorUnitsOf } from '../../shared/lib/accounts'
 import { evaluateAmount } from '../../shared/lib/amountExpression'
 import { formatExchangeRate } from '../../shared/lib/money'
-import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { useFormState } from '../../shared/lib/useFormState'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
 import {
@@ -117,7 +116,6 @@ export function TransactionFormView({
   const [submitting, setSubmitting] = useState(false)
   // Флаг в ref, а не только в состоянии: два Enter подряд приходят раньше перерисовки.
   const submittingRef = useRef(false)
-  const showLoader = useDelayedLoading(submitting)
   const containerRef = useRef<HTMLDivElement>(null)
   const amountRef = useRef<HTMLInputElement>(null)
 
@@ -305,7 +303,6 @@ export function TransactionFormView({
           retryable={formError?.retryable}
           submitLabel={t.transactions.submit[kind]}
           pending={submitting}
-          loading={showLoader}
           // Телефон: «Сохранить» закреплена внизу окна, содержимое прокручивается над ней.
           stickySubmit={mobile}
         >

@@ -12,7 +12,7 @@ import {
 import { useT, type Messages } from '../../../shared/i18n'
 import { submitErrorState } from '../../../shared/lib/submitErrorState'
 import { useFormState, type FormErrors } from '../../../shared/lib/useFormState'
-import { PasswordField, SubmitForm } from '../../../shared/ui'
+import { PasswordField, PendingButton, SubmitForm } from '../../../shared/ui'
 import { icons, semanticColors } from '../../../theme'
 import { ProfileSection } from './ProfileSection'
 import classes from './profile.module.css'
@@ -105,14 +105,14 @@ export function EmailSection({
               {t.profile.email.notVerifiedHint}
             </Text>
             <div>
-              <Button
+              <PendingButton
                 variant="light"
                 size="md"
-                loading={resend.isPending}
+                pending={resend.isPending}
                 onClick={() => resend.mutate()}
               >
                 {t.profile.email.resend}
-              </Button>
+              </PendingButton>
             </div>
           </>
         )}

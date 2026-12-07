@@ -3,11 +3,10 @@ import { IconChartPie } from '@tabler/icons-react'
 import { keepPreviousData } from '@tanstack/react-query'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 
-import kindClasses from '../../features/transactions/KindSwitch.module.css'
 import { useGetCategoryReport, useListCategories, type CategoryReport } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
-import { Money } from '../../shared/ui'
+import { Money, SegmentedChoice } from '../../shared/ui'
 import { CategoryDonut } from './CategoryDonut'
 import { CategoryTable } from './CategoryTable'
 import { buildCategoryRows, donutSegments } from './categoryReport'
@@ -125,40 +124,14 @@ export function CategoryReportTab({
 
   return (
     <div className={classes.stack}>
-      <KindSwitch value={filters.kind} onChange={(kind) => onChange({ kind })} />
+      {/* «Расходы / Доходы» — сегменты, как переключатель вида в форме операции. */}
+      <SegmentedChoice
+        aria-label={t.reports.kind.label}
+        value={filters.kind}
+        onChange={(kind) => onChange({ kind })}
+        options={KINDS.map((kind) => ({ value: kind, label: t.reports.kind[kind] }))}
+      />
       <div aria-busy={stale || undefined}>{content}</div>
-    </div>
-  )
-}
-
-/**
- * «Расходы / Доходы» — группа радиокнопок в виде сегментов, как переключатель вида
- * в форме операции (те же стили: не рвёт слова при крупном шрифте).
- */
-function KindSwitch({
-  value,
-  onChange,
-}: {
-  value: ReportKind
-  onChange: (kind: ReportKind) => void
-}) {
-  const t = useT()
-  const name = useId()
-  return (
-    <div role="radiogroup" aria-label={t.reports.kind.label} className={kindClasses.root}>
-      {KINDS.map((kind) => (
-        <label key={kind} className={kindClasses.item} data-active={kind === value || undefined}>
-          <input
-            type="radio"
-            name={name}
-            value={kind}
-            checked={kind === value}
-            onChange={() => onChange(kind)}
-            className={kindClasses.input}
-          />
-          {t.reports.kind[kind]}
-        </label>
-      ))}
     </div>
   )
 }

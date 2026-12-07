@@ -52,7 +52,6 @@ export function DataPage() {
             size="md"
             mt="lg"
             fullWidth={mobile}
-            className={classes.touchButton}
             // На телефоне кнопка во всю ширину и без иконки: при крупном шрифте иконка
             // отнимала место у слова «Скачать», и оно обрезалось (техдолг №24).
             // Индикатор — свой, не `loading` Mantine: тот выключал бы кнопку и терял фокус.

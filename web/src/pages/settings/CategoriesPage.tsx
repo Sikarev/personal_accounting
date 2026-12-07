@@ -1,4 +1,4 @@
-import { Box, Button, Paper, Tabs } from '@mantine/core'
+import { Box, Button, Paper } from '@mantine/core'
 import { IconAlertCircle, IconCategory, IconPlus } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
@@ -15,7 +15,13 @@ import {
 } from '../../shared/lib/categoryTree'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
-import { EmptyState, PageHeader, ResponsiveSheet } from '../../shared/ui'
+import {
+  EmptyState,
+  PageHeader,
+  PendingButton,
+  ResponsiveSheet,
+  SegmentedChoice,
+} from '../../shared/ui'
 import { icons } from '../../theme'
 import { ArchiveSection } from './categories/ArchiveSection'
 import { CategoryNameForm } from './categories/CategoryNameForm'
@@ -203,59 +209,53 @@ export function CategoriesPage() {
         actions={!mobile && hasCategories ? addButton(false) : undefined}
       />
 
-      <Tabs
-        value={kind}
-        onChange={(value) =>
-          // replace: переключение вкладок не копит записи в истории — «Назад» уводит
-          // с экрана, а не листает вкладки.
-          setParams(value === 'income' ? { kind: 'income' } : {}, { replace: true })
-        }
-      >
-        <Tabs.List grow={mobile} aria-label={t.categories.tabsLabel} mb="md">
-          {KINDS.map((k) => (
-            <Tabs.Tab key={k} value={k}>
-              {t.categories.kinds[k]}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
+      {/* Сегменты, как «Расходы / Доходы» в отчётах: у вкладок Mantine зона касания 24 px.
+          replace: переключение не копит записи в истории — «Назад» уводит с экрана. */}
+      <Box mb="md">
+        <SegmentedChoice
+          aria-label={t.categories.tabsLabel}
+          value={kind}
+          onChange={(value) =>
+            setParams(value === 'income' ? { kind: 'income' } : {}, { replace: true })
+          }
+          options={KINDS.map((k) => ({ value: k, label: t.categories.kinds[k] }))}
+        />
+      </Box>
 
-        {KINDS.map((k) => (
-          <Tabs.Panel key={k} value={k}>
-            {k === kind &&
-              (query.isPending ? (
-                showSkeleton && <CategoryTreeSkeleton />
-              ) : query.isError ? (
-                <Paper withBorder radius="lg">
-                  <EmptyState
-                    icon={IconAlertCircle}
-                    title={t.categories.errorTitle}
-                    description={apiErrorText(query.error, t)}
-                    action={
-                      <Button
-                        variant="light"
-                        loading={query.isFetching}
-                        onClick={() => void query.refetch()}
-                      >
-                        {t.errors.retry}
-                      </Button>
-                    }
-                  />
-                </Paper>
-              ) : (
-                <KindPanel
-                  kind={k}
-                  categories={categories}
-                  mobile={mobile}
-                  addButton={addButton(true)}
-                  onAction={handleAction}
-                  onAdd={() => open({ type: 'create', kind: k, parent: null })}
-                  onRestore={restore}
-                  onMove={actions.move}
-                />
-              ))}
-          </Tabs.Panel>
-        ))}
-      </Tabs>
+      {query.isPending ? (
+        showSkeleton && <CategoryTreeSkeleton />
+      ) : query.isError ? (
+        <Paper withBorder radius="lg">
+          <EmptyState
+            icon={IconAlertCircle}
+            title={t.categories.errorTitle}
+            description={apiErrorText(query.error, t)}
+            action={
+              <PendingButton
+                variant="light"
+                size="md"
+                pending={query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                {t.errors.retry}
+              </PendingButton>
+            }
+          />
+        </Paper>
+      ) : (
+        <KindPanel
+          // Своё состояние у каждого вида, как было у отдельных вкладок.
+          key={kind}
+          kind={kind}
+          categories={categories}
+          mobile={mobile}
+          addButton={addButton(true)}
+          onAction={handleAction}
+          onAdd={() => open({ type: 'create', kind, parent: null })}
+          onRestore={restore}
+          onMove={actions.move}
+        />
+      )}
 
       <ResponsiveSheet
         opened={opened}

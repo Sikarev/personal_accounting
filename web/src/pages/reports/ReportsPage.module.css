@@ -4,11 +4,6 @@
   gap: var(--mantine-spacing-lg);
 }
 
-/* Кнопки — зона касания не ниже 44 px (у Mantine md — 42 px). */
-.touchButton {
-  min-height: var(--app-touch-target);
-}
-
 /* Блок-карточка: пустые состояния, ошибка, заглушки вкладок. */
 .card {
   border: 1px solid var(--mantine-color-default-border);

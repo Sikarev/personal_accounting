@@ -1,4 +1,5 @@
-/* Кнопки — зона касания не ниже 44 px (у Mantine md — 42 px). */
+/* Кнопки — зона касания не ниже 44 px (ux.md, раздел 6). Кнопкам size="md" это
+   уже даёт тема (theme.ts), класс нужен остальным: sm, ActionIcon, ссылки-кнопки. */
 .touchButton {
   min-height: var(--app-touch-target);
 }

@@ -108,7 +108,8 @@ paths:
         до поиска аккаунта). При превышении лимитов — 429 `too_many_requests`
         с заголовком `Retry-After`: 5 попыток за 15 минут для пары «e-mail + IP»,
         50 неудачных попыток в час для e-mail со всех адресов, 20 запросов
-        в минуту с одного IP.
+        в минуту с одного IP. Сервер перегружен расчётами хеша пароля — 503
+        `server_busy` с `Retry-After`.
       tags: [auth]
       security: []
       requestBody:
@@ -409,7 +410,9 @@ paths:
       description: |
         Новый счёт встаёт в конец своей группы (общие или личные).
         Ошибки: 422 `validation_failed` (в т. ч. `invalid_value` у `currency`,
-        если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов).
+        если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов);
+        409 `limit_reached` — в семье уже 500 счетов (включая архивные и личные
+        других участников).
       tags: [accounts]
       requestBody:
         required: true
@@ -457,7 +460,8 @@ paths:
       summary: Изменить счёт
       description: |
         Полная замена редактируемых полей. Валюта и видимость не меняются.
-        Архивный счёт редактировать можно.
+        Архивный счёт редактировать можно. 409 `balance_out_of_range` — с новым
+        начальным остатком остаток счёта вышел бы за ±10^15.
       tags: [accounts]
       requestBody:
         required: true
@@ -535,6 +539,9 @@ paths:
         `adjustment` на разницу (фактический − текущий) с датой «сегодня»
         в часовом поясе пользователя. Разница 0 — операция не создаётся,
         `transactionId` в ответе нет. Архивный счёт — 409 `account_archived`.
+        Остаток, записанный до инварианта и не помещающийся в int64 с запасом
+        (по модулю больше 2^63 − 1 − 10^15), — 409 `balance_out_of_range`:
+        разницу с ним не посчитать.
       tags: [accounts]
       requestBody:
         required: true
@@ -579,6 +586,7 @@ paths:
         Ошибки (422 `validation_failed`): у поля `parentId` — `invalid_parent`
         (родителя нет в семье, он другого вида, сам подкатегория или в архиве);
         у поля `name` — `name_taken` (у соседей, в т. ч. архивных, уже есть такое имя).
+        409 `limit_reached` — в семье уже 1000 категорий (обоих видов, включая архивные).
       tags: [categories]
       requestBody:
         required: true
@@ -788,6 +796,8 @@ paths:
         для вида операции, `to_amount_mismatch` у `toAmount` (перевод между
         счетами одной валюты с другой суммой зачисления), `invalid_format`
         у `date` (несуществующая дата) и `comment` (управляющие символы).
+        409 `balance_out_of_range` — остаток счёта (или счёта зачисления)
+        вышел бы за ±10^15.
       tags: [transactions]
       requestBody:
         required: true
@@ -875,8 +885,9 @@ paths:
         Полная замена, тело — как у создания; вид можно менять (расход ↔ доход ↔
         перевод). Ошибки: 404 `not_found`; 403 `transaction_readonly` (пользователь
         видит не все счета операции); 409 `adjustment_readonly` (корректировку
-        не правят — только удаляют); 422 — как у создания. Счёт и категория,
-        которые не менялись, могут быть в архиве.
+        не правят — только удаляют); 422 — как у создания; 409
+        `balance_out_of_range` — остаток старого или нового счёта вышел бы
+        за ±10^15. Счёт и категория, которые не менялись, могут быть в архиве.
       tags: [transactions]
       requestBody:
         required: true
@@ -898,7 +909,8 @@ paths:
       summary: Удалить операцию
       description: |
         Мягкое удаление (отмена — `restore`). Корректировку удалить можно.
-        Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+        Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+        `balance_out_of_range` — без операции остаток счёта вышел бы за ±10^15.
       tags: [transactions]
       responses:
         "204":
@@ -914,7 +926,8 @@ paths:
       summary: Вернуть удалённую операцию
       description: |
         Отмена удаления. Идемпотентно: неудалённая операция возвращается как есть.
-        Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+        Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+        `balance_out_of_range` — с операцией остаток счёта вышел бы за ±10^15.
       tags: [transactions]
       responses:
         "200":
@@ -1490,6 +1503,11 @@ components:
       description: |
         Ошибка в формате RFC 9457. Клиент выбирает текст для пользователя по `code`;
         `detail` — пояснение для разработчика и запасной вариант.
+
+        Общие для всех операций: тело запроса больше 64 КиБ — 413
+        `request_too_large`, не в UTF-8 — 400 `bad_request`; операции, которые
+        считают хеш пароля, при перегрузке сервера — 503 `server_busy`
+        с `Retry-After`.
       required: [type, title, status, code]
       properties:
         type:
@@ -1516,7 +1534,8 @@ components:
             `forbidden_origin`, `not_found`, `method_not_allowed`, `too_many_requests`, `internal`,
             `account_has_transactions`, `account_archived`, `transaction_readonly`,
             `adjustment_readonly`,
-            `not_owner`, `last_owner`, `cannot_remove_self`, `sole_member`, `owner_must_transfer`.
+            `not_owner`, `last_owner`, `cannot_remove_self`, `sole_member`, `owner_must_transfer`,
+            `request_too_large`, `server_busy`, `limit_reached`, `balance_out_of_range`.
           example: not_found
         errors:
           type: array

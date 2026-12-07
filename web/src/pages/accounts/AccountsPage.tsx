@@ -39,6 +39,7 @@ import {
   EmptyState,
   Money,
   PageHeader,
+  PendingButton,
   ResponsiveSheet,
   SortableList,
 } from '../../shared/ui'
@@ -171,7 +172,6 @@ export function AccountsPage() {
   const createButton = (
     <Button
       size="md"
-      className={classes.touchButton}
       leftSection={<IconPlus size={icons.size.md} stroke={icons.stroke} />}
       onClick={() => openSheet({ kind: 'create' })}
       data-create-account
@@ -191,14 +191,14 @@ export function AccountsPage() {
           title={t.accounts.loadError}
           description={apiErrorText(query.error, t)}
           action={
-            <Button
+            <PendingButton
               variant="default"
               size="md"
-              loading={query.isFetching}
+              pending={query.isFetching}
               onClick={() => void query.refetch()}
             >
               {t.errors.retry}
-            </Button>
+            </PendingButton>
           }
         />
       </Paper>
@@ -314,7 +314,6 @@ function SheetContent({
               <Button
                 variant="default"
                 size="md"
-                className={classes.touchButton}
                 leftSection={<IconArrowUp size={icons.size.md} stroke={icons.stroke} />}
                 aria-disabled={atTop || undefined}
                 data-disabled={atTop || undefined}
@@ -325,7 +324,6 @@ function SheetContent({
               <Button
                 variant="default"
                 size="md"
-                className={classes.touchButton}
                 leftSection={<IconArrowDown size={icons.size.md} stroke={icons.stroke} />}
                 aria-disabled={atBottom || undefined}
                 data-disabled={atBottom || undefined}
@@ -339,7 +337,6 @@ function SheetContent({
             <Button
               variant="default"
               size="md"
-              className={classes.touchButton}
               leftSection={<IconScale size={icons.size.md} stroke={icons.stroke} />}
               onClick={() => onAdjust(account)}
             >
@@ -349,7 +346,6 @@ function SheetContent({
           <Button
             variant="default"
             size="md"
-            className={classes.touchButton}
             leftSection={
               archived ? (
                 <IconArrowBackUp size={icons.size.md} stroke={icons.stroke} />
@@ -366,7 +362,6 @@ function SheetContent({
             <Button
               variant="default"
               size="md"
-              className={classes.touchButton}
               leftSection={<IconTrash size={icons.size.md} stroke={icons.stroke} />}
               onClick={act(actions.remove)}
             >
@@ -571,7 +566,6 @@ function ArchiveBlock({
                 <Button
                   variant="subtle"
                   size="md"
-                  className={classes.touchButton}
                   onClick={() => onUnarchive(account)}
                   aria-label={`${t.accounts.actions.unarchive} «${account.name}»`}
                 >

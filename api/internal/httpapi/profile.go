@@ -81,7 +81,7 @@ func (s *server) checkCurrentPassword(ctx context.Context, userID uuid.UUID, pas
 	}
 	ok := false
 	if hash != nil { // в MVP пароль есть у всех; без пароля подтвердить нечем
-		if ok, err = auth.VerifyPassword(*hash, password); err != nil {
+		if ok, err = s.verifyPassword(ctx, *hash, password); err != nil {
 			return fmt.Errorf("verify password of user %s: %w", userID, err)
 		}
 	}
@@ -129,21 +129,73 @@ func (s *server) RequestEmailChange(ctx context.Context, req oapi.RequestEmailCh
 	}
 
 	// Токен хранит новый адрес; новый запрос гасит прежний (createEmailToken).
-	token, err := s.issueEmailToken(ctx, p.UserID, email, dbgen.EmailTokenPurposeChangeEmail)
+	token, err := s.issueEmailChangeToken(ctx, p.UserID, email)
 	if err != nil {
 		return nil, err
 	}
 	attrs := mailLogAttrs(ctx, dbgen.EmailTokenPurposeChangeEmail, p.UserID)
 	link := s.emailLink(changeEmailPath, token)
 	s.mail.SendFunc(func(context.Context) (mail.Message, error) {
-		return mail.ChangeEmail(mail.Letter{Name: u.Name, Email: email, Link: link})
+		return mail.ChangeEmail(mail.Letter{Email: email, Link: link})
 	}, attrs...)
 	// Уведомление на прежний адрес: если смену затеял не владелец (украденная
 	// сессия и пароль), он узнает об этом до того, как потеряет адрес входа.
+	// Новый адрес (его ввёл пользователь) — только если прежний подтверждён:
+	// иначе прежний адрес мог быть чужим (регистрация на чужой адрес), и
+	// уведомление стало бы каналом для произвольного текста постороннему.
+	notice := mail.Letter{Email: u.Email}
+	if u.EmailVerifiedAt != nil {
+		notice.NewEmail = email
+	}
 	s.mail.SendFunc(func(context.Context) (mail.Message, error) {
-		return mail.EmailChangeNotice(mail.Letter{Name: u.Name, Email: u.Email, NewEmail: email})
+		return mail.EmailChangeNotice(notice)
 	}, attrs...)
 	return oapi.RequestEmailChange202Response{}, nil
+}
+
+// issueEmailChangeToken выдаёт токен смены e-mail под блокировкой строки
+// пользователя, перепроверив, что сессия запроса ещё существует (техдолг №54).
+//
+// Сессию проверяет authenticate в начале запроса, но до выдачи токена
+// проходят проверка пароля (argon2id, десятки мс) и проверка адреса. Если
+// за это время владелец сменил пароль (ChangePassword удаляет остальные
+// сессии и токены смены e-mail), токен, выданный после его коммита, пережил
+// бы смену пароля — и злоумышленник с украденной сессией подтвердил бы свой
+// адрес. ChangePassword и сброс пароля берут ту же блокировку строки
+// пользователя, поэтому операции упорядочены: либо токен выдан раньше и смена
+// пароля его удалит, либо смена пароля раньше — и сессии уже нет (401).
+func (s *server) issueEmailChangeToken(ctx context.Context, userID uuid.UUID, email string) (string, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	now := s.now()
+
+	if err := q.LockUser(ctx, userID); err != nil {
+		return "", fmt.Errorf("lock user: %w", err)
+	}
+	// В READ COMMITTED каждый запрос видит данные, закоммиченные до его
+	// начала, поэтому проверка после блокировки видит удаление сессии
+	// транзакцией, которая держала блокировку перед нами.
+	alive, err := q.SessionExists(ctx, dbgen.SessionExistsParams{
+		TokenHash: auth.HashToken(sessionTokenFrom(ctx)), UserID: userID, Now: now,
+	})
+	if err != nil {
+		return "", fmt.Errorf("check session: %w", err)
+	}
+	if !alive {
+		return "", problem.Unauthorized()
+	}
+	token, err := s.createEmailToken(ctx, q, userID, email, dbgen.EmailTokenPurposeChangeEmail, now)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("commit email change token: %w", err)
+	}
+	return token, nil
 }
 
 // ConfirmEmailChange — публичная операция: ссылку из письма могут открыть
@@ -195,7 +247,10 @@ func (s *server) ChangePassword(ctx context.Context, req oapi.ChangePasswordRequ
 	if err := s.checkCurrentPassword(ctx, p.UserID, req.Body.CurrentPassword, "currentPassword"); err != nil {
 		return nil, err
 	}
-	hash := auth.HashPassword(req.Body.NewPassword)
+	hash, err := s.hashPassword(ctx, req.Body.NewPassword)
+	if err != nil {
+		return nil, err
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -203,6 +258,13 @@ func (s *server) ChangePassword(ctx context.Context, req oapi.ChangePasswordRequ
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
+	// Блокировка строки пользователя — первой: выдача токена смены e-mail
+	// (issueEmailChangeToken) берёт её же и после нас перепроверит сессию,
+	// которую мы сейчас удалим (техдолг №54). UPDATE ниже тоже заблокировал
+	// бы строку, но явная блокировка не зависит от порядка запросов.
+	if err := q.LockUser(ctx, p.UserID); err != nil {
+		return nil, fmt.Errorf("lock user: %w", err)
+	}
 	if err := q.SetPasswordHash(ctx, dbgen.SetPasswordHashParams{PasswordHash: &hash, Now: s.now(), UserID: p.UserID}); err != nil {
 		return nil, fmt.Errorf("set password: %w", err)
 	}

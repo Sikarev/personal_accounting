@@ -1,4 +1,7 @@
-import { createTheme, rem, type CSSVariablesResolver } from '@mantine/core'
+import { Button, createTheme, Input, rem, type CSSVariablesResolver } from '@mantine/core'
+
+import { messages } from './shared/i18n'
+import themeClasses from './theme.module.css'
 
 // Дизайн-токены приложения (docs/ux.md, раздел 2). Значения «на месте» в компонентах
 // запрещены: только токены отсюда или CSS-переменные, которые они порождают.
@@ -121,6 +124,21 @@ export const theme = createTheme({
   focusRing: 'auto',
 
   components: {
+    // Поля и кнопки размера md — высотой в зону касания 44 px (ux.md, раздел 6) вместо
+    // 42 px Mantine. Через vars компонента, а не переменной --input-height-md на :root:
+    // Mantine объявляет её заново на обёртке каждого поля, и глобальная не доходит до
+    // <input>. vars темы ставятся в style элемента после своих vars компонента — перекрывают.
+    // Input покрывает и TextInput, PasswordInput, Select, NumberInput: все они рисуют Input.
+    Input: Input.extend({
+      vars: (_theme, props) => ({
+        wrapper: props.size === 'md' ? { '--input-height': 'var(--app-touch-target)' } : {},
+      }),
+    }),
+    Button: Button.extend({
+      vars: (_theme, props) => ({
+        root: props.size === 'md' ? { '--button-height': 'var(--app-touch-target)' } : {},
+      }),
+    }),
     Modal: {
       defaultProps: { transitionProps: { duration: 200 } },
     },
@@ -129,6 +147,16 @@ export const theme = createTheme({
     },
     Notifications: {
       defaultProps: { transitionDuration: 200 },
+    },
+    // Каждый тост (notifications.show) рисуется этим компонентом, поэтому правила
+    // доступности тостов — здесь, а не в вызовах: новый вызов их не забудет.
+    // closeButtonProps вызова заменяет эти целиком — свой aria-label там обязателен.
+    Notification: {
+      defaultProps: { closeButtonProps: { 'aria-label': messages.common.close } },
+      classNames: {
+        description: themeClasses.notificationDescription,
+        closeButton: themeClasses.notificationCloseButton,
+      },
     },
   },
 })

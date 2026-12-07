@@ -72,7 +72,10 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 
 	// Хеш считаем до транзакции: он занимает десятки миллисекунд, а держать
 	// транзакцию открытой без нужды не стоит.
-	passwordHash := auth.HashPassword(b.Password)
+	passwordHash, err := s.hashPassword(ctx, b.Password)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now()
 	version := termsVersion
 
@@ -129,7 +132,7 @@ func (s *server) Register(ctx context.Context, req oapi.RegisterRequestObject) (
 		return nil, fmt.Errorf("commit registration: %w", err)
 	}
 	s.sendVerifyLetter(ctx, userID, mail.Letter{
-		Name: name, Email: email, Link: s.emailLink(verifyEmailPath, verifyToken),
+		Email: email, Link: s.emailLink(verifyEmailPath, verifyToken),
 	})
 
 	me, err := s.me(ctx, userID, familyID)
@@ -202,13 +205,17 @@ func (s *server) Login(ctx context.Context, req oapi.LoginRequestObject) (oapi.L
 func (s *server) checkPassword(ctx context.Context, email, password string) (uuid.UUID, bool, error) {
 	row, err := s.q.GetUserCredentialsByEmail(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.PasswordHash == nil) {
-		_, _ = auth.VerifyPassword(s.dummyHash, password)
+		// Результат не нужен, а ошибка — только занятый семафор или ушедший
+		// клиент (dummyHash разбирается всегда): её отдаём как есть.
+		if _, err := s.verifyPassword(ctx, s.dummyHash, password); err != nil {
+			return uuid.Nil, false, err
+		}
 		return uuid.Nil, false, nil
 	}
 	if err != nil {
 		return uuid.Nil, false, fmt.Errorf("get user credentials: %w", err)
 	}
-	ok, err := auth.VerifyPassword(*row.PasswordHash, password)
+	ok, err := s.verifyPassword(ctx, *row.PasswordHash, password)
 	if err != nil {
 		return uuid.Nil, false, fmt.Errorf("verify password of user %s: %w", row.ID, err)
 	}

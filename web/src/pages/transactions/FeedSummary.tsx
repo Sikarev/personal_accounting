@@ -1,4 +1,4 @@
-import { Button, Paper, Skeleton, Text, Title, VisuallyHidden } from '@mantine/core'
+import { Paper, Skeleton, Text, Title, VisuallyHidden } from '@mantine/core'
 import { useId, type ReactNode } from 'react'
 
 import { apiErrorText, type TransactionSummary } from '../../shared/api'
@@ -6,7 +6,7 @@ import { useT } from '../../shared/i18n'
 import { summaryStats } from '../../shared/lib/transactionFeed'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
-import { Money } from '../../shared/ui'
+import { Money, PendingButton } from '../../shared/ui'
 import classes from './TransactionsPage.module.css'
 
 type SummaryQuery = {
@@ -47,15 +47,15 @@ export function FeedSummary({ query, filtered }: { query: SummaryQuery; filtered
         <Text size="sm">
           {t.feed.summary.loadError} {apiErrorText(query.error, t)}
         </Text>
-        <Button
+        <PendingButton
           variant="default"
           size="sm"
           className={classes.touchButton}
-          loading={query.isFetching}
+          pending={query.isFetching}
           onClick={() => void query.refetch()}
         >
           {t.errors.retry}
-        </Button>
+        </PendingButton>
       </div>
     )
   } else if (!query.data || !query.data.totals.some((total) => summaryStats(total).length)) {

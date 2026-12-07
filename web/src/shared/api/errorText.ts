@@ -61,6 +61,14 @@ export function apiErrorText(error: unknown, t: Messages): string {
       return t.errors.notSoleMember
     case 'family_has_data':
       return t.errors.familyHasData
+    case 'limit_reached':
+      return t.errors.limitReached
+    case 'balance_out_of_range':
+      return t.errors.balanceOutOfRange
+    case 'request_too_large':
+      return t.errors.requestTooLarge
+    case 'server_busy':
+      return t.errors.serverBusy
   }
 
   // Код неизвестен (новый в контракте или ответ не от нашего API) — решаем по статусу.

@@ -98,7 +98,7 @@ func (s *server) ResendVerificationEmail(ctx context.Context, _ oapi.ResendVerif
 		return nil, err
 	}
 	s.sendVerifyLetter(ctx, p.UserID, mail.Letter{
-		Name: u.Name, Email: u.Email, Link: s.emailLink(verifyEmailPath, token),
+		Email: u.Email, Link: s.emailLink(verifyEmailPath, token),
 	})
 	return oapi.ResendVerificationEmail204Response{}, nil
 }
@@ -132,7 +132,7 @@ func (s *server) RequestPasswordReset(ctx context.Context, req oapi.RequestPassw
 		if err != nil {
 			return mail.Message{}, err
 		}
-		return mail.ResetPassword(mail.Letter{Name: u.Name, Email: u.Email, Link: s.emailLink(resetPasswordPath, token)})
+		return mail.ResetPassword(mail.Letter{Email: u.Email, Link: s.emailLink(resetPasswordPath, token)})
 	}, mailLogAttrs(ctx, dbgen.EmailTokenPurposeResetPassword, u.ID)...)
 	return oapi.RequestPasswordReset202Response{}, nil
 }
@@ -151,7 +151,10 @@ func (s *server) ConfirmPasswordReset(ctx context.Context, req oapi.ConfirmPassw
 	} else if err != nil {
 		return nil, fmt.Errorf("find reset token: %w", err)
 	}
-	passwordHash := auth.HashPassword(req.Body.Password)
+	passwordHash, err := s.hashPassword(ctx, req.Body.Password)
+	if err != nil {
+		return nil, err
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -170,6 +173,9 @@ func (s *server) ConfirmPasswordReset(ctx context.Context, req oapi.ConfirmPassw
 	if err != nil {
 		return nil, fmt.Errorf("consume reset token: %w", err)
 	}
+	// UPDATE блокирует строку пользователя до конца транзакции — так же, как
+	// LockUser в смене пароля: выдача токена смены e-mail (issueEmailChangeToken)
+	// упорядочена с удалением сессий и токенов ниже (техдолг №54).
 	if err := q.SetPasswordHash(ctx, dbgen.SetPasswordHashParams{PasswordHash: &passwordHash, Now: now, UserID: tok.UserID}); err != nil {
 		return nil, fmt.Errorf("set password: %w", err)
 	}

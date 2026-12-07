@@ -268,34 +268,47 @@ test.describe('категории: дерево', () => {
     ])
   })
 
-  test('вкладка — в адресе', { tag: '@a11y' }, async ({ page }) => {
+  test('вид категорий — в адресе', { tag: '@a11y' }, async ({ page }) => {
     await mockCategories(page)
     await openCategories(page)
-    await page.getByRole('tab', { name: t.categories.kinds.income }).click()
+    await page
+      .getByRole('radiogroup', { name: t.categories.tabsLabel })
+      .getByText(t.categories.kinds.income)
+      .click()
     await expect(page).toHaveURL(/\?kind=income$/)
     await expect(page.getByRole('list', { name: t.categories.treeLabel.income })).toBeVisible()
     await expectNoAxeViolations(page)
     await page.reload()
-    await expect(page.getByRole('tab', { name: t.categories.kinds.income })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
+    await expect(page.getByRole('radio', { name: t.categories.kinds.income })).toBeChecked()
   })
 
-  test('зоны касания строк не меньше 44 px', { tag: '@a11y' }, async ({ page }) => {
-    await mockCategories(page)
-    await openCategories(page)
-    const targets = [
-      handle(page, 'Такси'),
-      page.getByRole('button', { name: t.categories.actionsLabel('Такси') }),
-      page.getByRole('button', { name: t.categories.archiveTitle(3) }),
-    ]
-    for (const target of targets) {
-      const box = await target.boundingBox()
+  test(
+    'зоны касания строк, вида и крестика окна не меньше 44 px',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await mockCategories(page)
+      await openCategories(page)
+      const targets = [
+        handle(page, 'Такси'),
+        page.getByRole('button', { name: t.categories.actionsLabel('Такси') }),
+        page.getByRole('button', { name: t.categories.archiveTitle(3) }),
+        // Сегмент «Расходы / Доходы» — подпись радиокнопки (родитель <input>).
+        page.getByRole('radio', { name: t.categories.kinds.income }).locator('xpath=..'),
+      ]
+      for (const target of targets) {
+        const box = await target.boundingBox()
+        expect(box?.width).toBeGreaterThanOrEqual(44)
+        expect(box?.height).toBeGreaterThanOrEqual(44)
+      }
+
+      // Крестик окна (ResponsiveSheet): на mobile — bottom sheet, на desktop — модалка.
+      await page.getByRole('button', { name: t.categories.add }).first().click()
+      const close = page.getByRole('dialog').getByRole('button', { name: t.common.close })
+      const box = await close.boundingBox()
       expect(box?.width).toBeGreaterThanOrEqual(44)
       expect(box?.height).toBeGreaterThanOrEqual(44)
-    }
-  })
+    },
+  )
 })
 
 test.describe('категории: состояния', () => {

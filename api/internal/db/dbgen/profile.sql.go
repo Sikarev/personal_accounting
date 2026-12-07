@@ -253,9 +253,9 @@ type LockPersonalAccountsParams struct {
 	UserID   uuid.UUID
 }
 
-// Личные счета пользователя, FOR UPDATE: правка, удаление и восстановление
-// операций по ним берут KEY SHARE на счета (LockTransactionAccounts),
-// корректировка — FOR UPDATE (LockAccount), поэтому дальше никто не изменит
+// Личные счета пользователя, FOR UPDATE: запись операций по ним берёт
+// FOR UPDATE на счета (LockTransactionAccounts), корректировка — тоже
+// (LockAccount), поэтому дальше никто не изменит
 // операции этих счетов. Порядок по id — как у LockTransactionAccounts.
 func (q *Queries) LockPersonalAccounts(ctx context.Context, arg LockPersonalAccountsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockPersonalAccounts, arg.FamilyID, arg.UserID)
@@ -298,6 +298,29 @@ FOR UPDATE
 func (q *Queries) LockUser(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockUser, userID)
 	return err
+}
+
+const sessionExists = `-- name: SessionExists :one
+SELECT EXISTS (
+    SELECT 1 FROM sessions
+    WHERE token_hash = $1 AND user_id = $2 AND expires_at > $3
+)
+`
+
+type SessionExistsParams struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	Now       time.Time
+}
+
+// Действующая сессия пользователя — перепроверка под блокировкой строки
+// пользователя (LockUser) перед выдачей токена смены e-mail: смена пароля
+// могла удалить её, пока шёл запрос (техдолг №54).
+func (q *Queries) SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sessionExists, arg.TokenHash, arg.UserID, arg.Now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setUserEmail = `-- name: SetUserEmail :exec

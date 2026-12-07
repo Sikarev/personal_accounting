@@ -1,57 +1,18 @@
-import { MantineProvider } from '@mantine/core'
-import { Notifications } from '@mantine/notifications'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
 import { handleUnauthorized } from '../features/auth/unauthorized'
 import { createQueryClient } from '../shared/api'
-import { useMobileLayout } from '../shared/lib/useMobileLayout'
-import { cssVariablesResolver, theme } from '../theme'
-import classes from './AppProviders.module.css'
 import { AppUpdatePrompt } from './layout/AppUpdatePrompt'
 import { NetworkBanner } from './layout/NetworkBanner'
 import { useThemeColorMeta } from './themeColor'
-
-/** Тема и тосты: всё, что нужно компонентам Mantine. Используется и в Storybook. */
-export function ThemeProviders({
-  children,
-  forceColorScheme,
-}: {
-  children: ReactNode
-  /** Принудительная тема (Storybook). В приложении — по настройке системы. */
-  forceColorScheme?: 'light' | 'dark'
-}) {
-  return (
-    <MantineProvider
-      theme={theme}
-      cssVariablesResolver={cssVariablesResolver}
-      defaultColorScheme="auto"
-      forceColorScheme={forceColorScheme}
-    >
-      <AppNotifications />
-      {children}
-    </MantineProvider>
-  )
-}
+import { ThemeProviders } from './ThemeProviders'
 
 /** Цвет строки состояния по выбранной теме (только приложение: в Storybook меток нет). */
 function ThemeColorMeta() {
   useThemeColorMeta()
   return null
-}
-
-function AppNotifications() {
-  const mobile = useMobileLayout()
-  // В мобильной раскладке тосты сверху по центру: снизу их закрывала бы клавиатура —
-  // после сохранения в быстром вводе фокус возвращается в сумму, и клавиатура остаётся
-  // поднятой. На desktop — в правом нижнем углу, не перекрывая контент.
-  return (
-    <Notifications
-      position={mobile ? 'top-center' : 'bottom-right'}
-      classNames={{ root: mobile ? classes.belowSafeArea : undefined }}
-    />
-  )
 }
 
 /**

@@ -35,6 +35,7 @@ import {
   ActiveFilterChips,
   EmptyState,
   PageHeader,
+  PendingButton,
   TransactionListSkeleton,
   transactionTitle,
 } from '../../shared/ui'
@@ -331,15 +332,15 @@ export function TransactionsPage() {
           title={t.feed.loadError}
           description={apiErrorText(failed[0].error, t)}
           action={
-            <Button
+            <PendingButton
               variant="default"
               size="md"
               className={classes.touchButton}
-              loading={failed.some((q) => q.isFetching)}
+              pending={failed.some((q) => q.isFetching)}
               onClick={() => failed.forEach((q) => void q.refetch())}
             >
               {t.errors.retry}
-            </Button>
+            </PendingButton>
           }
         />
       </Paper>

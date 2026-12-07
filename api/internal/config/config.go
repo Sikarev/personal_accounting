@@ -29,7 +29,8 @@ type Config struct {
 	DatabaseURL string
 
 	// CookieSecure — флаг Secure у cookie сессии (COOKIE_SECURE).
-	// По умолчанию включён в production и выключен в development:
+	// По умолчанию включён в production (выключить там нельзя — ошибка
+	// запуска) и выключен в development:
 	// локально API работает по http, и браузер не отправил бы Secure-cookie
 	// при открытии с телефона по адресу в локальной сети.
 	CookieSecure bool
@@ -83,7 +84,9 @@ var defaultSMTPPort = map[mail.TLSMode]string{
 }
 
 const (
-	defaultAppBaseURL = "http://localhost:5173"
+	// defaultDatabaseURL — Postgres из docker-compose.yml; только для development.
+	defaultDatabaseURL = "postgres://pa:pa_dev_password@localhost:5432/pa?sslmode=disable"
+	defaultAppBaseURL  = "http://localhost:5173"
 	// defaultCBRBaseURL — официальный XML-сервис ЦБ РФ; неофициальные зеркала не используем.
 	defaultCBRBaseURL = "https://www.cbr.ru/scripts"
 )
@@ -94,8 +97,16 @@ func Load() (Config, error) {
 	cfg := Config{
 		Env:                getEnv("APP_ENV", EnvDevelopment),
 		Addr:               getEnv("API_ADDR", ":8080"),
-		DatabaseURL:        getEnv("DATABASE_URL", "postgres://pa:pa_dev_password@localhost:5432/pa?sslmode=disable"),
+		DatabaseURL:        os.Getenv("DATABASE_URL"),
 		CSRFTrustedOrigins: splitList(os.Getenv("CSRF_TRUSTED_ORIGINS")),
+	}
+	if cfg.DatabaseURL == "" {
+		// Dev-строка с паролем из docker-compose.yml в production означала бы
+		// попытку подключиться к localhost и непонятную ошибку соединения.
+		if cfg.IsProduction() {
+			return Config{}, errors.New("DATABASE_URL обязателен в production")
+		}
+		cfg.DatabaseURL = defaultDatabaseURL
 	}
 
 	cfg.CookieSecure = cfg.IsProduction()
@@ -105,6 +116,11 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("COOKIE_SECURE: ожидается true или false, получено %q", v)
 		}
 		cfg.CookieSecure = b
+	}
+	if cfg.IsProduction() && !cfg.CookieSecure {
+		// В production только HTTPS (requirements.md §7): cookie без Secure
+		// браузер отправил бы и по http, где её видно в сети.
+		return Config{}, errors.New("COOKIE_SECURE=false запрещён в production: cookie сессии без Secure ушла бы и по http; API в production работает только за HTTPS")
 	}
 
 	proxies, err := ParsePrefixes(os.Getenv("TRUSTED_PROXIES"))

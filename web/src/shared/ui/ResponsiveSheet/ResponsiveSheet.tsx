@@ -5,7 +5,9 @@ import { useInRouterContext, useLocation, useNavigate, useNavigationType } from 
 import { useT } from '../../i18n'
 import { useCloseOnBack } from '../../lib/useCloseOnBack'
 import { useMobileLayout } from '../../lib/useMobileLayout'
+import { icons } from '../../../theme'
 import classes from './ResponsiveSheet.module.css'
+import { useToastsBelowSheetHeader } from './toastOffset'
 
 export type ResponsiveSheetProps = {
   opened: boolean
@@ -63,6 +65,7 @@ export function ResponsiveSheet({
   onHistoryReleased,
 }: ResponsiveSheetProps) {
   const mobileNow = useMobileLayout()
+  const headerRef = useToastsBelowSheetHeader()
   const [isMobile, setIsMobile] = useState(mobileNow)
   const [wasOpened, setWasOpened] = useState(opened)
   // Фиксируем вид при открытии. Это «подстройка состояния под пропсы» прямо в рендере
@@ -82,7 +85,14 @@ export function ResponsiveSheet({
   )
 
   const t = useT()
-  const closeButtonProps = { 'aria-label': t.common.close }
+  // Крестик с зоной касания 44 px (ux.md, раздел 6; size xl у CloseButton — 44 px и растёт
+  // со шрифтом), значок — прежнего размера. Отрицательные отступы (.close) не дают шапке
+  // окна вырасти из-за кнопки.
+  const closeButtonProps = {
+    'aria-label': t.common.close,
+    size: 'xl',
+    iconSize: icons.size.md,
+  } as const
 
   if (isMobile) {
     return (
@@ -91,7 +101,8 @@ export function ResponsiveSheet({
         <Drawer
           opened={opened}
           onClose={onClose}
-          title={title}
+          // Обёртка заголовка — чтобы найти шапку: тосты опускаются ниже неё (toastOffset.ts).
+          title={<span ref={headerRef}>{title}</span>}
           position="bottom"
           size={fullHeight ? '100%' : 'auto'}
           returnFocus={returnFocus}
@@ -101,6 +112,7 @@ export function ResponsiveSheet({
             content: fullHeight ? classes.sheetFull : classes.sheet,
             header: classes.header,
             title: classes.title,
+            close: classes.close,
             body: classes.body,
           }}
         >
@@ -123,7 +135,12 @@ export function ResponsiveSheet({
         radius="lg"
         centered
         closeButtonProps={closeButtonProps}
-        classNames={{ header: classes.header, title: classes.title, body: classes.body }}
+        classNames={{
+          header: classes.header,
+          title: classes.title,
+          close: classes.close,
+          body: classes.body,
+        }}
       >
         {children}
       </Modal>

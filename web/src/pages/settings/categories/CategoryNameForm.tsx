@@ -1,11 +1,11 @@
-import { Alert, Button, Stack, TextInput } from '@mantine/core'
+import { Alert, Stack, TextInput } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { apiErrorText, fieldErrorTexts } from '../../../shared/api'
 import { useT } from '../../../shared/i18n'
 import { useFormState } from '../../../shared/lib/useFormState'
-import { useOfflineSubmit } from '../../../shared/ui'
+import { PendingButton, useOfflineSubmit } from '../../../shared/ui'
 import { icons } from '../../../theme'
 import { categoryErrorOverrides } from './categoryErrors'
 
@@ -86,9 +86,9 @@ export function CategoryNameForm({
           data-autofocus
           required
         />
-        <Button type="submit" size="md" fullWidth loading={pending} {...offline.buttonProps}>
+        <PendingButton type="submit" size="md" fullWidth pending={pending} {...offline.buttonProps}>
           {submitLabel}
-        </Button>
+        </PendingButton>
         {offline.note}
       </Stack>
     </form>

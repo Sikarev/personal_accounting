@@ -1,4 +1,4 @@
-import { Button, CloseButton, Paper, Text, ThemeIcon } from '@mantine/core'
+import { CloseButton, Paper, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconMail } from '@tabler/icons-react'
 import { useId, useState } from 'react'
@@ -6,6 +6,7 @@ import { useId, useState } from 'react'
 import { apiErrorText, useGetMe, useResendVerificationEmail } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { useMobileLayout } from '../../shared/lib/useMobileLayout'
+import { PendingButton } from '../../shared/ui'
 import { icons } from '../../theme'
 import classes from './EmailVerificationBanner.module.css'
 import { dismissVerifyBanner, isVerifyBannerDismissed } from './verifyBannerDismissal'
@@ -71,14 +72,14 @@ export function EmailVerificationBanner() {
           {t.auth.banner.description(user.email)}
         </Text>
         <div className={classes.action}>
-          <Button
+          <PendingButton
             variant="light"
             size="md"
-            loading={resend.isPending}
+            pending={resend.isPending}
             onClick={() => resend.mutate()}
           >
             {t.auth.banner.resend}
-          </Button>
+          </PendingButton>
         </div>
       </div>
     </Paper>

@@ -57,11 +57,6 @@
   margin-bottom: var(--mantine-spacing-lg);
 }
 
-/* Кнопки и ссылки-кнопки — зона касания не ниже 44 px (у Mantine md — 42 px). */
-.touchButton {
-  min-height: var(--app-touch-target);
-}
-
 /* ——— Баланс и счета ——— */
 
 /* Строки доходят до скруглённых краёв карточки — обрезаем по радиусу. Карточка —

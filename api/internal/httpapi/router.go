@@ -55,6 +55,16 @@ type Options struct {
 	// ExportWriteTimeout — дедлайн на запись очередного куска выгрузки в
 	// соединение; 0 — exportWriteTimeout (30 с).
 	ExportWriteTimeout time.Duration
+	// PasswordHashConcurrency — сколько хешей пароля (argon2id) может
+	// считаться одновременно во всём процессе; 0 — 2 × runtime.NumCPU().
+	PasswordHashConcurrency int
+	// PasswordHashWait — сколько запрос ждёт места для расчёта хеша,
+	// прежде чем получить 503; 0 — hashWait (5 с).
+	PasswordHashWait time.Duration
+
+	// hashGate — готовый семафор вместо PasswordHashConcurrency: тесты
+	// заполняют его сами, чтобы проверить ответ 503.
+	hashGate *hashGate
 }
 
 // exportWriteTimeout — умолчание Options.ExportWriteTimeout.
@@ -144,6 +154,17 @@ func (o Options) withDefaults() Options {
 	if o.ExportWriteTimeout == 0 {
 		o.ExportWriteTimeout = exportWriteTimeout
 	}
+	if o.hashGate == nil {
+		slots := o.PasswordHashConcurrency
+		if slots == 0 {
+			slots = defaultHashSlots()
+		}
+		wait := o.PasswordHashWait
+		if wait == 0 {
+			wait = hashWait
+		}
+		o.hashGate = newHashGate(slots, wait)
+	}
 	if o.AppBaseURL == "" {
 		o.AppBaseURL = "http://localhost:5173"
 	}
@@ -214,7 +235,7 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 	// middleware.RealIP из chi не используется: он безусловно доверяет
 	// X-Forwarded-For. Свой withClientInfo верит заголовку только от
 	// доверенных прокси (TRUSTED_PROXIES).
-	r.Use(withClientInfo(opts.TrustedProxies))
+	r.Use(withClientInfo(logger, opts.TrustedProxies))
 	r.Use(requestID)
 	// Заголовки безопасности — на все ответы, включая 404, 429 и 500 от recoverer.
 	r.Use(securityHeaders(opts.HSTS))
@@ -229,6 +250,9 @@ func NewRouter(logger *slog.Logger, db *pgxpool.Pool, opts Options) (http.Handle
 	// в том числе на неизвестные адреса и неподдерживаемые методы.
 	r.Route("/api", func(api chi.Router) {
 		api.Use(csrf.Handler)
+		// Тело читается здесь, до лимитов частоты и проверки по контракту:
+		// дальше всё работает с копией не больше maxRequestBody (body.go).
+		api.Use(limitBody)
 		// NotFound/MethodNotAllowed задаём до Route("/v1"): chi копирует их
 		// во вложенный роутер в момент монтирования.
 		api.NotFound(notFound)

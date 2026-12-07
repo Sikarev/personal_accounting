@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -18,6 +19,19 @@ import (
 
 // foreignKeyViolation — SQLSTATE нарушения внешнего ключа.
 const foreignKeyViolation = "23503"
+
+const (
+	// maxBalance — предел остатка счёта по модулю в минимальных единицах,
+	// как у схемы MoneyAmount (±10^15). Инвариант: после любой записи остаток
+	// каждого затронутого счёта в пределах ±maxBalance (checkBalances).
+	// Так остаток и его сумма по всем счетам семьи (≤ 500 × 10^15) не
+	// переполняют int64 (~9,2·10^18), а в JS остаётся точным (< 2^53).
+	maxBalance int64 = 1_000_000_000_000_000
+	// maxFamilyAccounts — потолок счетов в семье, включая архивные и личные
+	// других участников (аудит этапа 6, п. 1.6). Реальной семье хватает
+	// десятков; потолок защищает от раздувания данных и ответов.
+	maxFamilyAccounts = 500
+)
 
 // Значения видимости. Свои константы, а не сгенерированные: oapi-codegen
 // называет значения enum коротко (oapi.Private), пока имена не совпали с
@@ -72,7 +86,28 @@ func (s *server) CreateAccount(ctx context.Context, req oapi.CreateAccountReques
 		initialBalance = *b.InitialBalance
 	}
 
-	id, err := s.q.CreateAccount(ctx, dbgen.CreateAccountParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	// Подсчёт и вставка — под блокировкой счетов семьи: иначе параллельные
+	// запросы увидели бы 499 счетов одновременно и превысили потолок.
+	if err := q.LockFamilyAccounts(ctx, p.FamilyID); err != nil {
+		return nil, fmt.Errorf("lock family accounts: %w", err)
+	}
+	n, err := q.CountFamilyAccounts(ctx, p.FamilyID)
+	if err != nil {
+		return nil, fmt.Errorf("count family accounts: %w", err)
+	}
+	if n >= maxFamilyAccounts {
+		return nil, problem.Conflict(problem.CodeLimitReached,
+			fmt.Sprintf("В семье уже %d счетов — это максимум. Удалите ненужные счета.", maxFamilyAccounts))
+	}
+	// Остаток нового счёта — initialBalance, его предел (±10^15) уже
+	// проверил контракт (MoneyAmount).
+	id, err := q.CreateAccount(ctx, dbgen.CreateAccountParams{
 		FamilyID:       p.FamilyID,
 		OwnerUserID:    owner,
 		Name:           name,
@@ -92,6 +127,9 @@ func (s *server) CreateAccount(ctx context.Context, req oapi.CreateAccountReques
 	if err != nil {
 		return nil, fmt.Errorf("create account: %w", err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit create account: %w", err)
+	}
 	acc, err := s.getAccountNow(ctx, p, id)
 	if err != nil {
 		return nil, err
@@ -106,7 +144,22 @@ func (s *server) UpdateAccount(ctx context.Context, req oapi.UpdateAccountReques
 	if err != nil {
 		return nil, err
 	}
-	id, err := s.q.UpdateAccount(ctx, dbgen.UpdateAccountParams{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	q := s.q.WithTx(tx)
+	// Начальный остаток входит в остаток счёта, поэтому правка проверяет
+	// инвариант — под блокировкой счёта, как запись операций: иначе
+	// параллельная операция сдвинула бы остаток между проверкой и коммитом.
+	// Сам UPDATE берёт FOR NO KEY UPDATE, который со вставкой операций
+	// (FOR KEY SHARE внешнего ключа) не конфликтует, — нужен явный FOR UPDATE.
+	_, err = q.LockAccount(ctx, dbgen.LockAccountParams{ID: req.AccountId, FamilyID: p.FamilyID, UserID: p.UserID})
+	if err := accountErr(err, "lock account"); err != nil {
+		return nil, err
+	}
+	id, err := q.UpdateAccount(ctx, dbgen.UpdateAccountParams{
 		Name:           name,
 		Type:           dbgen.AccountType(b.Type),
 		InitialBalance: b.InitialBalance,
@@ -119,6 +172,12 @@ func (s *server) UpdateAccount(ctx context.Context, req oapi.UpdateAccountReques
 	})
 	if err := accountErr(err, "update account"); err != nil {
 		return nil, err
+	}
+	if err := checkBalances(ctx, q, p.FamilyID, id); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit update account: %w", err)
 	}
 	acc, err := s.getAccountNow(ctx, p, id)
 	if err != nil {
@@ -264,6 +323,10 @@ func (s *server) AdjustAccountBalance(ctx context.Context, req oapi.AdjustAccoun
 	if err := q.LockFamilyCategoriesShared(ctx, p.FamilyID); err != nil {
 		return nil, fmt.Errorf("lock categories shared: %w", err)
 	}
+	// Строка семьи — до счёта, как у записи операций (LockFamilyKeyShare).
+	if err := lockFamilyRow(ctx, q, p.FamilyID); err != nil {
+		return nil, err
+	}
 
 	// Блокировка счёта — до чтения остатка: иначе две одновременные
 	// корректировки посчитали бы разницу от одного и того же остатка.
@@ -280,6 +343,14 @@ func (s *server) AdjustAccountBalance(ctx context.Context, req oapi.AdjustAccoun
 	}
 
 	resp := oapi.AdjustAccountBalance200JSONResponse{Account: acc}
+	// Новый остаток — req.Body.Balance, он в пределах ±maxBalance (контракт),
+	// поэтому инвариант после корректировки выполнен сам, и ею же можно
+	// исправить остаток, записанный до инварианта. Переполниться может
+	// только разность: при |остаток| > MaxInt64 − maxBalance (такой остаток
+	// мог и не поместиться в int64 — ListAccounts его ограничивает).
+	if acc.Balance > math.MaxInt64-maxBalance || acc.Balance < -(math.MaxInt64-maxBalance) {
+		return nil, errBalanceOutOfRange()
+	}
 	diff := req.Body.Balance - acc.Balance
 	if diff == 0 {
 		return resp, nil // остаток уже такой: операция не нужна
@@ -405,6 +476,28 @@ func accountErr(err error, op string) error {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil
+}
+
+// checkBalances проверяет инвариант остатка: у каждого из счетов ids
+// остаток в пределах ±maxBalance. Вызывается в транзакции после записи,
+// пока счета заблокированы FOR UPDATE; нарушение — 409, транзакция
+// откатывается (defer tx.Rollback).
+func checkBalances(ctx context.Context, q *dbgen.Queries, familyID uuid.UUID, ids ...uuid.UUID) error {
+	out, err := q.AccountBalancesOutOfRange(ctx, dbgen.AccountBalancesOutOfRangeParams{
+		FamilyID: familyID, Ids: ids, MaxBalance: maxBalance,
+	})
+	if err != nil {
+		return fmt.Errorf("check balances: %w", err)
+	}
+	if out {
+		return errBalanceOutOfRange()
+	}
+	return nil
+}
+
+func errBalanceOutOfRange() *problem.Problem {
+	return problem.Conflict(problem.CodeBalanceOutOfRange,
+		"Остаток счёта вышел бы за допустимый предел (10^15 минимальных единиц).")
 }
 
 func errAccountHasTransactions() *problem.Problem {

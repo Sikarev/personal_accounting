@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -31,12 +33,34 @@ const maxUserAgentLen = 512
 
 // withClientInfo определяет реальный IP клиента и кладёт его вместе
 // с User-Agent в контекст. Стоит первым, чтобы IP попал и в лог запросов.
-func withClientInfo(trustedProxies []netip.Prefix) func(http.Handler) http.Handler {
+//
+// Первый запрос с X-Forwarded-For от адреса не из trustedProxies пишет
+// в лог предупреждение (один раз на роутер, то есть на процесс): так выглядит
+// API за обратным прокси, которого нет в TRUSTED_PROXIES, — тогда клиентом
+// считается прокси, и все пользователи делят его лимиты по IP (один
+// подбирает пароль — вход блокируется всем). Тот же заголовок может прислать
+// и сам клиент напрямую, поэтому это предупреждение, а не ошибка.
+func withClientInfo(logger *slog.Logger, trustedProxies []netip.Prefix) func(http.Handler) http.Handler {
+	var warnOnce sync.Once
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			xff := r.Header.Values("X-Forwarded-For")
 			info := clientInfo{
-				IP:        clientIP(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), trustedProxies),
+				IP:        clientIP(r.RemoteAddr, xff, trustedProxies),
 				UserAgent: sanitizeUserAgent(r.UserAgent()),
+			}
+			if len(xff) > 0 {
+				if peer := parseAddr(r.RemoteAddr); peer.IsValid() && !isTrusted(peer, trustedProxies) {
+					warnOnce.Do(func() {
+						// В тексте — только адрес соединения: если это прокси, его
+						// и нужно добавить в TRUSTED_PROXIES. Значение заголовка
+						// (адреса пользователей) в лог не пишем.
+						logger.Warn("X-Forwarded-For от адреса не из TRUSTED_PROXIES проигнорирован: "+
+							"если API работает за обратным прокси, все клиенты сейчас делят один лимит частоты по IP прокси; "+
+							"добавьте адрес прокси в TRUSTED_PROXIES (предупреждение выводится один раз)",
+							"peer", peer.String(), "trusted_proxies", len(trustedProxies))
+					})
+				}
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), clientInfoKey, info)))
 		})

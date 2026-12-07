@@ -1,4 +1,4 @@
-import { Button, Skeleton, Stack, VisuallyHidden } from '@mantine/core'
+import { Skeleton, Stack, VisuallyHidden } from '@mantine/core'
 import { IconCloudOff, IconWifiOff } from '@tabler/icons-react'
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
 
@@ -7,7 +7,7 @@ import { apiErrorText, isUnauthorizedError, useGetMe } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { safeNextPath } from '../../shared/lib/safeNext'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
-import { AuthLayout, EmptyState } from '../../shared/ui'
+import { AuthLayout, EmptyState, PendingButton } from '../../shared/ui'
 import classes from './RouteGuards.module.css'
 
 /**
@@ -105,9 +105,9 @@ function SessionError({
         title={t.auth.session.errorTitle}
         description={apiErrorText(error, t)}
         action={
-          <Button variant="light" size="md" onClick={onRetry} loading={retrying}>
+          <PendingButton variant="light" size="md" onClick={onRetry} pending={retrying}>
             {t.errors.retry}
-          </Button>
+          </PendingButton>
         }
       />
     </AuthLayout>

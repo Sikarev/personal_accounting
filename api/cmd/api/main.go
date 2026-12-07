@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"personal-accounting/api/internal/cleanup"
 	"personal-accounting/api/internal/config"
 	"personal-accounting/api/internal/httpapi"
 	"personal-accounting/api/internal/logging"
@@ -29,6 +30,23 @@ const (
 	// shutdownTimeout — сколько ждать текущие запросы при остановке;
 	// столько же потом ждём письма, отправка которых уже началась.
 	shutdownTimeout = 10 * time.Second
+
+	// Таймауты HTTP-сервера: медленный клиент не должен держать соединение
+	// и горутину бесконечно (аудит безопасности этапа 6, п. 1.1).
+	//
+	// readHeaderTimeout — на заголовки запроса.
+	readHeaderTimeout = 5 * time.Second
+	// readTimeout — на весь запрос с телом. Тело не больше 64 КиБ
+	// (httpapi.maxRequestBody) — 15 с хватает и на медленном мобильном канале.
+	readTimeout = 15 * time.Second
+	// idleTimeout — сколько держать keep-alive соединение без запросов.
+	idleTimeout = 120 * time.Second
+	// maxHeaderBytes — предел заголовков (по умолчанию в Go 1 МиБ). Наши
+	// заголовки — cookie сессии и служебные, это сотни байт.
+	maxHeaderBytes = 16 << 10
+	// WriteTimeout не задаём: он общий на весь ответ и оборвал бы долгую
+	// выгрузку CSV. У экспорта свой дедлайн на каждую запись (httpapi,
+	// Options.ExportWriteTimeout), остальные ответы маленькие.
 )
 
 func main() {
@@ -54,6 +72,13 @@ func run() error {
 	// в лог без явного логгера (в т. ч. ошибки в main выше) — формат будет тем же.
 	logger := logging.New(os.Stdout, cfg.IsProduction())
 	slog.SetDefault(logger)
+	if cfg.IsProduction() && len(cfg.TrustedProxies) == 0 {
+		// Не ошибка: API может принимать соединения и напрямую. Но за обратным
+		// прокси без этой настройки клиентом считается прокси, и все
+		// пользователи делят его лимиты по IP (docs/api.md, «Реальный IP клиента»).
+		logger.Warn("TRUSTED_PROXIES не задан: X-Forwarded-For игнорируется; " +
+			"если API работает за обратным прокси, все клиенты будут делить один лимит частоты по IP прокси")
+	}
 
 	// ctx отменится по Ctrl+C или SIGTERM (так останавливает контейнер Docker).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -90,6 +115,15 @@ func run() error {
 		logger.Info("rates: sync disabled (RATES_SYNC=false)")
 	}
 
+	// Чистка просроченных сессий и токенов писем — тоже в фоне: при старте
+	// и раз в cleanup.DefaultInterval. Несколько экземпляров API ей не мешают
+	// (SKIP LOCKED, удаление идемпотентно — см. internal/cleanup).
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		cleanup.New(db, logger, cleanup.Options{}).Run(ctx, cleanup.DefaultInterval)
+	}()
+
 	router, err := httpapi.NewRouter(logger, db, httpapi.Options{
 		CookieSecure:       cfg.CookieSecure,
 		HSTS:               cfg.IsProduction(),
@@ -105,7 +139,10 @@ func run() error {
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
 
 	// ListenAndServe блокирует выполнение, поэтому запускаем его в горутине,
@@ -150,6 +187,12 @@ func run() error {
 	case <-ratesDone:
 	case <-time.After(shutdownTimeout):
 		logger.Warn("shutdown: синхронизация курсов не остановилась вовремя")
+	}
+	// Так же ждём чистку: запросы к БД отменяются вместе с ctx.
+	select {
+	case <-cleanupDone:
+	case <-time.After(shutdownTimeout):
+		logger.Warn("shutdown: чистка таблиц не остановилась вовремя")
 	}
 	return shutdownErr
 }

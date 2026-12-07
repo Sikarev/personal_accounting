@@ -86,7 +86,6 @@ export function ReportFilterBar(props: Props) {
       <Button
         variant="default"
         size="md"
-        className={classes.touchButton}
         leftSection={<IconAdjustmentsHorizontal size={icons.size.md} stroke={icons.stroke} />}
         onClick={() => setOpened(true)}
       >

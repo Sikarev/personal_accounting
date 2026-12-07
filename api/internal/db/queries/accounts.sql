@@ -8,7 +8,8 @@
 -- длинный список колонок и формулу остатка).
 -- Остаток = initial_balance + SUM(amount) там, где счёт account_id,
 -- + SUM(to_amount) там, где он to_account_id; только неудалённые операции,
--- без учёта даты. SUM(bigint) в Postgres — numeric, поэтому ::bigint.
+-- без учёта даты. SUM(bigint) в Postgres — numeric; в bigint приводится
+-- только ограниченное значение (см. «Переполнение» ниже).
 -- has_transactions учитывает и удалённые операции: удалить счёт с ними нельзя.
 -- Каждый EXISTS явно указывает deleted_at IS NULL / IS NOT NULL, чтобы попасть
 -- в свой частичный индекс (00001 и 00004); без этого условия — полный скан.
@@ -17,11 +18,20 @@
 -- CTE fx). Если у валюты нет ни одного курса, has_base_balance =
 -- false (base_balance тогда 0): так sqlc выводит обычные bool и int64, а не
 -- interface{} — nullability выражения из LATERAL он не выводит.
+--
+-- Переполнение. Остаток держится в пределах ±10^15 (инвариант при записи,
+-- AccountBalancesOutOfRange), но base_balance = остаток × курс может выйти
+-- за int64, а данные, записанные до инварианта, — и сам остаток. Голый
+-- ::bigint упал бы с ошибкой (500 на весь список счетов семьи), поэтому
+-- оба значения считаются в numeric и ограничиваются ±(2^63 − 1) перед
+-- приведением: LEAST(GREATEST(x, −max), max). Так же — во всех отчётах
+-- (reports.sql) и итогах ленты (TransactionDayTotals).
 SELECT a.id, a.owner_user_id, a.name, a.type, a.currency_code, a.initial_balance,
        a.include_in_total, a.color, a.sort_order, a.archived_at,
-       b.balance, b.has_transactions,
+       LEAST(GREATEST(b.balance, -9223372036854775807), 9223372036854775807)::bigint AS balance,
+       b.has_transactions,
        (conv.base_balance IS NOT NULL)::boolean AS has_base_balance,
-       COALESCE(conv.base_balance, 0)::bigint AS base_balance
+       LEAST(GREATEST(COALESCE(conv.base_balance, 0), -9223372036854775807), 9223372036854775807)::bigint AS base_balance
 FROM accounts a
 CROSS JOIN LATERAL (
     SELECT
@@ -32,7 +42,7 @@ CROSS JOIN LATERAL (
         + COALESCE((SELECT SUM(t.to_amount) FROM transactions t
                     WHERE t.family_id = a.family_id AND t.to_account_id = a.id
                       AND t.deleted_at IS NULL), 0)
-       )::bigint AS balance,
+       )::numeric AS balance,
        (EXISTS (SELECT 1 FROM transactions t
                 WHERE t.family_id = a.family_id AND t.account_id = a.id
                   AND t.deleted_at IS NULL)
@@ -57,7 +67,7 @@ LEFT JOIN LATERAL (
                      WHERE r.currency_code = a.currency_code AND r.rate_date > @today::date
                      ORDER BY r.rate_date LIMIT 1))
                     * power(10::numeric, (bc.minor_units - c.minor_units)::numeric)
-           END)::bigint AS base_balance
+           END) AS base_balance
     FROM families f
     JOIN currencies bc ON bc.code = f.base_currency
     JOIN currencies c ON c.code = a.currency_code
@@ -116,17 +126,27 @@ RETURNING id;
 -- sort_order = позиция id в массиве (с 0). Обработчик сравнивает число
 -- изменённых строк с длиной массива: если какой-то id не найден среди видимых
 -- счетов семьи, транзакция откатывается.
+-- Строки блокируются подзапросом в порядке id — как у LockTransactionAccounts
+-- (FOR UPDATE счетов при записи операции): сам UPDATE берёт их в порядке
+-- плана (при полном просмотре — физическом), и встречный порядок с записью
+-- операции по двум счетам давал взаимоблокировку (500).
 UPDATE accounts
 SET sort_order = array_position(@ids::uuid[], id) - 1, updated_at = @now
-WHERE family_id = @family_id
-  AND (owner_user_id IS NULL OR owner_user_id = @user_id::uuid)
-  AND id = ANY(@ids::uuid[]);
+-- Фильтр по семье и видимости — в подзапросе: внешний UPDATE меняет только
+-- найденные им строки (повтор @family_id снаружи sqlc считает неоднозначным).
+WHERE id IN (SELECT a.id FROM accounts a
+             WHERE a.family_id = @family_id
+               AND (a.owner_user_id IS NULL OR a.owner_user_id = @user_id::uuid)
+               AND a.id = ANY(@ids::uuid[])
+             ORDER BY a.id
+             FOR UPDATE);
 
 -- name: LockAccount :one
 -- Блокирует видимый счёт до конца транзакции. FOR UPDATE конфликтует с
--- FOR KEY SHARE, который берут вставка операции со ссылкой на счёт (проверка
--- внешнего ключа) и правка, удаление и восстановление операции
--- (LockTransactionAccounts в transactions.sql). Поэтому, пока блокировка
+-- FOR UPDATE, который берёт любая запись операции по счёту — создание,
+-- правка, удаление и восстановление (LockTransactionAccounts в
+-- transactions.sql), и с FOR KEY SHARE проверки внешнего ключа при
+-- вставке операции в обход API. Поэтому, пока блокировка
 -- держится, ни одна операция по счёту не появляется, не меняется и не
 -- исчезает: корректировка считает разницу от остатка, который не изменится
 -- до коммита, а удаление счёта не пропустит только что добавленную операцию.
@@ -170,3 +190,35 @@ INSERT INTO transactions (family_id, kind, account_id, amount, op_date,
 VALUES (@family_id, 'adjustment', @account_id, @amount, @op_date,
         @created_by::uuid, @now, @now)
 RETURNING id;
+
+-- name: LockFamilyAccounts :exec
+-- Исключительная блокировка «счета семьи» на время создания счёта: подсчёт
+-- счетов и вставка идут по очереди, и два параллельных запроса не проскочат
+-- потолок числа счетов вдвоём. Ключ свой (не categories:…), поэтому
+-- создание счёта не ждёт записи операций и изменений категорий.
+SELECT pg_advisory_xact_lock(hashtextextended('accounts:' || sqlc.arg(family_id)::uuid::text, 0));
+
+-- name: CountFamilyAccounts :one
+-- Все счета семьи, включая архивные и личные других участников: потолок —
+-- на семью (docs/data-model.md → «Потолки»).
+SELECT count(*)::integer AS n FROM accounts WHERE family_id = @family_id;
+
+-- name: AccountBalancesOutOfRange :one
+-- Есть ли среди счетов ids (семьи family_id) счёт с остатком за пределами
+-- ±max_balance. Остаток — как в ListAccounts, но в numeric без приведения
+-- к bigint: проверка не падает и на данных, записанных до инварианта.
+-- Вызывается в транзакции записи после изменения, под блокировкой счетов
+-- FOR UPDATE (LockAccount, LockTransactionAccounts): пока она держится,
+-- остаток этих счетов не меняет никто другой.
+SELECT EXISTS (
+    SELECT 1
+    FROM accounts a
+    WHERE a.family_id = @family_id AND a.id = ANY(@ids::uuid[])
+      AND abs(a.initial_balance::numeric
+              + COALESCE((SELECT SUM(t.amount) FROM transactions t
+                          WHERE t.family_id = a.family_id AND t.account_id = a.id
+                            AND t.deleted_at IS NULL), 0)
+              + COALESCE((SELECT SUM(t.to_amount) FROM transactions t
+                          WHERE t.family_id = a.family_id AND t.to_account_id = a.id
+                            AND t.deleted_at IS NULL), 0)) > @max_balance::bigint
+)::boolean AS out_of_range;

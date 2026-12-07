@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -251,8 +252,10 @@ func (s *server) GetTransactionsSummary(ctx context.Context, req oapi.GetTransac
 	if err != nil {
 		return nil, fmt.Errorf("transactions summary: %w", err)
 	}
-	// Дневные итоги складываются по валютам. Переполнение int64 здесь
-	// недостижимо: сумма операции ≤ 10^13, а int64 вмещает ~9·10^18.
+	// Дневные итоги складываются по валютам. Сумма операции ≤ 10^13, но
+	// операций не ограниченное число: ~10^6 предельных переполнили бы int64,
+	// и обычный + молча дал бы отрицательное число. Поэтому — сложение
+	// с насыщением (итог больше 2^63 − 1 бессмыслен и так).
 	byCurrency := map[string]*oapi.CurrencyTotal{}
 	for _, r := range rows {
 		t := byCurrency[r.CurrencyCode]
@@ -260,8 +263,8 @@ func (s *server) GetTransactionsSummary(ctx context.Context, req oapi.GetTransac
 			t = &oapi.CurrencyTotal{Currency: r.CurrencyCode}
 			byCurrency[r.CurrencyCode] = t
 		}
-		t.Expense += r.Expense
-		t.Income += r.Income
+		t.Expense = addSat(t.Expense, r.Expense)
+		t.Income = addSat(t.Income, r.Income)
 	}
 	totals := make([]oapi.CurrencyTotal, 0, len(byCurrency))
 	for _, t := range byCurrency {
@@ -382,6 +385,14 @@ func accountVisible(owner *uuid.UUID, userID uuid.UUID) bool {
 func fullyVisible(r txRow, userID uuid.UUID) bool {
 	return accountVisible(r.AccountOwnerID, userID) &&
 		(r.ToAccountID == nil || accountVisible(r.ToAccountOwnerID, userID))
+}
+
+// addSat складывает неотрицательные a и b; при переполнении — math.MaxInt64.
+func addSat(a, b int64) int64 {
+	if a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
 }
 
 // abs — модуль суммы. В БД расход и списание перевода хранятся со знаком
@@ -674,6 +685,9 @@ func (s *server) inTransactionWriteTx(ctx context.Context, familyID uuid.UUID, f
 	if err := q.LockFamilyCategoriesShared(ctx, familyID); err != nil {
 		return fmt.Errorf("lock categories shared: %w", err)
 	}
+	if err := lockFamilyRow(ctx, q, familyID); err != nil {
+		return err
+	}
 	if err := fn(q); err != nil {
 		return err
 	}
@@ -708,6 +722,12 @@ func (s *server) CreateTransaction(ctx context.Context, req oapi.CreateTransacti
 	}
 	var created txRow
 	err = s.inTransactionWriteTx(ctx, p.FamilyID, func(q *dbgen.Queries) error {
+		// Счета — FOR UPDATE до проверки и вставки: после неё проверяется
+		// инвариант остатка, и он должен остаться верным до коммита.
+		accounts := txAccounts(in.accountID, in.toAccountID)
+		if err := lockAccounts(ctx, q, p.FamilyID, accounts); err != nil {
+			return err
+		}
 		in, err := resolveTx(ctx, q, p, in, nil)
 		if err != nil {
 			return err
@@ -718,6 +738,9 @@ func (s *server) CreateTransaction(ctx context.Context, req oapi.CreateTransacti
 			OpDate: in.date, Comment: in.comment, CreatedBy: p.UserID, Now: s.now(),
 		})
 		if err := writeErr(err, "insert transaction"); err != nil {
+			return err
+		}
+		if err := checkBalances(ctx, q, p.FamilyID, accounts...); err != nil {
 			return err
 		}
 		if created, err = getTxRow(ctx, q, p, id); err != nil {
@@ -733,35 +756,62 @@ func (s *server) CreateTransaction(ctx context.Context, req oapi.CreateTransacti
 
 // lockForWrite блокирует видимую операцию и проверяет права на изменение:
 // удалённая (если allowDeleted = false) — 404, видны не все счета — 403.
-func lockForWrite(ctx context.Context, q *dbgen.Queries, p Principal, id uuid.UUID, allowDeleted bool) (txRow, error) {
+// Затем блокирует FOR UPDATE счета операции и extra (новые счета при
+// правке) — одним запросом, см. LockTransactionAccounts. Возвращает все
+// заблокированные счета: после записи по ним проверяется инвариант остатка.
+func lockForWrite(ctx context.Context, q *dbgen.Queries, p Principal, id uuid.UUID, allowDeleted bool, extra ...uuid.UUID) (txRow, []uuid.UUID, error) {
 	_, err := q.LockTransaction(ctx, dbgen.LockTransactionParams{FamilyID: p.FamilyID, ID: id, UserID: p.UserID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return txRow{}, errTransactionNotFound()
+		return txRow{}, nil, errTransactionNotFound()
 	}
 	if err != nil {
-		return txRow{}, fmt.Errorf("lock transaction: %w", err)
+		return txRow{}, nil, fmt.Errorf("lock transaction: %w", err)
 	}
 	row, err := getTxRow(ctx, q, p, id)
 	if err != nil {
-		return row, err
+		return row, nil, err
 	}
 	if row.DeletedAt != nil && !allowDeleted {
-		return row, errTransactionNotFound()
+		return row, nil, errTransactionNotFound()
 	}
 	if !fullyVisible(row, p.UserID) {
-		return row, errTransactionReadonly()
+		return row, nil, errTransactionReadonly()
 	}
-	// Счета операции — FOR KEY SHARE: корректировка остатка (FOR UPDATE счёта)
-	// не должна посчитать остаток, пока операция по счёту меняется или
-	// удаляется. Новые счета при правке блокирует проверка внешнего ключа.
-	accounts := []uuid.UUID{row.AccountID}
-	if row.ToAccountID != nil {
-		accounts = append(accounts, *row.ToAccountID)
+	accounts := append(txAccounts(row.AccountID, row.ToAccountID), extra...)
+	if err := lockAccounts(ctx, q, p.FamilyID, accounts); err != nil {
+		return row, nil, err
 	}
-	if err := q.LockTransactionAccounts(ctx, dbgen.LockTransactionAccountsParams{FamilyID: p.FamilyID, Ids: accounts}); err != nil {
-		return row, fmt.Errorf("lock transaction accounts: %w", err)
+	return row, accounts, nil
+}
+
+// lockFamilyRow берёт FOR KEY SHARE на строку семьи — до блокировки счетов
+// (почему — LockFamilyKeyShare). Семью удалили, пока запрос ждал, — 404.
+func lockFamilyRow(ctx context.Context, q *dbgen.Queries, familyID uuid.UUID) error {
+	_, err := q.LockFamilyKeyShare(ctx, familyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return problem.NotFound("Семья не найдена.")
 	}
-	return row, nil
+	if err != nil {
+		return fmt.Errorf("lock family: %w", err)
+	}
+	return nil
+}
+
+// txAccounts — счета операции: счёт и, у перевода, счёт зачисления.
+func txAccounts(account uuid.UUID, toAccount *uuid.UUID) []uuid.UUID {
+	if toAccount == nil {
+		return []uuid.UUID{account}
+	}
+	return []uuid.UUID{account, *toAccount}
+}
+
+// lockAccounts берёт FOR UPDATE на счета в порядке id (LockTransactionAccounts).
+// Повторы в списке не мешают: = ANY находит каждую строку один раз.
+func lockAccounts(ctx context.Context, q *dbgen.Queries, familyID uuid.UUID, ids []uuid.UUID) error {
+	if err := q.LockTransactionAccounts(ctx, dbgen.LockTransactionAccountsParams{FamilyID: familyID, Ids: ids}); err != nil {
+		return fmt.Errorf("lock transaction accounts: %w", err)
+	}
+	return nil
 }
 
 func (s *server) UpdateTransaction(ctx context.Context, req oapi.UpdateTransactionRequestObject) (oapi.UpdateTransactionResponseObject, error) {
@@ -772,7 +822,9 @@ func (s *server) UpdateTransaction(ctx context.Context, req oapi.UpdateTransacti
 	}
 	var updated txRow
 	err = s.inTransactionWriteTx(ctx, p.FamilyID, func(q *dbgen.Queries) error {
-		old, err := lockForWrite(ctx, q, p, req.TransactionId, false)
+		// Старые и новые счета блокируются вместе: правка меняет остаток и тех,
+		// и других.
+		old, accounts, err := lockForWrite(ctx, q, p, req.TransactionId, false, txAccounts(in.accountID, in.toAccountID)...)
 		if err != nil {
 			return err
 		}
@@ -790,6 +842,9 @@ func (s *server) UpdateTransaction(ctx context.Context, req oapi.UpdateTransacti
 			OpDate: in.date, Comment: in.comment, Now: s.now(), FamilyID: p.FamilyID, ID: old.ID,
 		})
 		if err := writeErr(err, "update transaction"); err != nil {
+			return err
+		}
+		if err := checkBalances(ctx, q, p.FamilyID, accounts...); err != nil {
 			return err
 		}
 		if updated, err = getTxRow(ctx, q, p, old.ID); err != nil {
@@ -819,7 +874,10 @@ func (s *server) DeleteTransaction(ctx context.Context, req oapi.DeleteTransacti
 	if err := q.LockFamilyCategoriesShared(ctx, p.FamilyID); err != nil {
 		return nil, fmt.Errorf("lock categories shared: %w", err)
 	}
-	old, err := lockForWrite(ctx, q, p, req.TransactionId, false)
+	if err := lockFamilyRow(ctx, q, p.FamilyID); err != nil {
+		return nil, err
+	}
+	old, accounts, err := lockForWrite(ctx, q, p, req.TransactionId, false)
 	if err != nil {
 		return nil, err
 	}
@@ -828,6 +886,11 @@ func (s *server) DeleteTransaction(ctx context.Context, req oapi.DeleteTransacti
 		DeletedAt: &now, Now: now, FamilyID: p.FamilyID, ID: old.ID,
 	}); err != nil {
 		return nil, fmt.Errorf("delete transaction: %w", err)
+	}
+	// Удаление тоже меняет остаток: без проверки цикл «корректировка →
+	// корректировка в другую сторону → удаление первой» вывел бы его за предел.
+	if err := checkBalances(ctx, q, p.FamilyID, accounts...); err != nil {
+		return nil, err
 	}
 	if err := s.writeTransactionAudit(ctx, q, p, dbgen.AuditActionDelete, &old, nil); err != nil {
 		return nil, err
@@ -842,7 +905,7 @@ func (s *server) RestoreTransaction(ctx context.Context, req oapi.RestoreTransac
 	p := currentUser(ctx)
 	var restored txRow
 	err := s.inTransactionWriteTx(ctx, p.FamilyID, func(q *dbgen.Queries) error {
-		old, err := lockForWrite(ctx, q, p, req.TransactionId, true)
+		old, accounts, err := lockForWrite(ctx, q, p, req.TransactionId, true)
 		if err != nil {
 			return err
 		}
@@ -854,6 +917,9 @@ func (s *server) RestoreTransaction(ctx context.Context, req oapi.RestoreTransac
 			DeletedAt: nil, Now: s.now(), FamilyID: p.FamilyID, ID: old.ID,
 		}); err != nil {
 			return fmt.Errorf("restore transaction: %w", err)
+		}
+		if err := checkBalances(ctx, q, p.FamilyID, accounts...); err != nil {
+			return err
 		}
 		if restored, err = getTxRow(ctx, q, p, old.ID); err != nil {
 			return err

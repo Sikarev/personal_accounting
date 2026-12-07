@@ -52,6 +52,19 @@ func (q *Queries) CategoryHasChildren(ctx context.Context, arg CategoryHasChildr
 	return exists, err
 }
 
+const countFamilyCategories = `-- name: CountFamilyCategories :one
+SELECT count(*)::integer AS n FROM categories WHERE family_id = $1
+`
+
+// Все категории семьи обоих видов, включая архивные: потолок — на семью
+// (docs/data-model.md → «Потолки»). Вызывается под LockFamilyCategories.
+func (q *Queries) CountFamilyCategories(ctx context.Context, familyID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countFamilyCategories, familyID)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
 const deleteCategory = `-- name: DeleteCategory :exec
 DELETE FROM categories
 WHERE family_id = $1 AND id = $2

@@ -89,7 +89,6 @@ export function AppUpdatePrompt() {
           </Button>
         </Stack>
       ),
-      closeButtonProps: { 'aria-label': t.common.close },
     })
   }, [needRefresh, updatedElsewhere, t])
 
@@ -108,7 +107,6 @@ export function AppUpdatePrompt() {
           </Button>
         </Stack>
       ),
-      closeButtonProps: { 'aria-label': t.common.close },
     })
   }, [updatedElsewhere, t])
 

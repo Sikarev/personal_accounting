@@ -149,6 +149,51 @@ test.describe('вход', () => {
     },
   )
 
+  test('поля и кнопка md — 44 px, у поля в фокусе кольцо', { tag: '@a11y' }, async ({ page }) => {
+    await openLogin(page)
+    // Высота — из темы (components.Input/Button), а не из глобальной переменной: Mantine
+    // переобъявляет --input-height-md на обёртке поля, и та до <input> не доходила (42 px).
+    const height = async (locator: ReturnType<Page['locator']>) =>
+      (await locator.boundingBox())!.height
+    expect(await height(emailField(page))).toBe(44)
+    // У пароля <input> внутри рамки (родитель — видимое поле), поэтому меряем рамку.
+    expect(await height(passwordField(page).locator('xpath=..'))).toBe(44)
+    expect(await height(page.getByRole('button', { name: t.auth.login.submit }))).toBe(44)
+
+    await emailField(page).focus()
+    const outline = await emailField(page).evaluate((el) => {
+      const style = getComputedStyle(el)
+      return `${style.outlineStyle} ${style.outlineWidth}`
+    })
+    expect(outline).toBe('solid 2px')
+  })
+
+  test(
+    'долгий ответ: кнопка в фокусе с aria-busy, второй запрос не уходит',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      let requests = 0
+      await page.route(`**${API}/auth/login`, async (route) => {
+        requests += 1
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        return problem(route, 401, 'invalid_credentials')
+      })
+      await openLogin(page)
+      await emailField(page).fill(EMAIL)
+      await passwordField(page).fill('wrong-password')
+      const submit = page.getByRole('button', { name: t.auth.login.submit })
+      await submit.click()
+      await expect(submit).toHaveAttribute('aria-busy', 'true')
+      await expect(submit).toBeFocused()
+      await submit.click()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('alert')).toHaveText(t.errors.invalidCredentials)
+      await expect(submit).not.toHaveAttribute('aria-busy')
+      await expect(submit).toBeFocused()
+      expect(requests).toBe(1)
+    },
+  )
+
   test('кнопка «Показать пароль» работает с клавиатуры', { tag: '@a11y' }, async ({ page }) => {
     await openLogin(page)
     await passwordField(page).fill(PASSWORD)
@@ -179,6 +224,9 @@ test.describe('регистрация', () => {
     await expectNoAxeViolations(page)
     await expect(page.getByLabel(t.auth.fields.name)).toHaveAttribute('autocomplete', 'name')
     await expect(passwordField(page)).toHaveAttribute('autocomplete', 'new-password')
+    // Чекбокс согласия 24×24, но подпись кликабельна: вместе с ней зона касания ≥ 44 px.
+    const consent = page.locator('label', { has: page.getByRole('link').first() })
+    expect((await consent.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     // Документы открываются в новой вкладке — заполненная форма не теряется.
     for (const name of [t.auth.register.consentTerms, t.auth.register.consentPrivacy]) {
       await expect(page.getByRole('link', { name })).toHaveAttribute('target', '_blank')

@@ -157,7 +157,8 @@ func responseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.R
 			panic(http.ErrAbortHandler)
 		}
 		var p *problem.Problem
-		if errors.As(err, &p) && p.Status < http.StatusInternalServerError {
+		// 503 (server_busy, hashgate.go) — тоже ответ для клиента, а не сбой.
+		if errors.As(err, &p) && (p.Status < http.StatusInternalServerError || p.Status == http.StatusServiceUnavailable) {
 			problem.Write(w, p)
 			return
 		}

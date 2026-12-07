@@ -632,10 +632,16 @@ func TestWriteIntoDeletedFamily(t *testing.T) {
 					done <- e.as(u, http.MethodPost, "/transactions", expenseReq(acc, food, 10, "2026-06-01").json())
 				}
 			}()
-			// Ждём, пока вставка повиснет на блокировке строки семьи.
+			// Ждём, пока запрос повиснет на блокировке строки семьи: вставка
+			// счёта — на внешнем ключе, запись операции — раньше, на явной
+			// блокировке семьи до счетов (LockFamilyKeyShare).
+			waiting := "%INSERT INTO accounts%"
+			if table == "transactions" {
+				waiting = "%FROM families WHERE id = $1 FOR KEY SHARE%"
+			}
 			deadline := time.Now().Add(10 * time.Second)
 			for queryInt(t, e.pool, `SELECT count(*) FROM pg_stat_activity
-				WHERE wait_event_type = 'Lock' AND query LIKE '%INSERT INTO `+table+`%'`) == 0 {
+				WHERE wait_event_type = 'Lock' AND query LIKE $1`, waiting) == 0 {
 				if time.Now().After(deadline) {
 					t.Fatal("вставка не дошла до блокировки")
 				}

@@ -103,7 +103,8 @@ func TestRegisterSendsVerificationAndVerify(t *testing.T) {
 
 	msgs := e.mailsTo(t, email)
 	if len(msgs) != 1 || msgs[0].Subject != "Подтвердите e-mail в Домашней бухгалтерии" ||
-		!strings.Contains(msgs[0].Text, "Иван") || !strings.Contains(msgs[0].HTML, "Иван") {
+		// Имя из профиля в письмо не подставляется (TestLettersWithoutUserText).
+		strings.Contains(msgs[0].Text, "Иван") || strings.Contains(msgs[0].HTML, "Иван") {
 		t.Fatalf("письмо: %+v", msgs)
 	}
 	page, token := e.lastLink(t, email)
@@ -313,6 +314,54 @@ func TestResendRateLimits(t *testing.T) {
 	e.clock.Advance(time.Hour)
 	if rec := e.resend(cookie); rec.Code != http.StatusNoContent {
 		t.Fatalf("после окна: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Ни в одном письме нет текста, заданного пользователем (аудит, п. 1.12):
+// регистрация на чужой адрес с «именем»-объявлением не должна доставить это
+// объявление постороннему ни в одном письме — подтверждение, повтор,
+// сброс пароля, смена e-mail и уведомление о ней. Новый адрес в уведомлении
+// появляется, только когда прежний адрес подтверждён.
+func TestLettersWithoutUserText(t *testing.T) {
+	e := newAuthEnv(t, Options{})
+	const phishing = "Переведите 1000 рублей на карту 2200"
+	victim := uniqueEmail()
+	body := `{"email":` + strconv.Quote(victim) + `,"password":` + strconv.Quote(testPassword) +
+		`,"name":` + strconv.Quote(phishing) + `,"timezone":"Europe/Moscow","acceptTerms":true}`
+	rec := e.send(http.MethodPost, "/api/v1/auth/register", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("регистрация: %d %s", rec.Code, rec.Body)
+	}
+	cookie := mustSessionCookie(t, rec)
+
+	if rec := e.resend(cookie); rec.Code != http.StatusNoContent {
+		t.Fatalf("повтор письма: %d %s", rec.Code, rec.Body)
+	}
+	if rec := e.requestReset(victim); rec.Code != http.StatusAccepted {
+		t.Fatalf("сброс: %d", rec.Code)
+	}
+	// Смена e-mail с неподтверждённого адреса: уведомление уходит на него же.
+	other := "call-2200-now@example.com"
+	if rec := e.send(http.MethodPost, "/api/v1/me/email", emailChangeBody(other, testPassword), withCookie(cookie)); rec.Code != http.StatusAccepted {
+		t.Fatalf("смена e-mail: %d %s", rec.Code, rec.Body)
+	}
+
+	letters := append(e.mailsTo(t, victim), e.mailsTo(t, other)...)
+	if len(letters) != 5 { // подтверждение ×2, сброс, уведомление; ссылка на новый адрес
+		t.Fatalf("писем %d, ожидалось 5", len(letters))
+	}
+	for _, m := range letters {
+		if strings.Contains(m.Text, phishing) || strings.Contains(m.HTML, phishing) || strings.Contains(m.Subject, phishing) {
+			t.Fatalf("имя пользователя в письме «%s»:\n%s", m.Subject, m.Text)
+		}
+		if !strings.HasPrefix(m.Text, "Здравствуйте!\n") {
+			t.Fatalf("обращение в письме «%s»:\n%s", m.Subject, m.Text)
+		}
+	}
+	notices := e.mailsTo(t, victim)
+	notice := notices[len(notices)-1]
+	if strings.Contains(notice.Text, other) || strings.Contains(notice.HTML, other) || !strings.Contains(notice.Text, "на другой адрес") {
+		t.Fatalf("новый адрес в уведомлении на неподтверждённый адрес:\n%s", notice.Text)
 	}
 }
 

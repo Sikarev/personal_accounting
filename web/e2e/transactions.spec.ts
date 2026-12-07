@@ -637,6 +637,37 @@ test.describe('удаление', () => {
     await expect(page.getByText('Кофе')).toBeVisible()
     await expect(toast(page, t.feed.toasts.deleted)).toHaveCount(0)
   })
+
+  // Тост с заголовком: текст под ним — контраст AA (у Mantine gray-6, 3.3:1), у крестика —
+  // имя и зона касания 44 px. Правила — в theme.components.Notification, для всех тостов.
+  test(
+    'ошибка «Отменить» — тост с заголовком: контраст и крестик',
+    { tag: ['@visual', '@a11y'] },
+    async ({ page }) => {
+      const api = await setup(page)
+      api.failNext.set('POST /transactions/:id/restore', (route) =>
+        problem(route, 403, 'transaction_readonly'),
+      )
+      await openFeed(page)
+      await feedReady(page)
+      await menuOf(page, cafe.name).click()
+      await page.getByRole('menuitem', { name: t.feed.actions.delete }).click()
+      await toast(page, t.feed.toasts.deleted).getByRole('button', { name: t.common.undo }).click()
+
+      const failed = toast(page, t.feed.toasts.restoreFailed)
+      await expect(failed).toContainText(t.errors.transactionReadonly)
+      // Наведение ставит автозакрытие (4 с) на паузу — тост доживёт до axe и скриншота.
+      await failed.hover({ position: { x: 16, y: 16 } })
+      await expect(page.getByText('Кофе')).toHaveCount(0)
+      const close = failed.getByRole('button', { name: t.common.close })
+      const box = await close.boundingBox()
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      // Тост виден весь (на mobile — сверху, на desktop — справа внизу), анимация выключена.
+      await expectNoAxeViolations(page)
+      await expect(failed).toHaveScreenshot('feed-restore-failed-toast.png')
+    },
+  )
 })
 
 test(

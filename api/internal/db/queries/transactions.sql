@@ -71,9 +71,12 @@ LIMIT @row_limit;
 -- складываются из дневных в Go: строк не больше, чем дней × валют).
 -- Валюта — валюта счёта: у расхода и дохода сторона одна, и раз операция
 -- видна, виден и её счёт. Переводы и корректировки в итоги не входят.
+-- Суммы положительные (расход хранится со знаком минус), SUM — numeric;
+-- тысячи операций по 10^13 переполнили бы int64, поэтому значение
+-- ограничено сверху 2^63 − 1 перед ::bigint (см. ListAccounts).
 SELECT t.op_date, a.currency_code,
-       COALESCE(-SUM(t.amount) FILTER (WHERE t.kind = 'expense'), 0)::bigint AS expense,
-       COALESCE(SUM(t.amount) FILTER (WHERE t.kind = 'income'), 0)::bigint AS income
+       LEAST(COALESCE(-SUM(t.amount) FILTER (WHERE t.kind = 'expense'), 0), 9223372036854775807)::bigint AS expense,
+       LEAST(COALESCE(SUM(t.amount) FILTER (WHERE t.kind = 'income'), 0), 9223372036854775807)::bigint AS income
 FROM transactions t
 JOIN accounts a ON a.family_id = t.family_id AND a.id = t.account_id
 LEFT JOIN accounts ta ON ta.family_id = t.family_id AND ta.id = t.to_account_id
@@ -140,18 +143,28 @@ WHERE t.family_id = @family_id
 FOR UPDATE OF t;
 
 -- name: LockTransactionAccounts :exec
--- FOR KEY SHARE на счета операции перед её правкой, удалением или
--- восстановлением. Эти UPDATE не меняют ссылку на счёт (или меняют на новый),
--- поэтому внешний ключ старый счёт не блокирует — а остаток его меняется.
--- Блокировка конфликтует с FOR UPDATE корректировки (LockAccount): та ждёт
--- коммита правки и считает разницу от нового остатка, и наоборот. Друг с
--- другом KEY SHARE не конфликтуют — правки операций по одному счёту не ждут
--- друг друга. Порядок по id — одинаковый у всех.
+-- FOR UPDATE на все счета, остаток которых меняет запись операции: при
+-- создании — счета операции, при правке — старые и новые, при удалении и
+-- восстановлении — её счета. Берётся до записи, а после неё проверяется
+-- инвариант остатка (AccountBalancesOutOfRange): пока блокировка держится,
+-- остаток этих счетов не меняет никто другой, и две параллельные записи
+-- не выведут остаток за предел вдвоём. Блокировка конфликтует и с
+-- корректировкой (LockAccount): та считает разницу от остатка, который
+-- не изменится до её коммита. Записи операций по одному счёту идут по
+-- очереди — для семейного учёта это незаметно.
+--
+-- Порядок по id — одинаковый у всех, поэтому перевод A→B и B→A
+-- не блокируют друг друга навсегда. Все счета — одним запросом: если
+-- брать старые и новые по отдельности, правки «A→B» и «B→A» захватили бы
+-- их в разном порядке. Взять FOR KEY SHARE, а потом «поднять» до FOR
+-- UPDATE тоже нельзя: две записи, державшие KEY SHARE, ждали бы друг друга.
+-- Чужие и несуществующие id просто не находятся (фильтр по семье);
+-- видимость счёта проверяет обработчик.
 SELECT id
 FROM accounts
 WHERE family_id = @family_id AND id = ANY(@ids::uuid[])
 ORDER BY id
-FOR KEY SHARE;
+FOR UPDATE;
 
 -- name: GetVisibleAccount :one
 -- Счёт для операции: семья, видимость; архив и валюту проверяет обработчик.
@@ -240,3 +253,13 @@ WHERE t.family_id = @family_id
   AND (a.owner_user_id IS NULL OR a.owner_user_id = @user_id::uuid)
 GROUP BY t.category_id, c.kind
 ORDER BY count(*) DESC, max(t.op_date) DESC, max(t.created_at) DESC, t.category_id;
+
+-- name: LockFamilyKeyShare :one
+-- FOR KEY SHARE на строку семьи — в начале записи операций, до блокировки
+-- счетов FOR UPDATE. Вставка операции и записи журнала всё равно берёт эту
+-- блокировку (внешний ключ family_id), но уже держа счета; удаление семьи
+-- (принятие приглашения с confirmDataLoss: families FOR UPDATE → каскадное
+-- удаление счетов) берёт их в обратном порядке — взаимоблокировка. Взятая
+-- заранее, она ставит запись в очередь за удалением семьи целиком.
+-- Нет строки — семью удалили, пока запрос ждал.
+SELECT id FROM families WHERE id = @family_id FOR KEY SHARE;

@@ -151,7 +151,10 @@ func (s *server) ConfirmPasswordReset(ctx context.Context, req oapi.ConfirmPassw
 	} else if err != nil {
 		return nil, fmt.Errorf("find reset token: %w", err)
 	}
-	passwordHash := auth.HashPassword(req.Body.Password)
+	passwordHash, err := s.hashPassword(ctx, req.Body.Password)
+	if err != nil {
+		return nil, err
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

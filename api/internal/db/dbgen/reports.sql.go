@@ -73,7 +73,7 @@ fx AS MATERIALIZED (
     JOIN currencies c ON c.code = bal.cur
 )
 SELECT bal.d::date AS point,
-       COALESCE(round(SUM(bal.balance * fx.factor)), 0)::bigint AS balance,
+       LEAST(GREATEST(COALESCE(round(SUM(bal.balance * fx.factor)), 0), -9223372036854775807), 9223372036854775807)::bigint AS balance,
        COALESCE(array_agg(DISTINCT bal.cur::text) FILTER (WHERE fx.factor IS NULL), '{}')::text[] AS missing
 FROM bal
 JOIN fx ON fx.cur = bal.cur AND fx.d = bal.d
@@ -179,8 +179,8 @@ conv AS (
     JOIN fx ON fx.cur = g.cur AND fx.d = g.op_date
 )
 SELECT conv.category_id::uuid AS category_id,
-       COALESCE(round(SUM(conv.base_amount)), 0)::bigint AS amount,
-       COALESCE(round(SUM(SUM(conv.base_amount)) OVER ()), 0)::bigint AS total,
+       LEAST(COALESCE(round(SUM(conv.base_amount)), 0), 9223372036854775807)::bigint AS amount,
+       LEAST(COALESCE(round(SUM(SUM(conv.base_amount)) OVER ()), 0), 9223372036854775807)::bigint AS total,
        COALESCE(array_agg(DISTINCT conv.cur::text) FILTER (WHERE conv.base_amount IS NULL), '{}')::text[] AS missing
 FROM conv
 GROUP BY conv.category_id
@@ -278,6 +278,16 @@ SELECT base_currency::text AS code FROM families WHERE id = $1
 // точное; округление round(numeric) (половина — от нуля) — один раз на
 // каждое число ответа.
 //
+// Переполнение. Каждое число ответа перед ::bigint ограничивается
+// ±(2^63 − 1): LEAST(GREATEST(x, −max), max). Сумма за период (тысячи
+// операций по 10^13 × курс) и остаток на прошлую дату (операции задним
+// числом, погашенные будущими) инвариантом остатка не ограничены, а голый
+// ::bigint упал бы с ошибкой — 500 на отчёт всей семьи (аудит этапа 6,
+// п. 1.2). Значение за пределом бессмысленно и так, а отчёт остаётся
+// доступным.
+// Суммы по категориям и по месяцам неотрицательны (знак суммы по виду
+// операции — CHECK transactions_kind_shape, курс > 0), им хватает LEAST.
+//
 // CTE fx повторяется во всех запросах (sqlc не умеет общие фрагменты SQL).
 // Меняешь в одном — меняй во всех, включая ListAccounts в accounts.sql;
 // тесты пересчёта проверяют каждый отчёт.
@@ -333,8 +343,8 @@ conv AS (
     JOIN fx ON fx.cur = g.cur AND fx.d = g.op_date
 )
 SELECT date_trunc('month', conv.op_date::timestamp)::date AS month,
-       COALESCE(round(SUM(conv.expense * conv.factor)), 0)::bigint AS expense,
-       COALESCE(round(SUM(conv.income * conv.factor)), 0)::bigint AS income,
+       LEAST(COALESCE(round(SUM(conv.expense * conv.factor)), 0), 9223372036854775807)::bigint AS expense,
+       LEAST(COALESCE(round(SUM(conv.income * conv.factor)), 0), 9223372036854775807)::bigint AS income,
        COALESCE(array_agg(DISTINCT conv.cur::text) FILTER (WHERE conv.factor IS NULL), '{}')::text[] AS missing
 FROM conv
 GROUP BY 1

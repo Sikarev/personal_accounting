@@ -66,6 +66,10 @@ describe('apiErrorText', () => {
     ['already_member', apiError(409, 'already_member'), t.errors.alreadyMember],
     ['not_sole_member', apiError(409, 'not_sole_member'), t.errors.notSoleMember],
     ['family_has_data', apiError(409, 'family_has_data'), t.errors.familyHasData],
+    ['limit_reached', apiError(409, 'limit_reached'), t.errors.limitReached],
+    ['balance_out_of_range', apiError(409, 'balance_out_of_range'), t.errors.balanceOutOfRange],
+    ['request_too_large', apiError(413, 'request_too_large'), t.errors.requestTooLarge],
+    ['server_busy', apiError(503, 'server_busy'), t.errors.serverBusy],
     ['internal', apiError(500, 'internal'), t.errors.server],
     // Неизвестный код — по статусу.
     ['неизвестный код, 502', apiError(502, UNKNOWN_ERROR_CODE), t.errors.server],

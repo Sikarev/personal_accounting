@@ -72,6 +72,19 @@ const (
 	// CodeFamilyHasData (409) — в семье есть счета или операции, а удаление
 	// не подтверждено (confirmDataLoss).
 	CodeFamilyHasData = "family_has_data"
+
+	// Защита от перегрузки и переполнений.
+	// CodeRequestTooLarge (413) — тело запроса больше лимита (64 КиБ).
+	CodeRequestTooLarge = "request_too_large"
+	// CodeServerBusy (503) — сервер перегружен (заняты все слоты расчёта
+	// хеша пароля); повторить через Retry-After.
+	CodeServerBusy = "server_busy"
+	// CodeLimitReached (409) — в семье уже максимум объектов этого вида
+	// (500 счетов или 1000 категорий, включая архивные).
+	CodeLimitReached = "limit_reached"
+	// CodeBalanceOutOfRange (409) — действие вывело бы остаток счёта за
+	// пределы ±10^15 минимальных единиц (инвариант остатка, docs/data-model.md).
+	CodeBalanceOutOfRange = "balance_out_of_range"
 )
 
 // Problem — тело ответа с ошибкой. Поля соответствуют схеме Problem в openapi.yaml.
@@ -83,7 +96,7 @@ type Problem struct {
 	Code   string       `json:"code"`
 	Errors []FieldError `json:"errors,omitempty"`
 
-	// RetryAfter — не поле тела, а заголовок Retry-After (для 429).
+	// RetryAfter — не поле тела, а заголовок Retry-After (для 429 и 503).
 	// Тег json:"-" исключает поле из JSON.
 	RetryAfter time.Duration `json:"-"`
 }
@@ -165,6 +178,18 @@ func NotFound(detail string) *Problem {
 // машиночитаемая причина, по ней клиент выбирает текст.
 func Conflict(code, detail string) *Problem {
 	return New(http.StatusConflict, code, detail)
+}
+
+// RequestTooLarge — 413: тело запроса больше limitBytes.
+func RequestTooLarge() *Problem {
+	return New(http.StatusRequestEntityTooLarge, CodeRequestTooLarge, "Тело запроса слишком большое.")
+}
+
+// ServerBusy — 503: сервер временно перегружен; retryAfter уходит в заголовок Retry-After.
+func ServerBusy(retryAfter time.Duration) *Problem {
+	p := New(http.StatusServiceUnavailable, CodeServerBusy, "Сервер перегружен. Попробуйте позже.")
+	p.RetryAfter = retryAfter
+	return p
 }
 
 func MethodNotAllowed() *Problem {

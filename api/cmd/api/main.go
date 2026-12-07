@@ -30,6 +30,23 @@ const (
 	// shutdownTimeout — сколько ждать текущие запросы при остановке;
 	// столько же потом ждём письма, отправка которых уже началась.
 	shutdownTimeout = 10 * time.Second
+
+	// Таймауты HTTP-сервера: медленный клиент не должен держать соединение
+	// и горутину бесконечно (аудит безопасности этапа 6, п. 1.1).
+	//
+	// readHeaderTimeout — на заголовки запроса.
+	readHeaderTimeout = 5 * time.Second
+	// readTimeout — на весь запрос с телом. Тело не больше 64 КиБ
+	// (httpapi.maxRequestBody) — 15 с хватает и на медленном мобильном канале.
+	readTimeout = 15 * time.Second
+	// idleTimeout — сколько держать keep-alive соединение без запросов.
+	idleTimeout = 120 * time.Second
+	// maxHeaderBytes — предел заголовков (по умолчанию в Go 1 МиБ). Наши
+	// заголовки — cookie сессии и служебные, это сотни байт.
+	maxHeaderBytes = 16 << 10
+	// WriteTimeout не задаём: он общий на весь ответ и оборвал бы долгую
+	// выгрузку CSV. У экспорта свой дедлайн на каждую запись (httpapi,
+	// Options.ExportWriteTimeout), остальные ответы маленькие.
 )
 
 func main() {
@@ -121,7 +138,10 @@ func run() error {
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
 
 	// ListenAndServe блокирует выполнение, поэтому запускаем его в горутине,

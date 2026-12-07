@@ -51,6 +51,8 @@ type server struct {
 	// Считается сразу при создании сервера: если считать лениво, первый вход
 	// с несуществующим e-mail был бы дольше остальных и выдавал бы это по времени.
 	dummyHash string
+	// hashGate — общий семафор расчётов argon2id (hashgate.go).
+	hashGate *hashGate
 }
 
 // Проверка на этапе компиляции: если в контракте появилась операция,
@@ -83,5 +85,6 @@ func newServer(pool *pgxpool.Pool, opts Options) *server {
 		passwordChecks:      ratelimit.New(opts.Limits.PasswordCheckPerUser, opts.Now),
 		emailChanges:        ratelimit.New(opts.Limits.EmailChangePerUser, opts.Now),
 		dummyHash:           auth.HashPassword("dummy password for timing equalization"),
+		hashGate:            opts.hashGate,
 	}
 }

@@ -253,9 +253,9 @@ type LockPersonalAccountsParams struct {
 	UserID   uuid.UUID
 }
 
-// Личные счета пользователя, FOR UPDATE: правка, удаление и восстановление
-// операций по ним берут KEY SHARE на счета (LockTransactionAccounts),
-// корректировка — FOR UPDATE (LockAccount), поэтому дальше никто не изменит
+// Личные счета пользователя, FOR UPDATE: запись операций по ним берёт
+// FOR UPDATE на счета (LockTransactionAccounts), корректировка — тоже
+// (LockAccount), поэтому дальше никто не изменит
 // операции этих счетов. Порядок по id — как у LockTransactionAccounts.
 func (q *Queries) LockPersonalAccounts(ctx context.Context, arg LockPersonalAccountsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockPersonalAccounts, arg.FamilyID, arg.UserID)

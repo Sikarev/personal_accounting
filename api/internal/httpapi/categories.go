@@ -122,6 +122,10 @@ func (s *server) ListCategories(ctx context.Context, _ oapi.ListCategoriesReques
 	return oapi.ListCategories200JSONResponse{Items: items}, nil
 }
 
+// maxFamilyCategories — потолок категорий в семье: обоих видов, включая
+// архивные (аудит этапа 6, п. 1.6). По умолчанию у семьи ~30 категорий.
+const maxFamilyCategories = 1000
+
 func (s *server) CreateCategory(ctx context.Context, req oapi.CreateCategoryRequestObject) (oapi.CreateCategoryResponseObject, error) {
 	p := currentUser(ctx)
 	b := req.Body
@@ -133,6 +137,16 @@ func (s *server) CreateCategory(ctx context.Context, req oapi.CreateCategoryRequ
 
 	var created dbgen.Category
 	err = s.inCategoryTx(ctx, p.FamilyID, func(q *dbgen.Queries) error {
+		// Подсчёт — под той же блокировкой категорий семьи, что и вставка:
+		// параллельные создания не проскочат потолок вдвоём.
+		n, err := q.CountFamilyCategories(ctx, p.FamilyID)
+		if err != nil {
+			return fmt.Errorf("count family categories: %w", err)
+		}
+		if n >= maxFamilyCategories {
+			return problem.Conflict(problem.CodeLimitReached,
+				fmt.Sprintf("В семье уже %d категорий — это максимум. Объедините ненужные категории.", maxFamilyCategories))
+		}
 		if b.ParentId != nil {
 			parent, err := getCategory(ctx, q, p.FamilyID, *b.ParentId, errInvalidParent)
 			if err != nil {

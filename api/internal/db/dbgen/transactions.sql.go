@@ -454,6 +454,24 @@ func (q *Queries) LockFamilyCategoriesShared(ctx context.Context, familyID uuid.
 	return err
 }
 
+const lockFamilyKeyShare = `-- name: LockFamilyKeyShare :one
+SELECT id FROM families WHERE id = $1 FOR KEY SHARE
+`
+
+// FOR KEY SHARE на строку семьи — в начале записи операций, до блокировки
+// счетов FOR UPDATE. Вставка операции и записи журнала всё равно берёт эту
+// блокировку (внешний ключ family_id), но уже держа счета; удаление семьи
+// (принятие приглашения с confirmDataLoss: families FOR UPDATE → каскадное
+// удаление счетов) берёт их в обратном порядке — взаимоблокировка. Взятая
+// заранее, она ставит запись в очередь за удалением семьи целиком.
+// Нет строки — семью удалили, пока запрос ждал.
+func (q *Queries) LockFamilyKeyShare(ctx context.Context, familyID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockFamilyKeyShare, familyID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockTransaction = `-- name: LockTransaction :one
 SELECT t.id
 FROM transactions t
@@ -488,7 +506,7 @@ SELECT id
 FROM accounts
 WHERE family_id = $1 AND id = ANY($2::uuid[])
 ORDER BY id
-FOR KEY SHARE
+FOR UPDATE
 `
 
 type LockTransactionAccountsParams struct {
@@ -496,13 +514,23 @@ type LockTransactionAccountsParams struct {
 	Ids      []uuid.UUID
 }
 
-// FOR KEY SHARE на счета операции перед её правкой, удалением или
-// восстановлением. Эти UPDATE не меняют ссылку на счёт (или меняют на новый),
-// поэтому внешний ключ старый счёт не блокирует — а остаток его меняется.
-// Блокировка конфликтует с FOR UPDATE корректировки (LockAccount): та ждёт
-// коммита правки и считает разницу от нового остатка, и наоборот. Друг с
-// другом KEY SHARE не конфликтуют — правки операций по одному счёту не ждут
-// друг друга. Порядок по id — одинаковый у всех.
+// FOR UPDATE на все счета, остаток которых меняет запись операции: при
+// создании — счета операции, при правке — старые и новые, при удалении и
+// восстановлении — её счета. Берётся до записи, а после неё проверяется
+// инвариант остатка (AccountBalancesOutOfRange): пока блокировка держится,
+// остаток этих счетов не меняет никто другой, и две параллельные записи
+// не выведут остаток за предел вдвоём. Блокировка конфликтует и с
+// корректировкой (LockAccount): та считает разницу от остатка, который
+// не изменится до её коммита. Записи операций по одному счёту идут по
+// очереди — для семейного учёта это незаметно.
+//
+// Порядок по id — одинаковый у всех, поэтому перевод A→B и B→A
+// не блокируют друг друга навсегда. Все счета — одним запросом: если
+// брать старые и новые по отдельности, правки «A→B» и «B→A» захватили бы
+// их в разном порядке. Взять FOR KEY SHARE, а потом «поднять» до FOR
+// UPDATE тоже нельзя: две записи, державшие KEY SHARE, ждали бы друг друга.
+// Чужие и несуществующие id просто не находятся (фильтр по семье);
+// видимость счёта проверяет обработчик.
 func (q *Queries) LockTransactionAccounts(ctx context.Context, arg LockTransactionAccountsParams) error {
 	_, err := q.db.Exec(ctx, lockTransactionAccounts, arg.FamilyID, arg.Ids)
 	return err
@@ -534,8 +562,8 @@ func (q *Queries) SetTransactionDeleted(ctx context.Context, arg SetTransactionD
 
 const transactionDayTotals = `-- name: TransactionDayTotals :many
 SELECT t.op_date, a.currency_code,
-       COALESCE(-SUM(t.amount) FILTER (WHERE t.kind = 'expense'), 0)::bigint AS expense,
-       COALESCE(SUM(t.amount) FILTER (WHERE t.kind = 'income'), 0)::bigint AS income
+       LEAST(COALESCE(-SUM(t.amount) FILTER (WHERE t.kind = 'expense'), 0), 9223372036854775807)::bigint AS expense,
+       LEAST(COALESCE(SUM(t.amount) FILTER (WHERE t.kind = 'income'), 0), 9223372036854775807)::bigint AS income
 FROM transactions t
 JOIN accounts a ON a.family_id = t.family_id AND a.id = t.account_id
 LEFT JOIN accounts ta ON ta.family_id = t.family_id AND ta.id = t.to_account_id
@@ -592,6 +620,9 @@ type TransactionDayTotalsRow struct {
 // складываются из дневных в Go: строк не больше, чем дней × валют).
 // Валюта — валюта счёта: у расхода и дохода сторона одна, и раз операция
 // видна, виден и её счёт. Переводы и корректировки в итоги не входят.
+// Суммы положительные (расход хранится со знаком минус), SUM — numeric;
+// тысячи операций по 10^13 переполнили бы int64, поэтому значение
+// ограничено сверху 2^63 − 1 перед ::bigint (см. ListAccounts).
 func (q *Queries) TransactionDayTotals(ctx context.Context, arg TransactionDayTotalsParams) ([]TransactionDayTotalsRow, error) {
 	rows, err := q.db.Query(ctx, transactionDayTotals,
 		arg.FamilyID,

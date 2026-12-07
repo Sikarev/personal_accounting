@@ -380,7 +380,8 @@ export const getLoginUrl = () => {
  * до поиска аккаунта). При превышении лимитов — 429 `too_many_requests`
  * с заголовком `Retry-After`: 5 попыток за 15 минут для пары «e-mail + IP»,
  * 50 неудачных попыток в час для e-mail со всех адресов, 20 запросов
- * в минуту с одного IP.
+ * в минуту с одного IP. Сервер перегружен расчётами хеша пароля — 503
+ * `server_busy` с `Retry-After`.
  * @summary Вход по e-mail и паролю
  */
 export const login = async (
@@ -444,7 +445,8 @@ export type LoginMutationVariables = { data: LoginRequest }
  * до поиска аккаунта). При превышении лимитов — 429 `too_many_requests`
  * с заголовком `Retry-After`: 5 попыток за 15 минут для пары «e-mail + IP»,
  * 50 неудачных попыток в час для e-mail со всех адресов, 20 запросов
- * в минуту с одного IP.
+ * в минуту с одного IP. Сервер перегружен расчётами хеша пароля — 503
+ * `server_busy` с `Retry-After`.
  * @summary Вход по e-mail и паролю
  */
 export const useLogin = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -1641,7 +1643,9 @@ export const getCreateAccountUrl = () => {
 /**
  * Новый счёт встаёт в конец своей группы (общие или личные).
  * Ошибки: 422 `validation_failed` (в т. ч. `invalid_value` у `currency`,
- * если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов).
+ * если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов);
+ * 409 `limit_reached` — в семье уже 500 счетов (включая архивные и личные
+ * других участников).
  * @summary Создать счёт
  */
 export const createAccount = async (
@@ -1702,7 +1706,9 @@ export type CreateAccountMutationVariables = { data: CreateAccountRequest }
 /**
  * Новый счёт встаёт в конец своей группы (общие или личные).
  * Ошибки: 422 `validation_failed` (в т. ч. `invalid_value` у `currency`,
- * если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов).
+ * если валюта не активна; `required` у `name`, если имя пустое после обрезки пробелов);
+ * 409 `limit_reached` — в семье уже 500 счетов (включая архивные и личные
+ * других участников).
  * @summary Создать счёт
  */
 export const useCreateAccount = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -1824,7 +1830,8 @@ export const getUpdateAccountUrl = (accountId: string) => {
 
 /**
  * Полная замена редактируемых полей. Валюта и видимость не меняются.
- * Архивный счёт редактировать можно.
+ * Архивный счёт редактировать можно. 409 `balance_out_of_range` — с новым
+ * начальным остатком остаток счёта вышел бы за ±10^15.
  * @summary Изменить счёт
  */
 export const updateAccount = async (
@@ -1885,7 +1892,8 @@ export type UpdateAccountMutationVariables = { accountId: string; data: UpdateAc
 
 /**
  * Полная замена редактируемых полей. Валюта и видимость не меняются.
- * Архивный счёт редактировать можно.
+ * Архивный счёт редактировать можно. 409 `balance_out_of_range` — с новым
+ * начальным остатком остаток счёта вышел бы за ±10^15.
  * @summary Изменить счёт
  */
 export const useUpdateAccount = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -2178,6 +2186,9 @@ export const getAdjustAccountBalanceUrl = (accountId: string) => {
  * `adjustment` на разницу (фактический − текущий) с датой «сегодня»
  * в часовом поясе пользователя. Разница 0 — операция не создаётся,
  * `transactionId` в ответе нет. Архивный счёт — 409 `account_archived`.
+ * Остаток, записанный до инварианта и не помещающийся в int64 с запасом
+ * (по модулю больше 2^63 − 1 − 10^15), — 409 `balance_out_of_range`:
+ * разницу с ним не посчитать.
  * @summary Корректировка остатка
  */
 export const adjustAccountBalance = async (
@@ -2246,6 +2257,9 @@ export type AdjustAccountBalanceMutationVariables = {
  * `adjustment` на разницу (фактический − текущий) с датой «сегодня»
  * в часовом поясе пользователя. Разница 0 — операция не создаётся,
  * `transactionId` в ответе нет. Архивный счёт — 409 `account_archived`.
+ * Остаток, записанный до инварианта и не помещающийся в int64 с запасом
+ * (по модулю больше 2^63 − 1 − 10^15), — 409 `balance_out_of_range`:
+ * разницу с ним не посчитать.
  * @summary Корректировка остатка
  */
 export const useAdjustAccountBalance = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -2413,6 +2427,7 @@ export const getCreateCategoryUrl = () => {
  * Ошибки (422 `validation_failed`): у поля `parentId` — `invalid_parent`
  * (родителя нет в семье, он другого вида, сам подкатегория или в архиве);
  * у поля `name` — `name_taken` (у соседей, в т. ч. архивных, уже есть такое имя).
+ * 409 `limit_reached` — в семье уже 1000 категорий (обоих видов, включая архивные).
  * @summary Создать категорию
  */
 export const createCategory = async (
@@ -2475,6 +2490,7 @@ export type CreateCategoryMutationVariables = { data: CreateCategoryRequest }
  * Ошибки (422 `validation_failed`): у поля `parentId` — `invalid_parent`
  * (родителя нет в семье, он другого вида, сам подкатегория или в архиве);
  * у поля `name` — `name_taken` (у соседей, в т. ч. архивных, уже есть такое имя).
+ * 409 `limit_reached` — в семье уже 1000 категорий (обоих видов, включая архивные).
  * @summary Создать категорию
  */
 export const useCreateCategory = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -3412,6 +3428,8 @@ export const getCreateTransactionUrl = () => {
  * для вида операции, `to_amount_mismatch` у `toAmount` (перевод между
  * счетами одной валюты с другой суммой зачисления), `invalid_format`
  * у `date` (несуществующая дата) и `comment` (управляющие символы).
+ * 409 `balance_out_of_range` — остаток счёта (или счёта зачисления)
+ * вышел бы за ±10^15.
  * @summary Создать операцию
  */
 export const createTransaction = async (
@@ -3481,6 +3499,8 @@ export type CreateTransactionMutationVariables = { data: TransactionRequest }
  * для вида операции, `to_amount_mismatch` у `toAmount` (перевод между
  * счетами одной валюты с другой суммой зачисления), `invalid_format`
  * у `date` (несуществующая дата) и `comment` (управляющие символы).
+ * 409 `balance_out_of_range` — остаток счёта (или счёта зачисления)
+ * вышел бы за ±10^15.
  * @summary Создать операцию
  */
 export const useCreateTransaction = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -3965,8 +3985,9 @@ export const getUpdateTransactionUrl = (transactionId: string) => {
  * Полная замена, тело — как у создания; вид можно менять (расход ↔ доход ↔
  * перевод). Ошибки: 404 `not_found`; 403 `transaction_readonly` (пользователь
  * видит не все счета операции); 409 `adjustment_readonly` (корректировку
- * не правят — только удаляют); 422 — как у создания. Счёт и категория,
- * которые не менялись, могут быть в архиве.
+ * не правят — только удаляют); 422 — как у создания; 409
+ * `balance_out_of_range` — остаток старого или нового счёта вышел бы
+ * за ±10^15. Счёт и категория, которые не менялись, могут быть в архиве.
  * @summary Изменить операцию
  */
 export const updateTransaction = async (
@@ -4031,8 +4052,9 @@ export type UpdateTransactionMutationVariables = { transactionId: string; data: 
  * Полная замена, тело — как у создания; вид можно менять (расход ↔ доход ↔
  * перевод). Ошибки: 404 `not_found`; 403 `transaction_readonly` (пользователь
  * видит не все счета операции); 409 `adjustment_readonly` (корректировку
- * не правят — только удаляют); 422 — как у создания. Счёт и категория,
- * которые не менялись, могут быть в архиве.
+ * не правят — только удаляют); 422 — как у создания; 409
+ * `balance_out_of_range` — остаток старого или нового счёта вышел бы
+ * за ±10^15. Счёт и категория, которые не менялись, могут быть в архиве.
  * @summary Изменить операцию
  */
 export const useUpdateTransaction = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -4061,7 +4083,8 @@ export const getDeleteTransactionUrl = (transactionId: string) => {
 
 /**
  * Мягкое удаление (отмена — `restore`). Корректировку удалить можно.
- * Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+ * Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+ * `balance_out_of_range` — без операции остаток счёта вышел бы за ±10^15.
  * @summary Удалить операцию
  */
 export const deleteTransaction = async (
@@ -4121,7 +4144,8 @@ export type DeleteTransactionMutationVariables = { transactionId: string }
 
 /**
  * Мягкое удаление (отмена — `restore`). Корректировку удалить можно.
- * Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+ * Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+ * `balance_out_of_range` — без операции остаток счёта вышел бы за ±10^15.
  * @summary Удалить операцию
  */
 export const useDeleteTransaction = <TError = ErrorType<ProblemResponse>, TContext = unknown>(
@@ -4150,7 +4174,8 @@ export const getRestoreTransactionUrl = (transactionId: string) => {
 
 /**
  * Отмена удаления. Идемпотентно: неудалённая операция возвращается как есть.
- * Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+ * Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+ * `balance_out_of_range` — с операцией остаток счёта вышел бы за ±10^15.
  * @summary Вернуть удалённую операцию
  */
 export const restoreTransaction = async (
@@ -4210,7 +4235,8 @@ export type RestoreTransactionMutationVariables = { transactionId: string }
 
 /**
  * Отмена удаления. Идемпотентно: неудалённая операция возвращается как есть.
- * Ошибки: 404 `not_found`; 403 `transaction_readonly`.
+ * Ошибки: 404 `not_found`; 403 `transaction_readonly`; 409
+ * `balance_out_of_range` — с операцией остаток счёта вышел бы за ±10^15.
  * @summary Вернуть удалённую операцию
  */
 export const useRestoreTransaction = <TError = ErrorType<ProblemResponse>, TContext = unknown>(

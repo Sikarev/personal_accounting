@@ -81,7 +81,7 @@ func (s *server) checkCurrentPassword(ctx context.Context, userID uuid.UUID, pas
 	}
 	ok := false
 	if hash != nil { // в MVP пароль есть у всех; без пароля подтвердить нечем
-		if ok, err = auth.VerifyPassword(*hash, password); err != nil {
+		if ok, err = s.verifyPassword(ctx, *hash, password); err != nil {
 			return fmt.Errorf("verify password of user %s: %w", userID, err)
 		}
 	}
@@ -195,7 +195,10 @@ func (s *server) ChangePassword(ctx context.Context, req oapi.ChangePasswordRequ
 	if err := s.checkCurrentPassword(ctx, p.UserID, req.Body.CurrentPassword, "currentPassword"); err != nil {
 		return nil, err
 	}
-	hash := auth.HashPassword(req.Body.NewPassword)
+	hash, err := s.hashPassword(ctx, req.Body.NewPassword)
+	if err != nil {
+		return nil, err
+	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

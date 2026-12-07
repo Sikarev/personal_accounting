@@ -15,7 +15,11 @@ import (
 const archivePersonalAccounts = `-- name: ArchivePersonalAccounts :exec
 UPDATE accounts
 SET archived_at = $1::timestamptz, updated_at = $1
-WHERE family_id = $2 AND owner_user_id = $3::uuid AND archived_at IS NULL
+WHERE id IN (SELECT a.id FROM accounts a
+             WHERE a.family_id = $2 AND a.owner_user_id = $3::uuid
+               AND a.archived_at IS NULL
+             ORDER BY a.id
+             FOR UPDATE)
 `
 
 type ArchivePersonalAccountsParams struct {
@@ -27,6 +31,10 @@ type ArchivePersonalAccountsParams struct {
 // Личные счета ушедшего участника остаются в семье и уходят в архив. Видеть их
 // больше некому: правило видимости пускает к личному счёту только владельца,
 // а он уже не участник этой семьи.
+// Строки блокируются подзапросом в порядке id — как у LockTransactionAccounts
+// (FOR UPDATE счетов при записи операции): иначе UPDATE брал бы их в
+// произвольном порядке, и выход участника и его же параллельная запись
+// операции по двум личным счетам ждали бы друг друга (взаимоблокировка).
 func (q *Queries) ArchivePersonalAccounts(ctx context.Context, arg ArchivePersonalAccountsParams) error {
 	_, err := q.db.Exec(ctx, archivePersonalAccounts, arg.Now, arg.FamilyID, arg.UserID)
 	return err

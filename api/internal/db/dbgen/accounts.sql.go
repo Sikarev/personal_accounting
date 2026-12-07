@@ -12,6 +12,40 @@ import (
 	"github.com/google/uuid"
 )
 
+const accountBalancesOutOfRange = `-- name: AccountBalancesOutOfRange :one
+SELECT EXISTS (
+    SELECT 1
+    FROM accounts a
+    WHERE a.family_id = $1 AND a.id = ANY($2::uuid[])
+      AND abs(a.initial_balance::numeric
+              + COALESCE((SELECT SUM(t.amount) FROM transactions t
+                          WHERE t.family_id = a.family_id AND t.account_id = a.id
+                            AND t.deleted_at IS NULL), 0)
+              + COALESCE((SELECT SUM(t.to_amount) FROM transactions t
+                          WHERE t.family_id = a.family_id AND t.to_account_id = a.id
+                            AND t.deleted_at IS NULL), 0)) > $3::bigint
+)::boolean AS out_of_range
+`
+
+type AccountBalancesOutOfRangeParams struct {
+	FamilyID   uuid.UUID
+	Ids        []uuid.UUID
+	MaxBalance int64
+}
+
+// Есть ли среди счетов ids (семьи family_id) счёт с остатком за пределами
+// ±max_balance. Остаток — как в ListAccounts, но в numeric без приведения
+// к bigint: проверка не падает и на данных, записанных до инварианта.
+// Вызывается в транзакции записи после изменения, под блокировкой счетов
+// FOR UPDATE (LockAccount, LockTransactionAccounts): пока она держится,
+// остаток этих счетов не меняет никто другой.
+func (q *Queries) AccountBalancesOutOfRange(ctx context.Context, arg AccountBalancesOutOfRangeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, accountBalancesOutOfRange, arg.FamilyID, arg.Ids, arg.MaxBalance)
+	var out_of_range bool
+	err := row.Scan(&out_of_range)
+	return out_of_range, err
+}
+
 const accountHasTransactions = `-- name: AccountHasTransactions :one
 SELECT (EXISTS (SELECT 1 FROM transactions t
                WHERE t.family_id = $1 AND t.account_id = $2
@@ -68,6 +102,19 @@ func (q *Queries) ArchiveAccount(ctx context.Context, arg ArchiveAccountParams) 
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const countFamilyAccounts = `-- name: CountFamilyAccounts :one
+SELECT count(*)::integer AS n FROM accounts WHERE family_id = $1
+`
+
+// Все счета семьи, включая архивные и личные других участников: потолок —
+// на семью (docs/data-model.md → «Потолки»).
+func (q *Queries) CountFamilyAccounts(ctx context.Context, familyID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countFamilyAccounts, familyID)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
 }
 
 const createAccount = `-- name: CreateAccount :one
@@ -186,9 +233,10 @@ const listAccounts = `-- name: ListAccounts :many
 
 SELECT a.id, a.owner_user_id, a.name, a.type, a.currency_code, a.initial_balance,
        a.include_in_total, a.color, a.sort_order, a.archived_at,
-       b.balance, b.has_transactions,
+       LEAST(GREATEST(b.balance, -9223372036854775807), 9223372036854775807)::bigint AS balance,
+       b.has_transactions,
        (conv.base_balance IS NOT NULL)::boolean AS has_base_balance,
-       COALESCE(conv.base_balance, 0)::bigint AS base_balance
+       LEAST(GREATEST(COALESCE(conv.base_balance, 0), -9223372036854775807), 9223372036854775807)::bigint AS base_balance
 FROM accounts a
 CROSS JOIN LATERAL (
     SELECT
@@ -199,7 +247,7 @@ CROSS JOIN LATERAL (
         + COALESCE((SELECT SUM(t.to_amount) FROM transactions t
                     WHERE t.family_id = a.family_id AND t.to_account_id = a.id
                       AND t.deleted_at IS NULL), 0)
-       )::bigint AS balance,
+       )::numeric AS balance,
        (EXISTS (SELECT 1 FROM transactions t
                 WHERE t.family_id = a.family_id AND t.account_id = a.id
                   AND t.deleted_at IS NULL)
@@ -224,7 +272,7 @@ LEFT JOIN LATERAL (
                      WHERE r.currency_code = a.currency_code AND r.rate_date > $1::date
                      ORDER BY r.rate_date LIMIT 1))
                     * power(10::numeric, (bc.minor_units - c.minor_units)::numeric)
-           END)::bigint AS base_balance
+           END) AS base_balance
     FROM families f
     JOIN currencies bc ON bc.code = f.base_currency
     JOIN currencies c ON c.code = a.currency_code
@@ -268,7 +316,8 @@ type ListAccountsRow struct {
 // длинный список колонок и формулу остатка).
 // Остаток = initial_balance + SUM(amount) там, где счёт account_id,
 // + SUM(to_amount) там, где он to_account_id; только неудалённые операции,
-// без учёта даты. SUM(bigint) в Postgres — numeric, поэтому ::bigint.
+// без учёта даты. SUM(bigint) в Postgres — numeric; в bigint приводится
+// только ограниченное значение (см. «Переполнение» ниже).
 // has_transactions учитывает и удалённые операции: удалить счёт с ними нельзя.
 // Каждый EXISTS явно указывает deleted_at IS NULL / IS NOT NULL, чтобы попасть
 // в свой частичный индекс (00001 и 00004); без этого условия — полный скан.
@@ -277,6 +326,14 @@ type ListAccountsRow struct {
 // CTE fx). Если у валюты нет ни одного курса, has_base_balance =
 // false (base_balance тогда 0): так sqlc выводит обычные bool и int64, а не
 // interface{} — nullability выражения из LATERAL он не выводит.
+//
+// Переполнение. Остаток держится в пределах ±10^15 (инвариант при записи,
+// AccountBalancesOutOfRange), но base_balance = остаток × курс может выйти
+// за int64, а данные, записанные до инварианта, — и сам остаток. Голый
+// ::bigint упал бы с ошибкой (500 на весь список счетов семьи), поэтому
+// оба значения считаются в numeric и ограничиваются ±(2^63 − 1) перед
+// приведением: LEAST(GREATEST(x, −max), max). Так же — во всех отчётах
+// (reports.sql) и итогах ленты (TransactionDayTotals).
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Today,
@@ -337,9 +394,10 @@ type LockAccountRow struct {
 }
 
 // Блокирует видимый счёт до конца транзакции. FOR UPDATE конфликтует с
-// FOR KEY SHARE, который берут вставка операции со ссылкой на счёт (проверка
-// внешнего ключа) и правка, удаление и восстановление операции
-// (LockTransactionAccounts в transactions.sql). Поэтому, пока блокировка
+// FOR UPDATE, который берёт любая запись операции по счёту — создание,
+// правка, удаление и восстановление (LockTransactionAccounts в
+// transactions.sql), и с FOR KEY SHARE проверки внешнего ключа при
+// вставке операции в обход API. Поэтому, пока блокировка
 // держится, ни одна операция по счёту не появляется, не меняется и не
 // исчезает: корректировка считает разницу от остатка, который не изменится
 // до коммита, а удаление счёта не пропустит только что добавленную операцию.
@@ -348,6 +406,19 @@ func (q *Queries) LockAccount(ctx context.Context, arg LockAccountParams) (LockA
 	var i LockAccountRow
 	err := row.Scan(&i.ID, &i.ArchivedAt)
 	return i, err
+}
+
+const lockFamilyAccounts = `-- name: LockFamilyAccounts :exec
+SELECT pg_advisory_xact_lock(hashtextextended('accounts:' || $1::uuid::text, 0))
+`
+
+// Исключительная блокировка «счета семьи» на время создания счёта: подсчёт
+// счетов и вставка идут по очереди, и два параллельных запроса не проскочат
+// потолок числа счетов вдвоём. Ключ свой (не categories:…), поэтому
+// создание счёта не ждёт записи операций и изменений категорий.
+func (q *Queries) LockFamilyAccounts(ctx context.Context, familyID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockFamilyAccounts, familyID)
+	return err
 }
 
 const reorderAccounts = `-- name: ReorderAccounts :execrows

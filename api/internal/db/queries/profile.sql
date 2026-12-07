@@ -74,9 +74,9 @@ WHERE owner_user_id = @user_id::uuid
 ORDER BY family_id;
 
 -- name: LockPersonalAccounts :many
--- Личные счета пользователя, FOR UPDATE: правка, удаление и восстановление
--- операций по ним берут KEY SHARE на счета (LockTransactionAccounts),
--- корректировка — FOR UPDATE (LockAccount), поэтому дальше никто не изменит
+-- Личные счета пользователя, FOR UPDATE: запись операций по ним берёт
+-- FOR UPDATE на счета (LockTransactionAccounts), корректировка — тоже
+-- (LockAccount), поэтому дальше никто не изменит
 -- операции этих счетов. Порядок по id — как у LockTransactionAccounts.
 SELECT id
 FROM accounts

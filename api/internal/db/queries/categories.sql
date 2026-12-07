@@ -117,3 +117,8 @@ WHERE family_id = @family_id AND id = @id;
 -- name: InsertAuditLog :exec
 INSERT INTO audit_log (family_id, actor_user_id, entity_type, entity_id, action, before, after, created_at)
 VALUES (@family_id, @actor_user_id, @entity_type, @entity_id, @action, @before, @after, @now);
+
+-- name: CountFamilyCategories :one
+-- Все категории семьи обоих видов, включая архивные: потолок — на семью
+-- (docs/data-model.md → «Потолки»). Вызывается под LockFamilyCategories.
+SELECT count(*)::integer AS n FROM categories WHERE family_id = @family_id;

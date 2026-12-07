@@ -18,6 +18,11 @@ import type { FieldError } from './fieldError'
 /**
  * Ошибка в формате RFC 9457. Клиент выбирает текст для пользователя по `code`;
  * `detail` — пояснение для разработчика и запасной вариант.
+ *
+ * Общие для всех операций: тело запроса больше 64 КиБ — 413
+ * `request_too_large`, не в UTF-8 — 400 `bad_request`; операции, которые
+ * считают хеш пароля, при перегрузке сервера — 503 `server_busy`
+ * с `Retry-After`.
  */
 export interface Problem {
   /** URI типа ошибки. Пока всегда `about:blank`. */
@@ -35,7 +40,8 @@ export interface Problem {
    * `forbidden_origin`, `not_found`, `method_not_allowed`, `too_many_requests`, `internal`,
    * `account_has_transactions`, `account_archived`, `transaction_readonly`,
    * `adjustment_readonly`,
-   * `not_owner`, `last_owner`, `cannot_remove_self`, `sole_member`, `owner_must_transfer`.
+   * `not_owner`, `last_owner`, `cannot_remove_self`, `sole_member`, `owner_must_transfer`,
+   * `request_too_large`, `server_busy`, `limit_reached`, `balance_out_of_range`.
    */
   code: string
   /** Ошибки по полям; только при `code = validation_failed`. */

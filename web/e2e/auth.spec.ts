@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   API,
   enlargeFont,
   expectNoAxeViolations,
@@ -406,7 +408,7 @@ test.describe('восстановление пароля', () => {
   )
 
   test('новый пароль: скриншот', { tag: '@visual' }, async ({ page }) => {
-    await page.goto('/reset-password?token=abc')
+    await page.goto('/reset-password#token=abc')
     await ready(page, t.auth.reset.title)
     await expect(page).toHaveScreenshot('reset-password.png')
   })
@@ -418,7 +420,7 @@ test.describe('восстановление пароля', () => {
       await mockSignedIn(page)
       return route.fulfill({ json: meFixture() })
     })
-    await page.goto('/reset-password?token=abc')
+    await page.goto('/reset-password#token=abc')
     await ready(page, t.auth.reset.title)
     await expectNoAxeViolations(page)
     await expect(passwordField(page, t.auth.fields.newPassword)).toHaveAttribute(
@@ -432,13 +434,54 @@ test.describe('восстановление пароля', () => {
     expect(body).toEqual({ token: 'abc', password: 'new-password-1' })
   })
 
+  test('новый пароль: токен убран из адреса, переживает перезагрузку', async ({ page }) => {
+    let body: unknown
+    await page.route(`**${API}/auth/password-reset/confirm`, async (route) => {
+      body = route.request().postDataJSON()
+      await mockSignedIn(page)
+      return route.fulfill({ json: meFixture() })
+    })
+    const urls: string[] = []
+    page.on('request', (request) => urls.push(request.url()))
+    await page.goto('/reset-password#token=secret-reset-token')
+    await ready(page, t.auth.reset.title)
+    await expect(page).toHaveURL(/\/reset-password$/)
+    await page.reload()
+    await ready(page, t.auth.reset.title)
+    await passwordField(page, t.auth.fields.newPassword).fill('new-password-1')
+    await page.getByRole('button', { name: t.auth.reset.submit }).click()
+    await expect(page).toHaveURL(/\/$/)
+    expect(body).toEqual({ token: 'secret-reset-token', password: 'new-password-1' })
+    // Ни один запрос (страница, скрипты, API) не нёс токен в адресе.
+    expect(urls.filter((url) => url.includes('secret-reset-token'))).toEqual([])
+    // После успеха токен забыт: ссылка без токена — «недействительна».
+    await page.goto('/reset-password')
+    await ready(page, t.auth.reset.invalidTitle)
+  })
+
+  test('новый пароль: старая ссылка ?token= работает', async ({ page }) => {
+    let body: unknown
+    await page.route(`**${API}/auth/password-reset/confirm`, async (route) => {
+      body = route.request().postDataJSON()
+      await mockSignedIn(page)
+      return route.fulfill({ json: meFixture() })
+    })
+    await page.goto('/reset-password?token=abc')
+    await ready(page, t.auth.reset.title)
+    await expect(page).toHaveURL(/\/reset-password$/)
+    await passwordField(page, t.auth.fields.newPassword).fill('new-password-1')
+    await page.getByRole('button', { name: t.auth.reset.submit }).click()
+    await expect(page).toHaveURL(/\/$/)
+    expect(body).toEqual({ token: 'abc', password: 'new-password-1' })
+  })
+
   test('недействительная ссылка: скриншот', { tag: '@visual' }, async ({ page }) => {
     await page.route(`**${API}/auth/password-reset/confirm`, (route) =>
       problem(route, 422, 'validation_failed', {
         errors: [{ field: 'token', code: 'invalid_token', message: 'x' }],
       }),
     )
-    await page.goto('/reset-password?token=expired')
+    await page.goto('/reset-password#token=expired')
     await ready(page, t.auth.reset.title)
     await passwordField(page, t.auth.fields.newPassword).fill('new-password-1')
     await page.getByRole('button', { name: t.auth.reset.submit }).click()
@@ -475,7 +518,7 @@ test.describe('подтверждение e-mail', () => {
             errors: [{ field: 'token', code: 'invalid_token', message: 'x' }],
           })
     })
-    await page.goto('/verify-email?token=abc')
+    await page.goto('/verify-email#token=abc')
     await ready(page, status === 'ok' ? t.auth.verify.successTitle : t.auth.verify.invalidTitle)
     return () => calls
   }
@@ -504,11 +547,26 @@ test.describe('подтверждение e-mail', () => {
       verified = true
       return route.fulfill({ status: 204 })
     })
-    await page.goto('/verify-email?token=abc')
+    await page.goto('/verify-email#token=abc')
     await ready(page, t.auth.verify.successTitle)
     await page.getByRole('link', { name: t.auth.verify.toHome }).click()
     await expect(page.getByRole('heading', { level: 1, name: t.nav.home })).toBeVisible()
     await expect(page.getByText(t.auth.banner.title)).toHaveCount(0)
+  })
+
+  test('токен убран из адреса; старая ссылка ?token= тоже работает', async ({ page }) => {
+    const bodies: unknown[] = []
+    await page.route(`**${API}/auth/verify-email`, (route) => {
+      bodies.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto('/verify-email#token=abc')
+    await ready(page, t.auth.verify.successTitle)
+    await expect(page).toHaveURL(/\/verify-email$/)
+    await page.goto('/verify-email?token=old')
+    await ready(page, t.auth.verify.successTitle)
+    await expect(page).toHaveURL(/\/verify-email$/)
+    expect(bodies).toEqual([{ token: 'abc' }, { token: 'old' }])
   })
 
   test(
@@ -516,9 +574,9 @@ test.describe('подтверждение e-mail', () => {
     { tag: '@a11y' },
     async ({ page }) => {
       await page.route(`**${API}/auth/verify-email`, (route) => route.fulfill({ status: 204 }))
-      await page.goto('/verify-email/?token=abc')
+      await page.goto('/verify-email/#token=abc')
       await ready(page, t.auth.verify.successTitle)
-      await expect(page).toHaveURL(/\/verify-email\/\?token=abc$/)
+      await expect(page).toHaveURL(/\/verify-email\/$/)
     },
   )
 
@@ -532,7 +590,7 @@ test.describe('подтверждение e-mail', () => {
           errors: [{ field: 'token', code: 'invalid_token', message: 'x' }],
         }),
       )
-      await page.goto('/verify-email?token=old')
+      await page.goto('/verify-email#token=old')
       await ready(page, t.auth.verify.alreadyTitle)
       await expect(page.getByRole('link', { name: t.auth.verify.toHome })).toBeVisible()
       await expectNoAxeViolations(page)
@@ -653,7 +711,7 @@ test.describe('шрифт 200 %: нет горизонтального скро�
     {
       name: 'новый пароль',
       open: async (page) => {
-        await page.goto('/reset-password?token=abc')
+        await page.goto('/reset-password#token=abc')
         await ready(page, t.auth.reset.title)
       },
     },
@@ -668,7 +726,7 @@ test.describe('шрифт 200 %: нет горизонтального скро�
       name: 'e-mail подтверждён',
       open: async (page) => {
         await page.route(`**${API}/auth/verify-email`, (route) => route.fulfill({ status: 204 }))
-        await page.goto('/verify-email?token=abc')
+        await page.goto('/verify-email#token=abc')
         await ready(page, t.auth.verify.successTitle)
       },
     },

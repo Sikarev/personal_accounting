@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 import { notifications } from '@mantine/notifications'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { invitePath, paths } from '../../app/navigation'
+import { paths } from '../../app/navigation'
 import { browserTimezone, useCompleteSignIn } from '../../features/auth/session'
 import { ApiError, useLogin, useRegister } from '../../shared/api'
 import { useT, type Messages } from '../../shared/i18n'
+import { forgetLinkToken, readLinkToken } from '../../shared/lib/linkToken'
 import { safeNextPath } from '../../shared/lib/safeNext'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
 import { useFormState, type FormErrors } from '../../shared/lib/useFormState'
@@ -47,10 +48,11 @@ function isInviteError(error: unknown): boolean {
  * этот компонент на одном месте дерева, поэтому при переключении введённые e-mail
  * и пароль сохраняются.
  *
- * По приглашению в семью (`?invite=<токен>&next=/invite?token=…`, ссылки с экрана
- * приглашения): регистрация отправляет `inviteToken` и сразу ведёт на главную — человек уже
- * в семье; вход возвращает к приглашению (`next`). Переключатель сохраняет параметры,
- * поэтому токен не теряется.
+ * По приглашению в семью (`?invite=1&next=/invite`, ссылки с экрана приглашения): токен
+ * берётся из хранилища вкладки, куда его положил экран приглашения (в адресе токена нет),
+ * регистрация отправляет `inviteToken` и сразу ведёт на главную — человек уже в семье; вход
+ * возвращает к приглашению (`next`). Переключатель сохраняет параметры, поэтому режим
+ * приглашения не теряется.
  */
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
@@ -71,8 +73,10 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const register = useRegister()
   const pending = login.isPending || register.isPending
   const isRegister = mode === 'register'
-  const inviteToken = params.get('invite') || null
-  const next = safeNextPath(params.get('next') ?? (inviteToken ? invitePath(inviteToken) : null))
+  // Хранилище читается при каждом рендере: это дёшево, а значение меняет только экран
+  // приглашения (другой маршрут).
+  const inviteToken = (params.has('invite') && readLinkToken('invite')) || null
+  const next = safeNextPath(params.get('next') ?? (inviteToken ? paths.invite : null))
 
   const fieldOverrides = {
     email: {
@@ -122,6 +126,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         {
           onSuccess: (me) => {
             if (!inviteToken) return completeSignIn(me, next)
+            forgetLinkToken('invite')
             // По приглашению человек уже в семье: на главную, а не обратно к приглашению.
             completeSignIn(me, paths.home)
             notifications.show({ message: t.invite.joined(me.family.name) })

@@ -2,7 +2,7 @@ import { Button } from '@mantine/core'
 import { IconCircleCheck, IconCloudOff, IconLinkOff, IconMailCheck } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 
 import { paths } from '../../app/navigation'
 import {
@@ -13,6 +13,7 @@ import {
   useGetMe,
 } from '../../shared/api'
 import { useT } from '../../shared/i18n'
+import { forgetLinkToken, useLinkToken } from '../../shared/lib/linkToken'
 import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { AuthLayout, EmptyState } from '../../shared/ui'
 
@@ -24,16 +25,15 @@ function tokenErrorCode(error: unknown): string | null {
 }
 
 /**
- * Подтверждение смены e-mail по ссылке из письма на новый адрес (`/confirm-email?token=…`).
+ * Подтверждение смены e-mail по ссылке из письма на новый адрес (`/confirm-email#token=…`,
+ * старые письма — `?token=…`; токен сразу убирается из адреса, см. `useLinkToken`).
  * Как `/verify-email`: подтверждает сразу при открытии, входа не требует (ссылку могут открыть
  * в другом браузере). API отвечает 204 без тела — новый адрес вошедший пользователь увидит,
- * когда перечитается `/me`. После успеха токен убирается из адреса (как у сброса пароля),
- * чтобы не остаться в истории браузера.
+ * когда перечитается `/me`.
  */
 export function ConfirmEmailPage() {
   const t = useT()
-  const [params, setParams] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const token = useLinkToken('confirm-email')
   const queryClient = useQueryClient()
   const me = useGetMe()
   const signedIn = !!me.data
@@ -41,8 +41,8 @@ export function ConfirmEmailPage() {
   const confirm = useConfirmEmailChange({
     mutation: {
       onSuccess: async () => {
-        // Токен больше не нужен: убираем из адреса, не добавляя шаг в историю.
-        setParams({}, { replace: true })
+        // Токен больше не нужен: из адреса он убран ещё при открытии, забываем и копию.
+        forgetLinkToken('confirm-email')
         // /me мог ответить раньше подтверждения — со старым адресом. Отменяем такой запрос
         // и перечитываем (см. VerifyEmailPage).
         const queryKey = getGetMeQueryKey()

@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   enlargeFont,
   expectNoAxeViolations,
   fontsReady,
@@ -309,7 +311,7 @@ test.describe('семья: приглашения', () => {
       const block = section(page, t.family.invites.title)
       await block.getByRole('button', { name: t.family.invites.create }).click()
       const link = block.getByRole('textbox', { name: t.family.invites.linkLabel })
-      await expect(link).toHaveValue('http://localhost:5173/invite?token=new-token-1')
+      await expect(link).toHaveValue('http://localhost:5173/invite#token=new-token-1')
       await expect(link).toBeFocused()
       await expect(block.getByText(t.family.invites.linkHint)).toBeVisible()
       // Новое приглашение — в списке действующих.
@@ -321,7 +323,7 @@ test.describe('семья: приглашения', () => {
       await expect(toast(page, t.family.invites.copied)).toBeVisible()
       if (browserName === 'chromium') {
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-          'http://localhost:5173/invite?token=new-token-1',
+          'http://localhost:5173/invite#token=new-token-1',
         )
       }
       expect(api.requests.map((r) => `${r.method} ${r.path}`)).toEqual(['POST /family/invites'])

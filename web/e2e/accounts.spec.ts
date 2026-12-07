@@ -1,7 +1,9 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+import { type Locator, type Page, type Route } from '@playwright/test'
 
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   API,
   enlargeFont,
   expectNoAxeViolations,

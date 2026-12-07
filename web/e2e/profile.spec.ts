@@ -1,7 +1,10 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { type Page, type Route } from '@playwright/test'
 
+import { pwaColors } from '../src/app/pwaColors.ts'
 import { ru as t } from '../src/shared/i18n/ru.ts'
 import {
+  expect,
+  test,
   API,
   enlargeFont,
   expectNoAxeViolations,
@@ -269,10 +272,18 @@ test.describe('профиль: тема', () => {
     await openProfile(page)
     const theme = section(page, t.profile.theme.title)
     await expect(theme.getByRole('radio', { name: t.profile.theme.auto })).toBeChecked()
+    // Цвет строки состояния (theme-color) следует за выбранной темой, а не только за системной.
+    const themeColors = () =>
+      page
+        .locator('meta[name="theme-color"]')
+        .evaluateAll((metas) => metas.map((meta) => meta.getAttribute('content')))
+    await expect.poll(themeColors).toEqual([pwaColors.light, pwaColors.dark])
     await theme.getByText(t.profile.theme.dark, { exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark')
+    await expect.poll(themeColors).toEqual([pwaColors.dark, pwaColors.dark])
     await theme.getByText(t.profile.theme.light, { exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light')
+    await expect.poll(themeColors).toEqual([pwaColors.light, pwaColors.light])
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: t.profile.title })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light')
@@ -564,7 +575,7 @@ test.describe('подтверждение смены e-mail', () => {
   async function openConfirm(
     page: Page,
     answer: 'ok' | 'invalid' | 'taken',
-    options: { signedIn?: boolean } = {},
+    options: { signedIn?: boolean; url?: string } = {},
   ) {
     if (options.signedIn) await mockSignedIn(page)
     else await mockSignedOut(page)
@@ -582,7 +593,7 @@ test.describe('подтверждение смены e-mail', () => {
         ],
       })
     })
-    await page.goto('/confirm-email?token=abc')
+    await page.goto(options.url ?? '/confirm-email#token=abc')
     const title = {
       ok: t.auth.confirmEmail.successTitle,
       invalid: t.auth.confirmEmail.invalidTitle,
@@ -619,7 +630,7 @@ test.describe('подтверждение смены e-mail', () => {
       confirmed = true
       return route.fulfill({ status: 204 })
     })
-    await page.goto('/confirm-email?token=abc')
+    await page.goto('/confirm-email#token=abc')
     await expect(
       page.getByRole('heading', { level: 1, name: t.auth.confirmEmail.successTitle }),
     ).toBeVisible()
@@ -637,8 +648,36 @@ test.describe('подтверждение смены e-mail', () => {
   test('недействительная ссылка: доступность', { tag: '@a11y' }, async ({ page }) => {
     await openConfirm(page, 'invalid')
     await expectNoAxeViolations(page)
-    // Токен остаётся в адресе: при ошибке сети его можно повторить.
-    await expect(page).toHaveURL(/\/confirm-email\?token=abc$/)
+    // Токена в адресе нет и при ошибке: повтор берёт его из хранилища вкладки.
+    await expect(page).toHaveURL(/\/confirm-email$/)
+  })
+
+  test('старая ссылка ?token= работает, токен убран из адреса', async ({ page }) => {
+    const calls = await openConfirm(page, 'ok', { url: '/confirm-email?token=abc' })
+    await expect(page).toHaveURL(/\/confirm-email$/)
+    expect(calls()).toBe(1)
+  })
+
+  test('ошибка сети: повтор после перезагрузки — с тем же токеном', async ({ page }) => {
+    await mockSignedOut(page)
+    const bodies: unknown[] = []
+    let fail = true
+    await page.route(`**${API}/auth/confirm-email`, (route) => {
+      bodies.push(route.request().postDataJSON())
+      if (fail) return route.abort('failed')
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto('/confirm-email#token=abc')
+    await expect(
+      page.getByRole('heading', { level: 1, name: t.auth.confirmEmail.errorTitle }),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/confirm-email$/)
+    fail = false
+    await page.reload()
+    await expect(
+      page.getByRole('heading', { level: 1, name: t.auth.confirmEmail.successTitle }),
+    ).toBeVisible()
+    expect(bodies).toEqual([{ token: 'abc' }, { token: 'abc' }])
   })
 
   test('адрес заняли, пока шло письмо', { tag: '@a11y' }, async ({ page }) => {

@@ -11,6 +11,7 @@ import { cssVariablesResolver, theme } from '../theme'
 import classes from './AppProviders.module.css'
 import { AppUpdatePrompt } from './layout/AppUpdatePrompt'
 import { NetworkBanner } from './layout/NetworkBanner'
+import { useThemeColorMeta } from './themeColor'
 
 /** Тема и тосты: всё, что нужно компонентам Mantine. Используется и в Storybook. */
 export function ThemeProviders({
@@ -32,6 +33,12 @@ export function ThemeProviders({
       {children}
     </MantineProvider>
   )
+}
+
+/** Цвет строки состояния по выбранной теме (только приложение: в Storybook меток нет). */
+function ThemeColorMeta() {
+  useThemeColorMeta()
+  return null
 }
 
 function AppNotifications() {
@@ -73,6 +80,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProviders>
+      <ThemeColorMeta />
       <QueryClientProvider client={queryClient}>
         {children}
         {/* После маршрутов: плашка прилипает к низу экрана и видна на любом экране. */}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"personal-accounting/api/internal/cleanup"
 	"personal-accounting/api/internal/config"
 	"personal-accounting/api/internal/httpapi"
 	"personal-accounting/api/internal/logging"
@@ -97,6 +98,15 @@ func run() error {
 		logger.Info("rates: sync disabled (RATES_SYNC=false)")
 	}
 
+	// Чистка просроченных сессий и токенов писем — тоже в фоне: при старте
+	// и раз в cleanup.DefaultInterval. Несколько экземпляров API ей не мешают
+	// (SKIP LOCKED, удаление идемпотентно — см. internal/cleanup).
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		cleanup.New(db, logger, cleanup.Options{}).Run(ctx, cleanup.DefaultInterval)
+	}()
+
 	router, err := httpapi.NewRouter(logger, db, httpapi.Options{
 		CookieSecure:       cfg.CookieSecure,
 		TrustedProxies:     cfg.TrustedProxies,
@@ -156,6 +166,12 @@ func run() error {
 	case <-ratesDone:
 	case <-time.After(shutdownTimeout):
 		logger.Warn("shutdown: синхронизация курсов не остановилась вовремя")
+	}
+	// Так же ждём чистку: запросы к БД отменяются вместе с ctx.
+	select {
+	case <-cleanupDone:
+	case <-time.After(shutdownTimeout):
+		logger.Warn("shutdown: чистка таблиц не остановилась вовремя")
 	}
 	return shutdownErr
 }

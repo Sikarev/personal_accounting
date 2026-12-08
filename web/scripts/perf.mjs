@@ -221,6 +221,7 @@ console.log('Время — от действия до результата; INP
 console.log('| Шаг | Случай | Время | INP |')
 console.log('|---|---|---|---|')
 for (const [label, results] of Object.entries(qa)) {
+  if (results.length === 0) continue
   for (const stepName of Object.keys(results[0].steps)) {
     const ms = results.map((r) => r.steps[stepName].ms)
     const inp = results.map((r) => r.steps[stepName].inp)
@@ -230,6 +231,7 @@ for (const [label, results] of Object.entries(qa)) {
   }
 }
 for (const [label, results] of Object.entries(qa)) {
+  if (results.length === 0) continue
   const cls = results.map((r) => r.cls)
   console.log(`CLS за сценарий (${label}): худший ${Math.max(...cls).toFixed(3)}`)
 }

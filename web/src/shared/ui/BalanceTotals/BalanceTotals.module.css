@@ -14,6 +14,16 @@
   font-weight: 600;
 }
 
+/* Крупный шрифт на узком экране (порог — global.css): главная цифра на шаг меньше, чтобы
+   обычная сумма помещалась в строку целиком, а не рвалась по разрядам. Огромная по-прежнему
+   переносится по разрядам (Money wrap). */
+@container app (width < 20rem) {
+  .main {
+    font-size: var(--mantine-font-size-lg);
+    line-height: var(--mantine-line-height-lg);
+  }
+}
+
 /* Пояснения переносятся по словам. */
 .note {
   min-width: 0;

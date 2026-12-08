@@ -231,6 +231,9 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     '--app-bottom-nav-height': rem(layout.bottomNavHeight),
     '--app-content-max-width': rem(layout.contentMaxWidth),
     '--app-touch-target': rem(layout.touchTarget),
+    // Та же зона касания в px — не растёт со шрифтом. Только там, где при крупном шрифте
+    // место дороже (кнопка «Калькулятор» в поле суммы): минимум ux.md §6 соблюдён и так.
+    '--app-touch-target-min': `${layout.touchTarget}px`,
     '--app-auth-form-width': rem(layout.authFormWidth),
     '--app-reading-width': rem(layout.readingWidth),
     '--app-chart-size': `${layout.chartSize}px`,

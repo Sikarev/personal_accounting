@@ -109,7 +109,19 @@ export function AmountInput({
       <TextInput
         ref={ref}
         size="md"
-        label={label}
+        label={
+          <>
+            {label}
+            {/* Код валюты в подписи — только при крупном шрифте (CSS); в доступном имени
+                поля его нет, как и у кода в поле (aria-hidden). */}
+            {currency && (
+              <span aria-hidden className={classes.labelCurrency}>
+                {' '}
+                {currency}
+              </span>
+            )}
+          </>
+        }
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         inputMode="decimal"
@@ -138,7 +150,7 @@ export function AmountInput({
           error: classes.error,
           input: classes.input,
         }}
-        rightSectionWidth={calculator ? 'calc(var(--app-touch-target) * 2)' : undefined}
+        rightSectionWidth={calculator ? 'var(--app-amount-right-width)' : undefined}
         rightSection={
           <span className={classes.right}>
             <Text size="sm" c="dimmed" aria-hidden className={classes.currency}>

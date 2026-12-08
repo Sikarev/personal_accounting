@@ -90,7 +90,7 @@ export function TransactionRow({
       </span>
       <span className={classes.body}>
         <span className={classes.main}>
-          <Text component="span" display="block" fw={500} truncate="end">
+          <Text component="span" fw={500} truncate="end" className={classes.line}>
             {view.title.parent !== null && (
               <span className={classes.parent}>
                 {view.title.parent}
@@ -100,7 +100,7 @@ export function TransactionRow({
             {view.title.name}
           </Text>
           {secondary && (
-            <Text component="span" display="block" size="sm" c="dimmed" truncate="end">
+            <Text component="span" size="sm" c="dimmed" truncate="end" className={classes.line}>
               {secondary}
             </Text>
           )}

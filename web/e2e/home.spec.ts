@@ -208,6 +208,14 @@ test.describe('главная с данными', () => {
     await recentReady(page)
     await formReady(page, isMobile)
     await expect(page).toHaveScreenshot('home.png', { fullPage: true })
+    // На полном скриншоте mobile заголовок блока закрыт нижней панелью — отдельно:
+    // «Все операции» справа от заголовка, а не своей строкой под ним.
+    const recentHeader = page
+      .getByRole('region', { name: t.home.recentTitle })
+      .getByRole('heading', { name: t.home.recentTitle })
+      .locator('..')
+    await recentHeader.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await expect(recentHeader).toHaveScreenshot('home-recent-header.png')
   })
 
   test('скриншот при шрифте 200 %', { tag: '@visual' }, async ({ page, isMobile }) => {

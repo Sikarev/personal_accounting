@@ -66,6 +66,25 @@
   }
 }
 
+/* Крупный шрифт на узком экране (порог — global.css): подписи не помещаются даже в две
+   строки («Операции» — одно слово), а обрезанные «Гл… / Оп…» ничего не говорят. Остаются
+   иконки; подпись скрыта только визуально — она по-прежнему доступное имя ссылки.
+   Высота панели в этом режиме меньше (--app-bottom-nav-height в global.css). */
+@container app (width < 20rem) {
+  .item {
+    gap: 0;
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .addSlot {
   display: flex;
   align-items: center;

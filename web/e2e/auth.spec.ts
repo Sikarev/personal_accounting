@@ -391,6 +391,32 @@ test.describe('защита маршрутов', () => {
     await expect(page).toHaveURL(/\/login\?next=%2Faccounts$/)
   })
 
+  // Техдолг №63: во время запроса пункт «Выйти» — aria-busy, не disabled: фокус на нём,
+  // повторное нажатие запрос не повторяет.
+  test('выход: во время запроса фокус на «Выйти»', { tag: '@a11y' }, async ({ page, isMobile }) => {
+    await mockSignedIn(page)
+    let calls = 0
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route(`**${API}/auth/logout`, async (route) => {
+      calls++
+      await released
+      await mockSignedOut(page)
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto(isMobile ? '/more' : '/')
+    const logout = page.getByRole('button', { name: t.auth.logout })
+    await logout.focus()
+    await page.keyboard.press('Enter')
+    await expect(logout).toHaveAttribute('aria-busy', 'true')
+    await expect(logout).toBeFocused()
+    await expect(logout).toBeEnabled()
+    await page.keyboard.press('Enter')
+    release()
+    await expect(page).toHaveURL(/\/login$/)
+    expect(calls).toBe(1)
+  })
+
   test('выход без сети: остаёмся, видим ошибку', { tag: '@a11y' }, async ({ page, isMobile }) => {
     await mockSignedIn(page)
     await page.route(`**${API}/auth/logout`, (route) => route.abort('internetdisconnected'))
@@ -838,6 +864,25 @@ test.describe('шрифт 200 %: нет горизонтального скро�
     await enlargeFont(page)
     await expect(page).toHaveScreenshot('forgot-password-font-200.png', { fullPage: true })
   })
+
+  // Переключатель «Вход / Регистрация» и длинные заголовки документов: слова не рвутся
+  // посередине без нужды (аудит UX: «Регист/рация», «пользовательс/кое»).
+  test('скриншот: регистрация', { tag: '@visual' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Крупный шрифт важен на узком экране')
+    await openRegister(page)
+    await enlargeFont(page)
+    await expect(page).toHaveScreenshot('register-font-200.png')
+  })
+
+  for (const doc of ['terms', 'privacy'] as const) {
+    test(`скриншот: документ ${doc}`, { tag: '@visual' }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'Крупный шрифт важен на узком экране')
+      await page.goto(`/legal/${doc}`)
+      await ready(page, t.legal[doc].title)
+      await enlargeFont(page)
+      await expect(page).toHaveScreenshot(`legal-${doc}-font-200.png`)
+    })
+  }
 })
 
 test.describe('сессия кончилась при открытом быстром вводе', () => {

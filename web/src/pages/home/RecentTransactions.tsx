@@ -209,7 +209,7 @@ export function RecentTransactions({
   return (
     <section aria-labelledby={headingId} className={classes.recent}>
       <div className={classes.blockHeader}>
-        <Title id={headingId} order={2} size="lg">
+        <Title id={headingId} order={2} size="lg" className={classes.blockTitle}>
           {t.home.recentTitle}
         </Title>
         {items.length > 0 && (
@@ -219,6 +219,7 @@ export function RecentTransactions({
             variant="subtle"
             size="md"
             rightSection={<IconChevronRight size={icons.size.md} stroke={icons.stroke} />}
+            className={classes.blockLink}
             {...{ [RECENT_ALL_LINK]: true }}
           >
             {t.home.allTransactions}

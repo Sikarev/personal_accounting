@@ -161,6 +161,12 @@
   min-width: 0;
 }
 
+/* Название и тип счёта. display — классом, а не пропом Text: проп стал бы стилем на
+   элементе, и узкая карточка не смогла бы сменить его на -webkit-box. */
+.line {
+  display: block;
+}
+
 .amount {
   flex: none;
   max-width: 100%;
@@ -180,6 +186,17 @@
 @container home-accounts (max-width: 20em) {
   .mark {
     display: none;
+  }
+
+  /* Остаток уже под названием — названию вся ширина: до двух строк по словам, а не
+     «Накопления на от…». Длиннее — многоточие. */
+  .rowText .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   .accountRow,
@@ -213,13 +230,28 @@
   gap: var(--mantine-spacing-sm);
 }
 
-/* Заголовок блока и ссылка «Все операции» — в ряд; при нехватке места ссылка переносится. */
+/* Заголовок блока и ссылка «Все операции» — в ряд, ссылка справа (и на mobile: на 375 px
+   заголовок при нехватке места переносится по словам, а не уводит ссылку на свою строку).
+   При крупном шрифте (порог — global.css) рядом не помещаются — ссылка переносится. */
 .blockHeader {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  column-gap: var(--mantine-spacing-md);
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.blockTitle {
+  min-width: 0;
+}
+
+.blockLink {
+  flex: none;
+}
+
+@container app (width < 20rem) {
+  .blockHeader {
+    flex-wrap: wrap;
+  }
 }
 
 /* ——— Форма на странице ——— */
@@ -253,12 +285,6 @@
 
 /* ——— Скелетон ———
    Как скелетон RouteBoundary: высота заголовка экрана (h1, шрифт xl) — вёрстка не прыгает. */
-.skeletonTitle {
-  width: 40%;
-  height: var(--mantine-font-size-xl);
-  margin-block: var(--mantine-spacing-xs) 0;
-}
-
 .skeletonLabel {
   width: 8rem;
   height: var(--mantine-font-size-sm);

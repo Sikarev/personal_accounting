@@ -1,4 +1,4 @@
-import { Box, NavLink, Paper, ThemeIcon } from '@mantine/core'
+import { Box, Loader, NavLink, Paper, ThemeIcon } from '@mantine/core'
 import { IconChevronRight, IconLogout } from '@tabler/icons-react'
 import { Link } from 'react-router'
 
@@ -13,7 +13,7 @@ import classes from './MorePage.module.css'
 /** Экран «Ещё» (mobile): разделы, которым не хватило места в нижней панели. */
 export function MorePage() {
   const t = useT()
-  const { logout, isPending: loggingOut } = useLogoutAction()
+  const { logout, isPending: loggingOut, showLoader: logoutLoader } = useLogoutAction()
   const descriptions: Record<string, string> = {
     accounts: t.pages.more.accountsDescription,
     settings: t.pages.more.settingsDescription,
@@ -48,6 +48,7 @@ export function MorePage() {
               body: classes.body,
               label: classes.label,
               description: classes.description,
+              section: classes.section,
             }}
           />
         ))}
@@ -58,14 +59,19 @@ export function MorePage() {
           type="button"
           label={t.auth.logout}
           onClick={logout}
-          disabled={loggingOut}
+          // Не disabled: фокус остаётся на пункте (useLogoutAction, техдолг №63).
+          aria-busy={loggingOut || undefined}
           leftSection={
             <ThemeIcon variant="light" color="gray" size="lg" radius="md" aria-hidden>
-              <IconLogout size={icons.size.md} stroke={icons.stroke} />
+              {logoutLoader ? (
+                <Loader size={icons.size.md} color="currentColor" />
+              ) : (
+                <IconLogout size={icons.size.md} stroke={icons.stroke} />
+              )}
             </ThemeIcon>
           }
           className={classes.item}
-          classNames={{ body: classes.body, label: classes.label }}
+          classNames={{ body: classes.body, label: classes.label, section: classes.section }}
         />
       </Paper>
       {import.meta.env.DEV && (

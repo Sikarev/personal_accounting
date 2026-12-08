@@ -14,6 +14,9 @@
 /* Строка подписи: «Сумма» слева, итог выражения «= 590 ₽» справа; поле и ошибка — во всю
    ширину ниже. Сетка на корне обёртки Mantine (подпись, описание, поле, ошибка). */
 .field {
+  /* Ширина правой части поля (код валюты и «Калькулятор»), если есть калькулятор. */
+  --app-amount-right-width: calc(var(--app-touch-target) * 2);
+
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -22,6 +25,13 @@
 
 .label {
   grid-column: 1;
+}
+
+/* Код валюты в подписи — только при крупном шрифте (ниже), вместо кода в поле. */
+.labelCurrency {
+  display: none;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
 }
 
 /* Итог — цветом текста, а не приглушённым: это ответ, а не подсказка. */
@@ -102,5 +112,36 @@
     &:hover {
       background-color: var(--mantine-color-default-hover);
     }
+  }
+}
+
+/* Крупный шрифт на узком экране (порог — global.css): код валюты и кнопка «Калькулятор»
+   по 88 px оставляли сумме 2–3 символа. Код валюты переезжает в подпись («Сумма RUB»),
+   «Калькулятор» — 44 px (минимум зоны касания, не растёт со шрифтом): в поле видно
+   больше 8 символов. */
+@container app (width < 20rem) {
+  .field {
+    --app-amount-right-width: var(--app-touch-target-min);
+  }
+
+  .labelCurrency {
+    display: inline;
+  }
+
+  .currency {
+    display: none;
+  }
+
+  .right {
+    padding-inline-end: 0;
+  }
+
+  .toggle {
+    width: var(--app-touch-target-min);
+    min-height: var(--app-touch-target-min);
+  }
+
+  .operator {
+    min-height: var(--app-touch-target-min);
   }
 }

@@ -132,6 +132,41 @@ test.describe('mobile: нижняя панель и экран «Ещё»', () =
     )
   }
 
+  // Шрифт 200 % (техдолг №8): подписи панели скрыты визуально (иконки остаются), но они —
+  // доступные имена ссылок; панель ниже обычной в rem и не съедает экран.
+  test(
+    'шрифт 200 %: панель из иконок, имена ссылок на месте',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await openPage(page, '/')
+      await enlargeFont(page)
+      const nav = page.getByRole('navigation', { name: t.nav.label })
+      for (const name of [t.nav.home, t.nav.transactions, t.nav.reports, t.nav.more]) {
+        await expect(nav.getByRole('link', { name })).toBeVisible()
+      }
+      // Подпись скрыта визуально (1 px с обрезкой), а не display: none.
+      expect((await nav.getByText(t.nav.home).boundingBox())!.width).toBeLessThanOrEqual(1)
+      const box = (await nav.boundingBox())!
+      expect(box.height).toBeLessThanOrEqual(page.viewportSize()!.height / 6)
+      for (const target of [...(await nav.getByRole('link').all()), nav.getByRole('button')]) {
+        const b = (await target.boundingBox())!
+        expect(b.width).toBeGreaterThanOrEqual(44)
+        expect(b.height).toBeGreaterThanOrEqual(44)
+      }
+    },
+  )
+
+  for (const [path, name] of [
+    ['/more', 'more-font-200.png'],
+    ['/settings', 'settings-font-200.png'],
+  ] as const) {
+    test(`шрифт 200 %: скриншот ${path}`, { tag: '@visual' }, async ({ page }) => {
+      await openPage(page, path)
+      await enlargeFont(page)
+      await expect(page).toHaveScreenshot(name)
+    })
+  }
+
   test(
     'поворот телефона с открытым быстрым вводом: раскладка мобильная, содержимое не пересоздаётся',
     // Ориентация — WCAG 1.3.4; тест от ОС не зависит, поэтому идёт в CI вместе с a11y.

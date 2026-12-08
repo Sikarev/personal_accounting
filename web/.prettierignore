@@ -5,3 +5,5 @@ storybook-static
 playwright-report
 test-results
 e2e/**/*-snapshots
+# Генерирует scripts/subset-font.py
+src/app/fonts/inter.css

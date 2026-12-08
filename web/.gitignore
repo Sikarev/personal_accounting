@@ -28,3 +28,6 @@ storybook-static
 test-results
 playwright-report
 *storybook.log
+
+# Python (scripts/subset-font.py)
+__pycache__

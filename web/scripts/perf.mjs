@@ -5,7 +5,8 @@
 //      http://localhost:8101 -ops 2000` — devseed печатает cookie владельца;
 //   2. production-сборку: `pnpm build && API_PROXY_TARGET=http://localhost:8101 pnpm preview`.
 // Затем: PERF_COOKIE='pa_session=…' pnpm perf  (PERF_BASE — адрес preview, по умолчанию :4173;
-// PERF_RUNS — прогонов Lighthouse на экран, по умолчанию 3, в таблицу идёт медиана).
+// PERF_RUNS — прогонов Lighthouse на экран, по умолчанию 3, в таблицу идёт медиана; 0 — без
+// Lighthouse; PERF_QA_RUNS — прогонов быстрого ввода на случай, по умолчанию 5).
 //
 // Lighthouse не в зависимостях проекта: он нужен только для ручного замера раз в этап,
 // а тянет сотни пакетов. Запускается через `pnpm dlx` с зафиксированной версией, браузер —
@@ -78,7 +79,7 @@ function lighthouse(url, signedIn, out) {
 }
 
 const rows = []
-for (const p of pages) {
+for (const p of runs > 0 ? pages : []) {
   const results = []
   for (let i = 0; i < runs; i++) {
     results.push(
@@ -100,8 +101,10 @@ for (const p of pages) {
 
 // Быстрый ввод на телефоне: те же условия, что у Lighthouse mobile, но троттлинг
 // настоящий (DevTools): задержка 562,5 мс и 1,47 Мбит/с — так Lighthouse применяет
-// slow 4G, когда троттлинг не симулируется.
-async function quickAdd() {
+// slow 4G, когда троттлинг не симулируется. Два случая: «сразу» — касание «+», как только
+// главная отрисовала кнопку (чанк формы и её данные ещё могут грузиться), и «после
+// загрузки» — когда фоновая подгрузка (requestIdleCallback в QuickAddProvider) прошла.
+async function quickAdd({ settle }) {
   const browser = await chromium.launch()
   const context = await browser.newContext({
     ...devices['Moto G4'],
@@ -133,49 +136,66 @@ async function quickAdd() {
     }).observe({ type: 'layout-shift', buffered: true })
   })
 
-  await page.goto(`${base}/`, { waitUntil: 'networkidle' })
+  const plus = page.getByRole('navigation').getByRole('button', { name: 'Добавить операцию' })
+  await page.goto(`${base}/`)
+  await plus.waitFor()
+  if (settle) {
+    await page.waitForLoadState('networkidle')
+    // requestIdleCallback с timeout 3000 — к этому времени подгрузка точно началась.
+    await page.waitForTimeout(3500)
+    await page.waitForLoadState('networkidle')
+  }
   const dialog = page.getByRole('dialog', { name: 'Новая операция' })
-  const steps = []
+  const steps = {}
+  // Взаимодействия шага — новые записи Event Timing после него.
   const step = async (label, action) => {
+    const before = await page.evaluate(() => window.__perf.events.length)
     const started = Date.now()
     await action()
-    steps.push({ label, ms: Date.now() - started })
+    const ms = Date.now() - started
+    // Event Timing отдаёт запись после отрисовки — даём кадру закончиться.
+    await page.waitForTimeout(300)
+    const events = await page.evaluate((n) => window.__perf.events.slice(n), before)
+    steps[label] = { ms, inp: Math.max(0, ...events.map((e) => e.duration)) }
   }
-  await step('открыть окно (до поля суммы с фокусом)', async () => {
-    await page.getByRole('navigation').getByRole('button', { name: 'Добавить операцию' }).tap()
+  await step('открыть окно', async () => {
+    await plus.tap()
     await dialog.getByRole('textbox', { name: 'Сумма', exact: true }).waitFor()
     // Фокус в окне (в поле суммы) — можно вводить.
     await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]') != null)
   })
-  await step('ввести сумму 590', () => page.keyboard.type('590'))
-  await step('выбрать чип категории', () =>
-    dialog.getByRole('group', { name: 'Частые категории' }).getByRole('radio').first().tap(),
+  await step('сумма 590', () => page.keyboard.type('590'))
+  // Сам input радиокнопки скрыт — касаемся обёртки чипа, как пользователь.
+  await step('чип категории', () =>
+    dialog
+      .getByRole('group', { name: 'Частые категории' })
+      .getByRole('radio')
+      .first()
+      .locator('..')
+      .tap(),
   )
-  await step('сохранить (до тоста)', async () => {
+  await step('сохранить (Enter → тост)', async () => {
     await page.keyboard.press('Enter')
     await page
       .getByText(/^Расход /)
       .first()
       .waitFor()
   })
-  const perf = await page.evaluate(() => window.__perf)
+  const shifts = await page.evaluate(() => window.__perf.shifts)
   await browser.close()
-
-  // INP — самое долгое взаимодействие (при < 50 взаимодействий — максимум).
-  const byInteraction = new Map()
-  for (const e of perf.events)
-    byInteraction.set(e.id, Math.max(byInteraction.get(e.id) ?? 0, e.duration))
-  const worst = perf.events.reduce((w, e) => (e.duration > (w?.duration ?? 0) ? e : w), null)
-  return {
-    steps,
-    inp: Math.max(0, ...byInteraction.values()),
-    worst: worst?.name,
-    interactions: byInteraction.size,
-    cls: perf.shifts.reduce((s, v) => s + v, 0),
-  }
+  return { steps, cls: shifts.reduce((s, v) => s + v, 0) }
 }
 
-const qa = await quickAdd()
+const qaRuns = Number(process.env.PERF_QA_RUNS ?? 5)
+const qa = {}
+for (const [label, settle] of [
+  ['сразу', false],
+  ['после загрузки', true],
+]) {
+  const results = []
+  for (let i = 0; i < qaRuns; i++) results.push(await quickAdd({ settle }))
+  qa[label] = results
+}
 
 const s = (ms) => (ms / 1000).toFixed(2).replace('.', ',') + ' с'
 console.log(
@@ -189,12 +209,27 @@ for (const r of rows) {
   )
 }
 for (const r of rows) {
-  if (new URL(r.finalUrl).pathname !== r.path)
-    console.warn(`Внимание: ${r.path} → ${r.finalUrl} (нет сессии?)`)
+  // /reports сам переходит на /reports/categories — это не ошибка; /login вместо экрана — нет сессии.
+  if (r.signedIn && new URL(r.finalUrl).pathname.startsWith('/login'))
+    console.warn(`Внимание: ${r.path} → ${r.finalUrl} — сессия не действует, PERF_COOKIE устарел?`)
 }
-console.log('\nБыстрый ввод (Playwright, CPU ×4, slow 4G):')
-for (const st of qa.steps) console.log(`  ${st.label}: ${st.ms} мс`)
+
 console.log(
-  `  INP (Event Timing, максимум из ${qa.interactions} взаимодействий): ${Math.round(qa.inp)} мс (${qa.worst ?? '—'})`,
+  `\nБыстрый ввод (Playwright, Moto G4, CPU ×4, slow 4G), ${qaRuns} прогонов: медиана / худший.`,
 )
-console.log(`  CLS за сценарий: ${qa.cls.toFixed(3)}`)
+console.log('Время — от действия до результата; INP — Event Timing (ввод → следующая отрисовка).\n')
+console.log('| Шаг | Случай | Время | INP |')
+console.log('|---|---|---|---|')
+for (const [label, results] of Object.entries(qa)) {
+  for (const stepName of Object.keys(results[0].steps)) {
+    const ms = results.map((r) => r.steps[stepName].ms)
+    const inp = results.map((r) => r.steps[stepName].inp)
+    console.log(
+      `| ${stepName} | ${label} | ${median(ms)} / ${Math.max(...ms)} мс | ${Math.round(median(inp))} / ${Math.round(Math.max(...inp))} мс |`,
+    )
+  }
+}
+for (const [label, results] of Object.entries(qa)) {
+  const cls = results.map((r) => r.cls)
+  console.log(`CLS за сценарий (${label}): худший ${Math.max(...cls).toFixed(3)}`)
+}

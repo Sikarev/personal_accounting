@@ -181,6 +181,32 @@ cd web
 pnpm generate:icons   # рисует SVG в Chromium от Playwright (pnpm exec playwright install chromium)
 ```
 
+## Фронтенд: шрифт
+
+Inter — свой subset в `web/src/app/fonts/` (~66 КБ вместо ~152 КБ трёх подмножеств `@fontsource-variable/inter`, где знак ₽ тянул latin-ext): `inter-latin.woff2` (латиница — те же символы, что в подмножестве Google Fonts, плюс все символы из исходников `web/src`: ₽, «−», «×»…; «→» и «≈» пока нарочно остаются системному шрифту — `KEEP_SYSTEM_FONT` в скрипте) и `inter-cyrillic.woff2` (кириллица, «№»); ось веса 100–900, табличные цифры (`tnum`). Подключение — сгенерированный `src/app/fonts/inter.css` (`font-display: swap`, `unicode-range`) и `<link rel="preload">` обоих файлов в `web/index.html`; лицензия SIL OFL — `src/app/fonts/OFL.txt`. Символа нет в файлах — браузер покажет его системным шрифтом.
+
+Два файла, а не один, — ради того же вида: в одном файле браузер применяет кернинг между кириллицей и знаками препинания («т.», «т…»), которого раньше не было (он терялся на границе файлов), и текст на ~40 экранах сдвигается на 1–2 пикселя. Подробнее — в начале `web/scripts/subset-font.py`.
+
+Появился в интерфейсе новый символ (стрелка, знак, валюта) — перегенерируйте и закоммитьте шрифт. Нужен Python 3.10+; fonttools нужен только для этого скрипта:
+
+```bash
+cd web
+python -m pip install "fonttools[woff]==4.69.1"
+python scripts/subset-font.py   # качает Inter 4.001 из google/fonts (коммит и SHA-256 зафиксированы)
+```
+
+Скрипт пишет оба `.woff2`, `inter.css` и `OFL.txt` и печатает символы из исходников, которых нет в Inter. После перегенерации — полный `pnpm test:e2e`: эталоны скриншотов меняются, только если новый символ виден на снятых экранах.
+
+## Фронтенд: бюджет и замеры производительности
+
+Цели — [docs/ux.md](docs/ux.md) §8, замеры и как их повторить — [docs/performance.md](docs/performance.md).
+
+```bash
+cd web
+pnpm build && pnpm check:bundle   # JS первой загрузки (gzip) ≤ 250 КБ, иначе ошибка; в CI — после сборки
+pnpm perf                          # Lighthouse по экранам + INP быстрого ввода; подготовка — в docs/performance.md
+```
+
 ## Заголовки безопасности
 
 **API** ставит заголовки сам на все ответы: CSP `default-src 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, HSTS — только при `APP_ENV=production` (подробно — [docs/api.md](docs/api.md#заголовки-безопасности)).
@@ -194,7 +220,7 @@ CSP статики и почему так:
 | `default-src` | `'self'` | всё остальное — только со своего origin |
 | `script-src` | `'self'` | только файлы сборки и `public/theme-init.js`; **инлайн-скриптов нет и быть не должно** (тему до загрузки бандла ставит внешний `theme-init.js`, а не `ColorSchemeScript` Mantine) |
 | `style-src` | `'self' 'unsafe-inline'` | Mantine вставляет `<style>` с CSS-переменными темы, а style-пропсы Mantine, recharts и `react-remove-scroll` — атрибуты `style`; без `'unsafe-inline'` вёрстка ломается. Стили — не скрипты: риск — подмена вида, а не выполнение кода |
-| `font-src` | `'self'` | шрифт Inter из сборки (`@fontsource-variable/inter`), внешних шрифтов нет |
+| `font-src` | `'self'` | шрифт Inter из сборки (свой subset `web/src/app/fonts/inter-*.woff2`), внешних шрифтов нет |
 | `img-src` | `'self'` | иконки — SVG-компоненты в разметке, `data:`-картинок в CSS и JS сборки нет (проверено по `dist/`) |
 | `connect-src` | `'self'` | `fetch` только к своему `/api`; service worker качает precache со своего origin |
 | `manifest-src`, `worker-src` | `'self'` | манифест PWA и `sw.js` |

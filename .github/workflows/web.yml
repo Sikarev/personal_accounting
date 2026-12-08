@@ -54,6 +54,10 @@ jobs:
       - name: Сборка (tsc + vite)
         run: pnpm build
 
+      # ux.md §8: JS первой загрузки ≤ 250 КБ gzip (scripts/check-bundle-size.mjs).
+      - name: Бюджет первой загрузки
+        run: pnpm check:bundle
+
       - name: Юнит-тесты
         run: pnpm test
 

@@ -11,6 +11,25 @@
     <!-- Фон до загрузки JS совпадает с системной темой: нет белой вспышки в тёмной теме. -->
     <meta name="color-scheme" content="light dark" />
     <title>Домашняя бухгалтерия</title>
+    <!-- Шрифт — сразу, параллельно с бандлом: без preload браузер узнал бы о нём только после
+         разбора CSS и отрисовки текста, и текст позже переключался бы с системного шрифта на
+         Inter. Те же файлы, что в src/app/fonts/inter.css (Vite подставит одинаковые адреса
+         с хешем); оба нужны любому экрану на русском. crossorigin обязателен: шрифты
+         качаются в режиме CORS, без него preload не переиспользуется. -->
+    <link
+      rel="preload"
+      href="/src/app/fonts/inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/app/fonts/inter-cyrillic.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <!-- Тема, выбранная в профиле, — до первой отрисовки (без светлой вспышки). Синхронный
          внешний скрипт, а не инлайновый: CSP (security-headers.json) инлайновые запрещает.
          Инлайновые скрипты в index.html не добавлять. -->

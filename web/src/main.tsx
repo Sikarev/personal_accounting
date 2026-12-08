@@ -1,6 +1,6 @@
-// Шрифт Inter — из локального пакета, а не с Google Fonts (ux.md, раздел 2: 152-ФЗ).
-// Браузер скачает только нужные подмножества (кириллица, латиница) по unicode-range.
-import '@fontsource-variable/inter'
+// Шрифт Inter — свой subset из сборки, а не Google Fonts (ux.md, раздел 2: 152-ФЗ);
+// @font-face — в app/fonts/inter.css (генерирует scripts/subset-font.py), preload — в index.html.
+import './app/fonts/inter.css'
 // Слойные версии стилей Mantine (@layer mantine): наши CSS-модули перекрывают их
 // без гонки специфичности и без !important.
 import '@mantine/core/styles.layer.css'

@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter'
+import '../src/app/fonts/inter.css'
 import '@mantine/core/styles.layer.css'
 import '@mantine/notifications/styles.layer.css'
 import '../src/app/global.css'

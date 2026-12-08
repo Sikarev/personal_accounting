@@ -13,6 +13,7 @@ SaaS «Домашняя бухгалтерия»: учёт личных и се�
 | [docs/ux.md](docs/ux.md) | **любая** работа с интерфейсом — правила обязательны |
 | [docs/roadmap.md](docs/roadmap.md) | что делается на текущем этапе |
 | [docs/web-structure.md](docs/web-structure.md) | любая работа с web — карта `web/src`, готовые компоненты и помощники |
+| [docs/performance.md](docs/performance.md) | работа с загрузкой, бандлом, шрифтом, ленивыми чанками — замеры Lighthouse и INP, как повторить |
 | [docs/history.md](docs/history.md) | только если задача продолжает область прошлого этапа — итоги веток и решения этапов 0–4 |
 
 Читай разделы, которые относятся к задаче (их называет постановка), а не документы целиком.
@@ -43,6 +44,9 @@ go run ./cmd/api              # http://localhost:8080, APP_ENV=production — JS
 pnpm install
 pnpm dev                      # http://localhost:5173, /api проксируется на :8080 (другой адрес — API_PROXY_TARGET, см. README)
 pnpm build                    # tsc -b + vite build
+pnpm check:bundle             # после pnpm build: JS первой загрузки ≤ 250 КБ gzip (ux.md §8), в CI — тоже
+pnpm perf                     # Lighthouse по экранам + INP быстрого ввода (нужны API с devseed и pnpm preview — docs/performance.md)
+python scripts/subset-font.py # шрифт src/app/fonts/ (inter-latin/inter-cyrillic.woff2 + inter.css) из Inter (нужен fonttools, см. README «Шрифт»); результат коммитится
 pnpm typecheck                # только tsc -b
 pnpm generate:api             # ../api/openapi.yaml → src/shared/api/generated (orval); результат коммитится
 pnpm generate:icons           # public/favicon.svg → PNG-иконки PWA (Chromium от Playwright); результат коммитится

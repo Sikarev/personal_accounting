@@ -55,6 +55,12 @@
   min-width: 0;
 }
 
+/* Название и тип счёта. display — классом, а не пропом Text: проп стал бы стилем на
+   элементе, и узкая карточка не смогла бы сменить его на -webkit-box. */
+.line {
+  display: block;
+}
+
 .amount {
   flex: none;
   margin-inline-start: auto;
@@ -66,6 +72,17 @@
 @container account-list (max-width: 20em) {
   .mark {
     display: none;
+  }
+
+  /* Остаток уже под названием — названию вся ширина: до двух строк по словам, а не
+     «Накопления на от…». Длиннее — многоточие. */
+  .rowText .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   .row {

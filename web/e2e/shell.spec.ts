@@ -132,6 +132,86 @@ test.describe('mobile: нижняя панель и экран «Ещё»', () =
     )
   }
 
+  // Шрифт 200 % (техдолг №8): подписи панели скрыты визуально (иконки остаются), но они —
+  // доступные имена ссылок; панель ниже обычной в rem и не съедает экран.
+  test(
+    'шрифт 200 %: панель из иконок, имена ссылок на месте',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await openPage(page, '/')
+      await enlargeFont(page)
+      const nav = page.getByRole('navigation', { name: t.nav.label })
+      for (const name of [t.nav.home, t.nav.transactions, t.nav.reports, t.nav.more]) {
+        await expect(nav.getByRole('link', { name })).toBeVisible()
+      }
+      // Подпись скрыта визуально (1 px с обрезкой), а не display: none.
+      expect((await nav.getByText(t.nav.home).boundingBox())!.width).toBeLessThanOrEqual(1)
+      // Мерим футер AppShell, а не nav: высоту футера и отступ main под ним Mantine считает
+      // по своим переменным — они должны уменьшиться вместе с панелью.
+      const footer = page.locator('[data-app-bottom-nav]')
+      const footerBox = (await footer.boundingBox())!
+      const navBox = (await nav.boundingBox())!
+      expect(footerBox.height).toBeLessThanOrEqual(page.viewportSize()!.height / 6)
+      expect(Math.abs(footerBox.height - navBox.height)).toBeLessThanOrEqual(1)
+      const mainPadding = await page
+        .getByRole('main')
+        .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))
+      expect(mainPadding).toBeGreaterThanOrEqual(footerBox.height)
+      expect(mainPadding).toBeLessThanOrEqual(footerBox.height + 40)
+      for (const target of [...(await nav.getByRole('link').all()), nav.getByRole('button')]) {
+        const b = (await target.boundingBox())!
+        expect(b.width).toBeGreaterThanOrEqual(44)
+        expect(b.height).toBeGreaterThanOrEqual(44)
+      }
+    },
+  )
+
+  // Между порогами режима (global.css) подписи панели видны целиком, без «Оп…»;
+  // скрываются только при очень крупном шрифте. Частые ширины Android и iPhone.
+  for (const [width, percent, labels] of [
+    [360, 115, true],
+    [375, 125, true],
+    [412, 130, true],
+    [375, 150, true],
+    [375, 200, false],
+  ] as const) {
+    test(
+      `${width} px, шрифт ${percent} %: подписи панели ${labels ? 'целиком' : 'скрыты'}`,
+      { tag: '@a11y' },
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await openPage(page, '/')
+        await enlargeFont(page, percent)
+        const nav = page.getByRole('navigation', { name: t.nav.label })
+        for (const name of [t.nav.home, t.nav.transactions, t.nav.reports, t.nav.more]) {
+          const label = nav.getByRole('link', { name }).getByText(name)
+          const size = await label.evaluate((el) => ({
+            scroll: el.scrollWidth,
+            client: el.clientWidth,
+            width: el.getBoundingClientRect().width,
+          }))
+          if (labels) {
+            expect(size.scroll, name).toBeLessThanOrEqual(size.client)
+          } else {
+            expect(size.width, name).toBeLessThanOrEqual(1)
+          }
+        }
+        expect(await horizontalOverflow(page)).toBe(0)
+      },
+    )
+  }
+
+  for (const [path, name] of [
+    ['/more', 'more-font-200.png'],
+    ['/settings', 'settings-font-200.png'],
+  ] as const) {
+    test(`шрифт 200 %: скриншот ${path}`, { tag: '@visual' }, async ({ page }) => {
+      await openPage(page, path)
+      await enlargeFont(page)
+      await expect(page).toHaveScreenshot(name)
+    })
+  }
+
   test(
     'поворот телефона с открытым быстрым вводом: раскладка мобильная, содержимое не пересоздаётся',
     // Ориентация — WCAG 1.3.4; тест от ОС не зависит, поэтому идёт в CI вместе с a11y.

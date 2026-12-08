@@ -1,4 +1,4 @@
-import { AppShell, Button, Group, NavLink, Stack, Text, ThemeIcon } from '@mantine/core'
+import { AppShell, Button, Group, Loader, NavLink, Stack, Text, ThemeIcon } from '@mantine/core'
 import { IconHomeDollar, IconLogout, IconPlus } from '@tabler/icons-react'
 import { NavLink as RouterNavLink, useLocation } from 'react-router'
 
@@ -18,7 +18,7 @@ export function Sidebar() {
   // Онбординг (шаг 2) показывает, где вносить операции, — кнопка выделена кольцом.
   const { introVisible } = useOnboarding()
   const { pathname } = useLocation()
-  const { logout, isPending: loggingOut } = useLogoutAction()
+  const { logout, isPending: loggingOut, showLoader: logoutLoader } = useLogoutAction()
 
   return (
     // AppShell.Navbar — это <nav>. В мобильной раскладке AppLayout его не рендерит вовсе.
@@ -74,9 +74,16 @@ export function Sidebar() {
             component="button"
             type="button"
             label={t.auth.logout}
-            leftSection={<IconLogout size={icons.size.md} stroke={icons.stroke} />}
+            leftSection={
+              logoutLoader ? (
+                <Loader size={icons.size.md} color="currentColor" aria-hidden />
+              ) : (
+                <IconLogout size={icons.size.md} stroke={icons.stroke} />
+              )
+            }
             onClick={logout}
-            disabled={loggingOut}
+            // Не disabled: фокус остаётся на пункте (useLogoutAction, техдолг №63).
+            aria-busy={loggingOut || undefined}
             className={classes.link}
           />
           {import.meta.env.DEV && <ApiStatus />}

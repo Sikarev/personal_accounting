@@ -195,22 +195,26 @@ function HomeSkeleton({ delayed }: { delayed?: boolean }) {
   const t = useT()
   const show = useDelayedLoading(Boolean(delayed))
   if (delayed && !show) return null
+  // Заголовок экрана — сразу текстом, а не полосой: h1 есть и пока данные грузятся
+  // (диктор и переход по заголовкам знают, где он), и вёрстка не прыгает после загрузки.
   return (
-    <div role="status" aria-live="polite">
-      <VisuallyHidden>{t.common.loading}</VisuallyHidden>
-      <Stack gap="lg" aria-hidden>
-        <Skeleton className={classes.skeletonTitle} radius="sm" />
-        <Paper withBorder radius="lg" p="md">
-          <Skeleton className={classes.skeletonLabel} radius="sm" />
-          <Skeleton className={classes.skeletonBalance} radius="sm" mt="sm" />
-          <Stack gap="md" mt="lg">
-            {['60%', '45%'].map((width) => (
-              <Skeleton key={width} className={classes.skeletonRow} w={width} radius="sm" />
-            ))}
-          </Stack>
-        </Paper>
-        <TransactionListSkeleton groups={1} rowsPerGroup={3} />
-      </Stack>
-    </div>
+    <>
+      <PageHeader title={t.nav.home} />
+      <div role="status" aria-live="polite">
+        <VisuallyHidden>{t.common.loading}</VisuallyHidden>
+        <Stack gap="lg" aria-hidden>
+          <Paper withBorder radius="lg" p="md">
+            <Skeleton className={classes.skeletonLabel} radius="sm" />
+            <Skeleton className={classes.skeletonBalance} radius="sm" mt="sm" />
+            <Stack gap="md" mt="lg">
+              {['60%', '45%'].map((width) => (
+                <Skeleton key={width} className={classes.skeletonRow} w={width} radius="sm" />
+              ))}
+            </Stack>
+          </Paper>
+          <TransactionListSkeleton groups={1} rowsPerGroup={3} />
+        </Stack>
+      </div>
+    </>
   )
 }

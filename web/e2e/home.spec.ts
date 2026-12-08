@@ -208,6 +208,14 @@ test.describe('главная с данными', () => {
     await recentReady(page)
     await formReady(page, isMobile)
     await expect(page).toHaveScreenshot('home.png', { fullPage: true })
+    // На полном скриншоте mobile заголовок блока закрыт нижней панелью — отдельно:
+    // «Все операции» справа от заголовка, а не своей строкой под ним.
+    const recentHeader = page
+      .getByRole('region', { name: t.home.recentTitle })
+      .getByRole('heading', { name: t.home.recentTitle })
+      .locator('..')
+    await recentHeader.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await expect(recentHeader).toHaveScreenshot('home-recent-header.png')
   })
 
   test('скриншот при шрифте 200 %', { tag: '@visual' }, async ({ page, isMobile }) => {
@@ -218,6 +226,37 @@ test.describe('главная с данными', () => {
     await enlargeFont(page)
     await expect(page).toHaveScreenshot('home-font-200.png', { fullPage: true })
   })
+
+  // Между порогами режима крупного шрифта (global.css): подписи панели целиком, главная
+  // сумма — прежнего размера xl (не мельче, чем при 100 %).
+  test('скриншот при шрифте 125 %', { tag: '@visual' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Крупный шрифт важен на узком экране')
+    await setup(page)
+    await openHome(page)
+    await recentReady(page)
+    await enlargeFont(page, 125)
+    await expect(page).toHaveScreenshot('home-font-125.png')
+  })
+
+  // Главная сумма при крупном шрифте не мельче, чем при 100 %, и при 200 % — в одну строку.
+  for (const percent of [100, 118, 125, 150, 155, 200]) {
+    test(`главная сумма при шрифте ${percent} %`, { tag: '@a11y' }, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'Крупный шрифт важен на узком экране')
+      await setup(page)
+      await openHome(page)
+      await enlargeFont(page, percent)
+      const total = page.locator('[data-balance-total]')
+      const { size, lines } = await total.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return {
+          size: parseFloat(style.fontSize),
+          lines: Math.round(el.getBoundingClientRect().height / parseFloat(style.lineHeight)),
+        }
+      })
+      expect(size).toBeGreaterThanOrEqual(28)
+      expect(lines).toBe(1)
+    })
+  }
 
   test('баланс, счета и последние операции', { tag: '@a11y' }, async ({ page, isMobile }) => {
     await setup(page)

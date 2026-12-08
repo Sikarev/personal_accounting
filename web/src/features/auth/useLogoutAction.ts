@@ -6,6 +6,7 @@ import { paths } from '../../app/navigation'
 import { apiErrorText, useLogout } from '../../shared/api'
 import { useT } from '../../shared/i18n'
 import { forgetAllLinkTokens } from '../../shared/lib/linkToken'
+import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
 import { resetVerifyBannerDismissal } from './verifyBannerDismissal'
 
 /**
@@ -15,6 +16,10 @@ import { resetVerifyBannerDismissal } from './verifyBannerDismissal'
  * Если сервер не ответил, «выйти локально» нельзя: cookie `httpOnly`, JavaScript её
  * не сотрёт, и следующий запрос снова был бы от имени пользователя. Поэтому при ошибке
  * остаёмся на месте и показываем, что случилось.
+ *
+ * Пункт «Выйти» во время запроса — как `PendingButton`: `aria-busy` (`isPending`) и
+ * индикатор > 300 мс (`showLoader`), но не `disabled` — иначе фокус уходил бы на `body`
+ * (техдолг №63). Повторное нажатие во время запроса игнорируется здесь.
  */
 export function useLogoutAction() {
   const t = useT()
@@ -37,5 +42,13 @@ export function useLogoutAction() {
     },
   })
 
-  return { logout: () => mutation.mutate(), isPending: mutation.isPending }
+  const showLoader = useDelayedLoading(mutation.isPending)
+
+  return {
+    logout: () => {
+      if (!mutation.isPending) mutation.mutate()
+    },
+    isPending: mutation.isPending,
+    showLoader,
+  }
 }

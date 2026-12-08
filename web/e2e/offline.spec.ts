@@ -126,6 +126,14 @@ test.describe('плашка «Нет соединения»', () => {
     await context.setOffline(true)
     await expect(banner(page)).toBeVisible()
     expect(await horizontalOverflow(page)).toBe(0)
+    // Плашка — над нижней панелью, не закрывает её (на mobile; высоты панели в режиме
+    // крупного шрифта — global.css).
+    const footer = page.locator('[data-app-bottom-nav]')
+    if (await footer.count()) {
+      const bannerBox = (await banner(page).boundingBox())!
+      const footerBox = (await footer.boundingBox())!
+      expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(footerBox.y + 0.5)
+    }
   })
 })
 

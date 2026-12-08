@@ -136,10 +136,10 @@ function AccountRow({ account }: { account: Account }) {
       </span>
       <span className={classes.rowMain}>
         <span className={classes.rowText}>
-          <Text component="span" display="block" truncate="end" fw={500}>
+          <Text component="span" truncate="end" fw={500} className={classes.line}>
             {account.name}
           </Text>
-          <Text component="span" display="block" size="xs" c="dimmed" truncate="end">
+          <Text component="span" size="xs" c="dimmed" truncate="end" className={classes.line}>
             {t.accounts.types[account.type]}
             {!account.includeInTotal && ` · ${t.accounts.excluded}`}
           </Text>

@@ -8,6 +8,53 @@
   outline-color: var(--app-focus-ring);
 }
 
+/* Крупный шрифт на узком экране (ux.md, раздел 6: до 200 %). Признак — ширина экрана
+   в rem: body — контейнер `app`, и `@container app (width < 20rem)` срабатывает, когда
+   в строку помещается меньше 20 «букв размера 1rem». На 375 px это шрифт от ~118 %
+   (375 / 20 = 18,75 px), на 320 px при 100 % — ещё нет (ровно 20rem). Почему контейнер,
+   а не медиазапрос: rem в медиазапросе — всегда начальный размер шрифта браузера, он не
+   видит размер шрифта корня страницы; rem в условии контейнерного запроса — размер шрифта
+   корня (так считает и e2e: enlargeFont ставит html { font-size: 200% }). Контейнер на
+   body, а не на оболочке: окна и меню Mantine рисуются порталом прямо в body.
+   container-type: inline-size не делает body containing block для position: fixed
+   (проверено в Chromium) — нижняя панель и окна остаются привязаны к экрану.
+   Тот же порог — в CSS-модулях компонентов (`@container app (width < 20rem)`): нижняя
+   панель, меню настроек, быстрый ввод, вход. Меняешь — меняй везде. Второй, поздний
+   порог `width < 15rem` (от ~156 % на 375 px) — там, где первого мало или он слишком
+   ранний: подписи нижней панели и главная сумма баланса. */
+body {
+  container: app / inline-size;
+}
+
+/* Отступы при крупном шрифте не растут вместе с ним: шкала в rem на 375 px при 200 %
+   съедала бы 64 px на поля страницы и ещё 64 на поля карточки — длинное слово в кнопке
+   не помещалось. Здесь шкала в px равна обычной (ux.md §2: xs 4 · sm 8 · md 16 · lg 24 ·
+   xl 32). Переменные задаются детям body: значение на :root запрос контейнера-body
+   изменить не может, а дети его наследуют. */
+@container app (width < 20rem) {
+  body > * {
+    --mantine-spacing-xs: 4px;
+    --mantine-spacing-sm: 8px;
+    --mantine-spacing-md: 16px;
+    --mantine-spacing-lg: 24px;
+    --mantine-spacing-xl: 32px;
+  }
+}
+
+/* Очень крупный шрифт (второй порог, от ~156 % на 375 px): подписи нижней панели не
+   помещаются даже без полей, и панель — только иконки (BottomNav.module.css). Она ниже
+   обычной в rem, чтобы при 200 % не занимать треть экрана. Высоту берут три места:
+   панель (--app-bottom-nav-height), футер AppShell и отступ main под ним
+   (--app-shell-footer-height/-offset — Mantine ставит их на :root по пропу footer в
+   AppLayout, поэтому переопределяем и их, той же формулой), плашка «Нет соединения». */
+@container app (width < 15rem) {
+  body > * {
+    --app-bottom-nav-height: 3rem;
+    --app-shell-footer-height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom));
+    --app-shell-footer-offset: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
 /* Кнопки при увеличенном системном шрифте (ux.md, раздел 6: до 200 %): у Mantine подпись
    не переносится и кнопка вылезает за экран. Разрешаем перенос и рост в высоту;
    при обычном шрифте высота прежняя (min-height). */
@@ -30,6 +77,33 @@
 .mantine-Button-label {
   white-space: normal;
   text-align: center;
+  /* Крайний случай: слово, которое не влезает в строку и одно, рвётся, а не обрезается
+     (overflow: hidden у кнопки). break-word, а не anywhere и не hyphens: слова, которые
+     помещаются, не трогаются. */
+  overflow-wrap: break-word;
+  /* Подпись — flex-элемент: без min-width: 0 она не уже самого длинного слова, и
+     break-word не срабатывал бы. */
+  min-width: 0;
+}
+
+/* Крупный шрифт на узком экране: подпись кнопки md и крупнее — размером sm (при 200 % это
+   28 px вместо 32), чтобы длинное слово («Зарегистрироваться») помещалось целиком на 375 px.
+   min(): кнопки xs/sm не растут. --button-fz Mantine задаёт стилем на корне кнопки, поэтому
+   размер меняем у внутреннего блока. */
+@container app (width < 20rem) {
+  /* Боковые поля кнопок тоже в px и уже обычных: при 200 % поле md было 44 px с каждой
+     стороны. Mantine объявляет эти переменные на самой кнопке, поэтому и мы — здесь. */
+  .mantine-Button-root {
+    --button-padding-x-xs: 8px;
+    --button-padding-x-sm: 8px;
+    --button-padding-x-md: 12px;
+    --button-padding-x-lg: 16px;
+    --button-padding-x-xl: 16px;
+  }
+
+  .mantine-Button-inner {
+    font-size: min(var(--button-fz, var(--mantine-font-size-sm)), var(--mantine-font-size-sm));
+  }
 }
 
 /* Фокус полей ввода — то же кольцо, что у кнопок: у Mantine фокус поля — только смена

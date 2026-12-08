@@ -74,6 +74,7 @@ export function SettingsPage() {
               body: classes.body,
               label: classes.label,
               description: classes.description,
+              section: classes.section,
             }}
           />
         ))}

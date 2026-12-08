@@ -616,6 +616,64 @@ test.describe('кнопки знаков калькулятора', () => {
       await expect(operators).toBeVisible()
     },
   )
+
+  // Шрифт 200 % (техдолг №45): код валюты — в подписи, «Калькулятор» — 44 px; в поле
+  // видно не меньше 8 символов, кнопки знаков — не меньше 44 px по обеим сторонам.
+  test(
+    'шрифт 200 %: в сумме видно ≥ 8 символов, кнопки ≥ 44 px',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await mockApi(page)
+      const dialog = await openQuickAdd(page)
+      await enlargeFont(page)
+      await dialog.getByRole('button', { name: t.amountInput.calculator }).tap()
+      const field = amountField(dialog)
+      const visible = await field.evaluate((el) => {
+        const input = el as HTMLInputElement
+        const style = getComputedStyle(input)
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        // Ширина восьми цифр: у Inter табличные цифры одной ширины, ноль — не уже прочих.
+        const box = input.getBoundingClientRect().width
+        const chrome = [
+          'paddingLeft',
+          'paddingRight',
+          'borderLeftWidth',
+          'borderRightWidth',
+        ] as const
+        return {
+          text: chrome.reduce((width, side) => width - parseFloat(style[side]), box),
+          need: ctx.measureText('00000000').width,
+        }
+      })
+      expect(visible.text).toBeGreaterThanOrEqual(visible.need)
+      const operators = dialog.getByRole('group', { name: t.amountInput.operatorsLabel })
+      for (const box of await operators
+        .getByRole('button')
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()))) {
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.width).toBeGreaterThanOrEqual(44)
+      }
+      const toggle = (await dialog
+        .getByRole('button', { name: t.amountInput.calculator })
+        .boundingBox())!
+      expect(toggle.width).toBeGreaterThanOrEqual(44)
+      expect(toggle.height).toBeGreaterThanOrEqual(44)
+    },
+  )
+
+  test('шрифт 200 %: скриншот калькулятора и перевода', { tag: '@visual' }, async ({ page }) => {
+    await mockApi(page)
+    const dialog = await openQuickAdd(page)
+    await enlargeFont(page)
+    await dialog.getByRole('button', { name: t.amountInput.calculator }).tap()
+    await page.keyboard.type('1250+340')
+    await expect(dialog.getByText(/^=/)).toBeVisible()
+    await expect(page).toHaveScreenshot('quick-add-calculator-font-200.png')
+    await kindTab(dialog, 'transfer').click()
+    await expect(amountField(dialog, t.transactions.fromAmount)).toBeVisible()
+    await expect(page).toHaveScreenshot('quick-add-transfer-font-200.png')
+  })
 })
 
 test.describe('раскладка на телефоне: «≤ 3 касаний» не мешает клавиатура', () => {
@@ -639,6 +697,28 @@ test.describe('раскладка на телефоне: «≤ 3 касаний�
         [box.x + box.width / 2, box.y + box.height / 2],
       )
       expect(hit).toBe(food.name)
+      expect(await horizontalOverflow(page)).toBe(0)
+    },
+  )
+
+  // Альбомная 812×375 при 200 %: закреплённой «Сохранить» нет (высота < 480 px — она
+  // закрыла бы чипы), кнопка — в конце формы; проверяем, что до неё можно докрутить и нажать.
+  test(
+    'альбомная 812×375, шрифт 200 %: «Сохранить» достижима прокруткой',
+    { tag: '@a11y' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 812, height: 375 })
+      const api = await mockApi(page)
+      const dialog = await openQuickAdd(page)
+      await enlargeFont(page)
+      await page.keyboard.type('590')
+      await pickChip(dialog, food.name)
+      const save = dialog.getByRole('button', { name: t.transactions.submit.expense })
+      await save.scrollIntoViewIfNeeded()
+      await expect(save).toBeInViewport({ ratio: 1 })
+      await save.click()
+      await expect(toast(page, /^Расход/)).toBeVisible()
+      expect(api.created).toHaveLength(1)
       expect(await horizontalOverflow(page)).toBe(0)
     },
   )

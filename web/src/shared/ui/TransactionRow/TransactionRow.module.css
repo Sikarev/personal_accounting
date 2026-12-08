@@ -68,6 +68,12 @@
   min-width: 0;
 }
 
+/* Строка названия или комментария. display — классом, а не пропом Text: проп стал бы
+   стилем на элементе, и узкая строка не смогла бы сменить его на -webkit-box. */
+.line {
+  display: block;
+}
+
 .parent {
   color: var(--mantine-color-dimmed);
   font-weight: 400;
@@ -119,6 +125,18 @@
 
   .main {
     flex: none;
+  }
+
+  /* Сумма уже под названием — у названия и комментария вся ширина строки, и они
+     переносятся по словам до двух строк вместо «Подарки р…» (ux.md §4: обрезка — для
+     плотных строк, а узкая строка уже не плотная). Длиннее двух строк — многоточие. */
+  .main .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   .side {

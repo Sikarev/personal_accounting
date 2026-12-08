@@ -458,9 +458,12 @@ export function horizontalOverflow(page: Page) {
   )
 }
 
-/** Увеличенный системный шрифт (ux.md, раздел 6: до 200 % без поломки вёрстки). */
-export async function enlargeFont(page: Page) {
-  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+/**
+ * Увеличенный системный шрифт (ux.md, раздел 6: до 200 % без поломки вёрстки).
+ * `percent` — для промежуточных размеров (пороги режима крупного шрифта, global.css).
+ */
+export async function enlargeFont(page: Page, percent = 200) {
+  await page.addStyleTag({ content: `html { font-size: ${percent}% }` })
   await fontsReady(page)
 }
 

@@ -19,7 +19,9 @@
    container-type: inline-size не делает body containing block для position: fixed
    (проверено в Chromium) — нижняя панель и окна остаются привязаны к экрану.
    Тот же порог — в CSS-модулях компонентов (`@container app (width < 20rem)`): нижняя
-   панель, строки операций, меню настроек, быстрый ввод. Меняешь — меняй везде. */
+   панель, меню настроек, быстрый ввод, вход. Меняешь — меняй везде. Второй, поздний
+   порог `width < 15rem` (от ~156 % на 375 px) — там, где первого мало или он слишком
+   ранний: подписи нижней панели и главная сумма баланса. */
 body {
   container: app / inline-size;
 }
@@ -36,9 +38,20 @@ body {
     --mantine-spacing-md: 16px;
     --mantine-spacing-lg: 24px;
     --mantine-spacing-xl: 32px;
-    /* Нижняя панель — только иконки (подписи скрыты, BottomNav.module.css): ниже обычной
-       в rem, чтобы при 200 % не занимать треть экрана; зона касания пунктов — своя. */
+  }
+}
+
+/* Очень крупный шрифт (второй порог, от ~156 % на 375 px): подписи нижней панели не
+   помещаются даже без полей, и панель — только иконки (BottomNav.module.css). Она ниже
+   обычной в rem, чтобы при 200 % не занимать треть экрана. Высоту берут три места:
+   панель (--app-bottom-nav-height), футер AppShell и отступ main под ним
+   (--app-shell-footer-height/-offset — Mantine ставит их на :root по пропу footer в
+   AppLayout, поэтому переопределяем и их, той же формулой), плашка «Нет соединения». */
+@container app (width < 15rem) {
+  body > * {
     --app-bottom-nav-height: 3rem;
+    --app-shell-footer-height: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom));
+    --app-shell-footer-offset: calc(var(--app-bottom-nav-height) + env(safe-area-inset-bottom));
   }
 }
 

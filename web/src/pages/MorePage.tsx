@@ -71,7 +71,9 @@ export function MorePage() {
             </ThemeIcon>
           }
           className={classes.item}
-          classNames={{ body: classes.body, label: classes.label, section: classes.section }}
+          // Без classes.section: иконка «Выйти» видна и при крупном шрифте — на её месте
+          // индикатор выхода (useLogoutAction), иначе зрячий не видел бы, что выход идёт.
+          classNames={{ body: classes.body, label: classes.label }}
         />
       </Paper>
       {import.meta.env.DEV && (

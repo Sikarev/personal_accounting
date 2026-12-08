@@ -18,8 +18,10 @@ const (
 	accMember   = "member"   // личная карта второго участника
 )
 
-// historyDays — глубина истории операций: примерно полгода.
-const historyDays = 182
+// defaultDays — глубина истории операций по умолчанию: примерно полгода.
+// Флаг -days меняет её: для нагрузочной проверки нужна история за 1–2 года,
+// иначе 10 тыс. операций ложатся в полгода плотнее, чем у живой семьи.
+const defaultDays = 182
 
 // txSpec — операция в плане. Суммы — в минимальных единицах валюты счёта.
 type txSpec struct {
@@ -68,10 +70,11 @@ var expenseAccounts = []weightedAccount{{accCard, 60}, {accCash, 15}, {accCredit
 
 // buildPlan строит операции владельца: обязательные (зарплата, ежемесячные
 // платежи, обмен, перевод «личный → общий», особые комментарии) и случайные
-// до общего числа n. Результат зависит только от seed, today и n.
-func buildPlan(seed uint64, today time.Time, n int) []txSpec {
+// до общего числа n за последние days дней. Результат зависит только от
+// seed, today, n и days.
+func buildPlan(seed uint64, today time.Time, n, days int) []txSpec {
 	rng := rand.New(rand.NewPCG(seed, seed))
-	start := today.AddDate(0, 0, -historyDays)
+	start := today.AddDate(0, 0, -days)
 	var plan []txSpec
 	add := func(s txSpec) {
 		// Будущие даты API принимает, но в «правдоподобной» истории их нет.
@@ -89,7 +92,7 @@ func buildPlan(seed uint64, today time.Time, n int) []txSpec {
 	}
 
 	// Ежемесячное: зарплата и аванс, ЖКУ, связь, подписки, погашение кредитки.
-	for m := 0; m <= historyDays/30+1; m++ {
+	for m := 0; m <= days/30+1; m++ {
 		month := time.Date(today.Year(), today.Month()-time.Month(m), 1, 0, 0, 0, 0, time.UTC)
 		day := func(d int) time.Time { return month.AddDate(0, 0, d-1) }
 		add(txSpec{kind: oapi.TransactionInputKindIncome, account: accCard, amount: 4_500_000,
@@ -130,7 +133,7 @@ func buildPlan(seed uint64, today time.Time, n int) []txSpec {
 
 	// Случайные операции до n. Наличные пополняются переводами с карты.
 	for range max(0, n-len(plan)) {
-		date := d(rng.IntN(historyDays))
+		date := d(rng.IntN(days))
 		switch p := rng.IntN(100); {
 		case p < 85:
 			k := pick(rng, expenseKinds, func(k expenseKind) int { return k.weight })

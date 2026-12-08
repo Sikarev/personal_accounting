@@ -36,6 +36,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"personal-accounting/api/internal/db"
 	"personal-accounting/api/migrations"
 )
 
@@ -123,6 +124,8 @@ func setup() error {
 		return fmt.Errorf("разбор TEST_DATABASE_URL: %w", err)
 	}
 	cfg.ConnConfig.Database = dbName
+	// Те же параметры соединений, что у API: тесты видят те же планы запросов.
+	db.ConfigurePool(cfg)
 	pool, err = pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("подключение к %s: %w", dbName, err)

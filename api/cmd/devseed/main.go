@@ -1,11 +1,12 @@
 // Команда devseed — тестовые данные для ручной проверки против настоящего API.
 //
-//	go run ./cmd/devseed [-api http://localhost:8080] [-db DATABASE_URL] [-ops 300] [-seed 1]
+//	go run ./cmd/devseed [-api http://localhost:8080] [-db DATABASE_URL] [-ops 300] [-days 182] [-seed 1]
 //	go run ./cmd/devseed -cleanup [-db DATABASE_URL]
 //
 // Первая форма регистрирует пользователя devseed-<время>@example.com и создаёт
 // счета и операции за полгода через HTTP API запущенного сервера — с теми же
-// проверками и журналом, что у настоящего пользователя. Напрямую в БД пишется
+// проверками и журналом, что у настоящего пользователя. -days — глубина
+// истории (по умолчанию полгода). Напрямую в БД пишется
 // только то, чего в API ещё нет: второй участник семьи (приглашений пока нет)
 // и подтверждённый e-mail. Печатает логины и готовую cookie для curl.
 //
@@ -36,6 +37,7 @@ type options struct {
 	api     string
 	db      string
 	ops     int
+	days    int
 	seed    uint64
 	cleanup bool
 }
@@ -46,6 +48,8 @@ const (
 	// maxOps — предел флага -ops: больше для замеров не нужно, а опечатка
 	// с лишним нулём не должна часами создавать операции.
 	maxOps = 100_000
+	// maxDays — предел флага -days: 10 лет, как у периода отчётов.
+	maxDays = 3650
 )
 
 func main() {
@@ -61,6 +65,7 @@ func parseFlags(args []string) (options, error) {
 	fs.StringVar(&o.api, "api", "http://localhost:8080", "адрес запущенного API")
 	fs.StringVar(&o.db, "db", "", "строка подключения к БД (по умолчанию — DATABASE_URL, как у cmd/api)")
 	fs.IntVar(&o.ops, "ops", defaultOps, "сколько операций создать владельцу (для замеров — тысячи)")
+	fs.IntVar(&o.days, "days", defaultDays, "глубина истории операций в днях (для замеров — 365–730)")
 	fs.Uint64Var(&o.seed, "seed", defaultSeed, "зерно случайности: одинаковое зерно — одинаковые данные")
 	fs.BoolVar(&o.cleanup, "cleanup", false, "удалить всех пользователей devseed-%@example.com и их семьи")
 	if err := fs.Parse(args); err != nil {
@@ -71,6 +76,9 @@ func parseFlags(args []string) (options, error) {
 	}
 	if o.ops < 0 || o.ops > maxOps {
 		return o, fmt.Errorf("-ops: от 0 до %d", maxOps)
+	}
+	if o.days < 1 || o.days > maxDays {
+		return o, fmt.Errorf("-days: от 1 до %d", maxDays)
 	}
 	u, err := url.Parse(o.api)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

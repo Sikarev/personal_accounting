@@ -14,10 +14,9 @@ import (
 	// работает и на Windows, и в минимальном контейнере без /usr/share/zoneinfo.
 	_ "time/tzdata"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"personal-accounting/api/internal/cleanup"
 	"personal-accounting/api/internal/config"
+	pgdb "personal-accounting/api/internal/db"
 	"personal-accounting/api/internal/httpapi"
 	"personal-accounting/api/internal/logging"
 	"personal-accounting/api/internal/mail"
@@ -84,7 +83,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	// pgdb.NewPool — пул с общими параметрами соединений (свой план запроса на
+	// каждое выполнение, см. internal/db/pool.go).
+	db, err := pgdb.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}

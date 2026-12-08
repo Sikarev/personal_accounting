@@ -13,6 +13,7 @@ SaaS «Домашняя бухгалтерия»: учёт личных и се�
 | [docs/ux.md](docs/ux.md) | **любая** работа с интерфейсом — правила обязательны |
 | [docs/roadmap.md](docs/roadmap.md) | что делается на текущем этапе |
 | [docs/web-structure.md](docs/web-structure.md) | любая работа с web — карта `web/src`, готовые компоненты и помощники |
+| [docs/load-testing.md](docs/load-testing.md) | нагрузочная проверка API: как запускать, результаты, выводы по индексам и памяти |
 | [docs/history.md](docs/history.md) | только если задача продолжает область прошлого этапа — итоги веток и решения этапов 0–4 |
 
 Читай разделы, которые относятся к задаче (их называет постановка), а не документы целиком.
@@ -34,8 +35,10 @@ go mod tidy -diff             # должно быть пусто (go.mod/go.sum 
 go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # известные уязвимости, достижимые из кода; версию менять вместе с api.yml
 go run ./cmd/migrate up
 go run ./cmd/rates sync       # разовая догрузка курсов ЦБ РФ в exchange_rates (API делает это и сам, в фоне)
-go run ./cmd/devseed -api http://localhost:8093   # тестовый пользователь с данными через запущенный API, печатает логин и cookie; -ops N, -seed
+go run ./cmd/devseed -api http://localhost:8093   # тестовый пользователь с данными через запущенный API, печатает логин и cookie; -ops N, -days N, -seed
 go run ./cmd/devseed -cleanup # удалить всех devseed-%@example.com и их семьи
+go run ./cmd/loadtest -api http://localhost:8102 -users a@example.com,b@example.com   # p50/p95/p99 типовых запросов; -n, -c 1,10, -only; -logins N — волна входов (docs/load-testing.md)
+go test -tags load -run TestCleanLargeTail -v ./internal/cleanup   # замер чистки на хвосте в сотни тысяч строк (~1 мин)
 go run ./cmd/api              # http://localhost:8080, APP_ENV=production — JSON-логи и Secure-cookie
                               # COOKIE_SECURE, TRUSTED_PROXIES, CSRF_TRUSTED_ORIGINS — см. README
 

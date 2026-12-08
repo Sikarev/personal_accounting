@@ -132,7 +132,7 @@ func seed(ctx context.Context, pool *pgxpool.Pool, o options, out io.Writer) (se
 
 	// План целиком строится до запросов, поэтому одно и то же зерно даёт
 	// одинаковые данные при любом порядке ответов сервера.
-	plan := buildPlan(o.seed, today, o.ops)
+	plan := buildPlan(o.seed, today, o.ops, o.days)
 	reqs, err := toRequests(plan, accounts, categories)
 	if err != nil {
 		return res, err

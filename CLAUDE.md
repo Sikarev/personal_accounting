@@ -14,6 +14,7 @@ SaaS «Домашняя бухгалтерия»: учёт личных и се�
 | [docs/roadmap.md](docs/roadmap.md) | что делается на текущем этапе |
 | [docs/web-structure.md](docs/web-structure.md) | любая работа с web — карта `web/src`, готовые компоненты и помощники |
 | [docs/performance.md](docs/performance.md) | работа с загрузкой, бандлом, шрифтом, ленивыми чанками — замеры Lighthouse и INP, как повторить |
+| [docs/load-testing.md](docs/load-testing.md) | нагрузочная проверка API: как запускать, результаты, выводы по индексам и памяти |
 | [docs/history.md](docs/history.md) | только если задача продолжает область прошлого этапа — итоги веток и решения этапов 0–4 |
 
 Читай разделы, которые относятся к задаче (их называет постановка), а не документы целиком.
@@ -35,8 +36,10 @@ go mod tidy -diff             # должно быть пусто (go.mod/go.sum 
 go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...   # известные уязвимости, достижимые из кода; версию менять вместе с api.yml
 go run ./cmd/migrate up
 go run ./cmd/rates sync       # разовая догрузка курсов ЦБ РФ в exchange_rates (API делает это и сам, в фоне)
-go run ./cmd/devseed -api http://localhost:8093   # тестовый пользователь с данными через запущенный API, печатает логин и cookie; -ops N, -seed
+go run ./cmd/devseed -api http://localhost:8093   # тестовый пользователь с данными через запущенный API, печатает логин и cookie; -ops N, -days N, -seed
 go run ./cmd/devseed -cleanup # удалить всех devseed-%@example.com и их семьи
+go run ./cmd/loadtest -api http://localhost:8102 -users a@example.com,b@example.com   # p50/p95/p99 типовых запросов; -n, -c 1,10, -only; -logins N — волна входов (docs/load-testing.md)
+go test -tags load -run TestCleanLargeTail -v ./internal/cleanup   # замер чистки на хвосте в сотни тысяч строк (~1 мин)
 go run ./cmd/api              # http://localhost:8080, APP_ENV=production — JSON-логи и Secure-cookie
                               # COOKIE_SECURE, TRUSTED_PROXIES, CSRF_TRUSTED_ORIGINS — см. README
 
@@ -102,7 +105,8 @@ Playwright сам собирает приложение и поднимает `v
 - **Без инлайн-скриптов** (`<script>` с кодом в `index.html`, `dangerouslySetInnerHTML` со скриптом, `ColorSchemeScript` Mantine, обработчики `on*=` в разметке): CSP статики — `script-src 'self'` (`web/security-headers.json`). Нужен код до бандла — отдельным файлом в `public/`, как `theme-init.js`. Новый внешний источник (шрифт, картинка, API другого origin) — только с правкой CSP и её обоснованием в README.
 - **e2e идут под CSP:** `vite preview` отдаёт заголовки из `security-headers.json`, а `test` из `e2e/support.ts` валит тест при нарушении CSP в консоли. Поэтому `test`/`expect` в спеках импортируются из `./support.ts`, а не из `@playwright/test`.
 - Одноразовые токены из ссылок (`#token=`, старые `?token=`) — только через `useLinkToken` (`shared/lib/linkToken.ts`): токен сразу убирается из адреса и уходит на сервер только в теле `POST`. В адрес (path, query) токен не кладём ни на каком шаге.
-- Глобальные правки поверх Mantine — только в `app/global.css` (цвет кольца фокуса, кольцо фокуса у полей ввода, перенос подписей кнопок при крупном шрифте и центрирование подписи у кнопок-ссылок). Размеры компонентов Mantine — через `vars` в `theme.ts` → `components` (высота полей и кнопок `md` 44 px): глобальная `--input-height-md` на `:root` не работает — Mantine переобъявляет её на обёртке поля.
+- Глобальные правки поверх Mantine — только в `app/global.css` (цвет кольца фокуса, кольцо фокуса у полей ввода, перенос подписей кнопок при крупном шрифте, центрирование подписи у кнопок-ссылок и режим крупного шрифта). Размеры компонентов Mantine — через `vars` в `theme.ts` → `components` (высота полей и кнопок `md` 44 px): глобальная `--input-height-md` на `:root` не работает — Mantine переобъявляет её на обёртке поля.
+- **Крупный шрифт на узком экране** — `@container app (width < 20rem)` (body — контейнер `app`, порог и обоснование — в `app/global.css`): медиазапрос в `rem`/`em` не видит размер шрифта корня страницы, а контейнерный — видит. В этом режиме шкала отступов и боковые поля кнопок — в px (не растут со шрифтом), подпись кнопки `md` — размером `sm`, подписи нижней панели — без полей и не крупнее 3,6 % ширины экрана. Второй, поздний порог `width < 15rem` (от ~156 % на 375 px): нижняя панель — только иконки и ниже (`--app-bottom-nav-height` вместе с `--app-shell-footer-height`/`-offset` AppShell), главная сумма баланса — на шаг меньше. Компонент, которому при 200 % тесно, перестраивается тем же запросом с тем же порогом (или своим контейнером по ширине в `em`, как `TransactionRow`); `hyphens: auto` и `overflow-wrap: anywhere` в навигации и меню не используем — рвут и помещающиеся слова; крайний случай — `overflow-wrap: break-word`.
 - Кнопка с запросом — `PendingButton` (`pending` из `isPending`/`isFetching`) или `BusyButton` (промис из `onClick`), не `loading` Mantine: тот делает кнопку `disabled`, и фокус уходит на `body`.
 - `package.json` → `"sideEffects": ["*.css"]`: без этого реэкспорт из `shared/ui/index.ts` тянул бы `@dnd-kit` и прочее в основной чанк, даже если экран грузится лениво. Модуль с побочным эффектом при импорте (кроме CSS) — не делать.
 - Иконки: размеры — `icons.size.*` (rem, растут со шрифтом), толщина — только `icons.stroke`.

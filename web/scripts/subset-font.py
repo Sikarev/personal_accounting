@@ -114,7 +114,9 @@ def used_chars() -> set[int]:
 
 
 def subset_font(source: bytes, unicodes: set[int]) -> TTFont:
-    font = TTFont(io.BytesIO(source))
+    # recalcTimestamp=False: дата в head — из исходника, а не «сейчас»; иначе каждый запуск
+    # давал бы новые байты (и новый хеш в имени файла сборки) при том же содержимом.
+    font = TTFont(io.BytesIO(source), recalcTimestamp=False)
     options = subset.Options()
     options.flavor = 'woff2'
     options.layout_features = [*options.layout_features, *EXTRA_FEATURES]
@@ -177,7 +179,7 @@ def main() -> None:
     if digest != SOURCE_SHA256:
         sys.exit(f'SHA-256 исходника не совпал: {digest} — файл в google/fonts подменён?')
 
-    font = TTFont(io.BytesIO(source))
+    font = TTFont(io.BytesIO(source), recalcTimestamp=False)
     # Ось opsz (оптический размер) приложению не нужна: фиксируем значение по умолчанию
     # (14), как у подмножеств Google Fonts/fontsource. Ось wght остаётся целиком (100–900):
     # интерфейс использует 400–700, а сужение диапазона пересчитало бы промежуточные

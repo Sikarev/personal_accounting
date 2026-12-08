@@ -25,18 +25,18 @@ func TestParseFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.api != "http://localhost:8080" || o.ops != defaultOps || o.seed != defaultSeed || o.cleanup {
+	if o.api != "http://localhost:8080" || o.ops != defaultOps || o.seed != defaultSeed || o.days != defaultDays || o.cleanup {
 		t.Errorf("умолчания: %+v", o)
 	}
-	o, err = parseFlags([]string{"-api", "http://localhost:8091", "-ops", "5000", "-seed", "7", "-cleanup"})
+	o, err = parseFlags([]string{"-api", "http://localhost:8091", "-ops", "5000", "-seed", "7", "-days", "730", "-cleanup"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if o.api != "http://localhost:8091" || o.ops != 5000 || o.seed != 7 || !o.cleanup {
+	if o.api != "http://localhost:8091" || o.ops != 5000 || o.seed != 7 || o.days != 730 || !o.cleanup {
 		t.Errorf("флаги: %+v", o)
 	}
 	for _, args := range [][]string{
-		{"-ops", "-1"}, {"-ops", "1000000"}, {"-api", "localhost:8080"}, {"-api", "ftp://x"}, {"лишнее"},
+		{"-ops", "-1"}, {"-ops", "1000000"}, {"-days", "0"}, {"-days", "4000"}, {"-api", "localhost:8080"}, {"-api", "ftp://x"}, {"лишнее"},
 	} {
 		if _, err := parseFlags(args); err == nil {
 			t.Errorf("%v: ждали ошибку", args)
@@ -46,20 +46,30 @@ func TestParseFlags(t *testing.T) {
 
 func TestBuildPlanDeterministic(t *testing.T) {
 	today := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
-	a := buildPlan(1, today, 300)
-	if !reflect.DeepEqual(a, buildPlan(1, today, 300)) {
+	a := buildPlan(1, today, 300, defaultDays)
+	if !reflect.DeepEqual(a, buildPlan(1, today, 300, defaultDays)) {
 		t.Error("одно зерно — разные планы")
 	}
-	if reflect.DeepEqual(a, buildPlan(2, today, 300)) {
+	if reflect.DeepEqual(a, buildPlan(2, today, 300, defaultDays)) {
 		t.Error("разные зёрна — одинаковые планы")
 	}
 	if len(a) != 300 {
 		t.Errorf("операций %d, ждали 300", len(a))
 	}
-	start := today.AddDate(0, 0, -historyDays)
-	for _, s := range a {
-		if s.date.After(today) || s.date.Before(start) {
-			t.Errorf("дата %s вне истории", s.date.Format(time.DateOnly))
+	for _, days := range []int{defaultDays, 730} {
+		start := today.AddDate(0, 0, -days)
+		oldest := today
+		for _, s := range buildPlan(1, today, 3000, days) {
+			if s.date.After(today) || s.date.Before(start) {
+				t.Errorf("days=%d: дата %s вне истории", days, s.date.Format(time.DateOnly))
+			}
+			if s.date.Before(oldest) {
+				oldest = s.date
+			}
+		}
+		// История заполняется на всю глубину, а не только последние полгода.
+		if oldest.After(start.AddDate(0, 0, 30)) {
+			t.Errorf("days=%d: самая старая операция %s", days, oldest.Format(time.DateOnly))
 		}
 	}
 }
@@ -106,7 +116,7 @@ func TestSeedAndCleanup(t *testing.T) {
 	}
 
 	var out strings.Builder
-	res, err := seed(ctx, pool, options{api: srv.URL, ops: 60, seed: 1}, &out)
+	res, err := seed(ctx, pool, options{api: srv.URL, ops: 60, days: defaultDays, seed: 1}, &out)
 	if err != nil {
 		t.Fatal(err)
 	}

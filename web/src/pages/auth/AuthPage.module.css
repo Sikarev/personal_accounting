@@ -22,7 +22,8 @@
   font-size: var(--mantine-font-size-md);
   font-weight: 500;
   text-align: center;
-  overflow-wrap: anywhere;
+  /* Рвётся только слово, которое не влезает и одно (крайний случай). */
+  overflow-wrap: break-word;
   color: var(--mantine-color-dimmed);
   text-decoration: none;
 
@@ -44,6 +45,14 @@
     color: var(--app-color-accent-text);
     background-color: var(--mantine-primary-color-light);
     border-color: var(--app-color-accent-text);
+  }
+}
+
+/* Крупный шрифт на узком экране (порог — global.css): «Регистрация» не помещается в половину
+   ширины — сегменты встают друг под другом, а не рвут слово. */
+@container app (width < 20rem) {
+  .switch {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

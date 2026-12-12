@@ -1,0 +1,122 @@
+# Демо-стенд: всё на одном сервере. Образы собираются на компьютере разработчика и
+# доставляются по SSH (deploy/deploy.sh): на сервере с 1 ГБ памяти сборка фронта не прошла бы.
+# Настройки — в .env рядом (создаёт init-env.sh).
+name: pa-demo
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-api-env: &api-env
+  APP_ENV: production
+  DATABASE_URL: postgres://pa:${POSTGRES_PASSWORD:?запустите init-env.sh}@postgres:5432/pa?sslmode=disable
+  APP_BASE_URL: https://${SITE_HOST:?запустите init-env.sh}
+  # Верим X-Forwarded-For только от Caddy (его адрес закреплён ниже), иначе все
+  # клиенты делили бы один лимит частоты.
+  TRUSTED_PROXIES: 172.30.80.2
+  SMTP_HOST: ${SMTP_HOST:?запустите init-env.sh}
+  SMTP_TLS: ${SMTP_TLS:-tls}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: "Домашняя бухгалтерия <${MAIL_ADDRESS:?запустите init-env.sh}>"
+  # Мягкий предел памяти Go под сервер с 1 ГБ: хеши паролей не должны вытеснить Postgres (docs/load-testing.md, №14).
+  GOMEMLIMIT: 256MiB
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pa
+    # Порт наружу не публикуется: база видна только контейнерам.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pa -d pa"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+    networks: [app]
+
+  # Миграции: выполняются при каждом `up` и завершаются; API ждёт успеха.
+  migrate:
+    image: pa-demo-api:${IMAGE_TAG:-latest}
+    command: ["/app/migrate", "up"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+    networks: [app]
+
+  api:
+    image: pa-demo-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    # Остановка: 10 с на запросы, 10 с на письма (cmd/api) — умолчания Docker (10 с) мало.
+    stop_grace_period: 30s
+    logging: *logging
+    networks: [app]
+
+  web:
+    image: pa-demo-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_HOST}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Сертификаты: без тома Caddy запрашивал бы их заново и упёрся в лимит Let's Encrypt.
+      - caddy_data:/data
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
+    networks:
+      app:
+        ipv4_address: 172.30.80.2
+
+  # Копия базы раз в сутки, хранится 7 дней. Лежит на том же сервере: спасает от ошибки
+  # в данных, но не от потери сервера.
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/backup.sh"]
+    init: true
+    environment:
+      PGHOST: postgres
+      PGUSER: pa
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: pa
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    logging: *logging
+    networks: [app]
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          # Динамические адреса — из верхней половины: .2 остаётся за Caddy.
+          ip_range: 172.30.80.128/25
+
+volumes:
+  pgdata:
+  caddy_data:

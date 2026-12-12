@@ -8,3 +8,6 @@ api/internal/db/dbgen/** text eol=lf
 
 # Образцы ответов ЦБ РФ в исходной кодировке windows-1251 — байт в байт, без перевода строк.
 api/internal/rates/testdata/** -text
+
+# Файлы деплоя выполняются на Linux: CRLF сломал бы bash-скрипты и Caddyfile.
+deploy/** text eol=lf

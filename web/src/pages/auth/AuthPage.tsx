@@ -12,7 +12,7 @@ import { forgetLinkToken, readLinkToken } from '../../shared/lib/linkToken'
 import { safeNextPath } from '../../shared/lib/safeNext'
 import { submitErrorState } from '../../shared/lib/submitErrorState'
 import { useFormState, type FormErrors } from '../../shared/lib/useFormState'
-import { AuthLayout, PasswordField, SubmitForm } from '../../shared/ui'
+import { AuthLayout, DemoNotice, PasswordField, SubmitForm } from '../../shared/ui'
 import { icons } from '../../theme'
 import classes from './AuthPage.module.css'
 
@@ -21,6 +21,9 @@ export type AuthMode = 'login' | 'register'
 /** Ограничения длины из контракта (`RegisterRequest`): браузер не даст ввести больше. */
 const MAX_LENGTH = { name: 100, email: 254, password: 128 } as const
 const MIN_PASSWORD = 8
+
+/** Сборка для закрытого показа (deploy/web.Dockerfile). Обычная сборка плашки не содержит. */
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
 
 type Values = { name: string; email: string; password: string; acceptTerms: boolean }
 
@@ -164,6 +167,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   return (
     <AuthLayout>
       <VisuallyHidden component="h1">{title}</VisuallyHidden>
+      {DEMO_MODE && <DemoNotice />}
       <nav aria-label={t.auth.modeLabel} className={classes.switch}>
         {(['login', 'register'] as const).map((m) => (
           <Link

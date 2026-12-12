@@ -2,9 +2,7 @@
 name: api
 
 on:
-  push:
-    branches: [main]
-    paths: ["api/**", ".github/workflows/api.yml"]
+  workflow_call: # пуш в main — через deploy.yml
   pull_request:
     paths: ["api/**", ".github/workflows/api.yml"]
 

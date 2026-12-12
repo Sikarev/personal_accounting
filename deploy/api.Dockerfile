@@ -1,7 +1,7 @@
 # Образ API: сервер (/app/api) и миграции (/app/migrate, файлы миграций встроены).
 # Сборка — из корня репозитория: docker build -f deploy/api.Dockerfile .
 # Версия Go — как в api/go.mod (toolchain).
-FROM golang:1.26.11-alpine AS build
+FROM golang:1.26.12-alpine AS build
 WORKDIR /src
 # Сначала только go.mod/go.sum: слой с зависимостями переиспользуется, пока они не меняются.
 COPY api/go.mod api/go.sum ./

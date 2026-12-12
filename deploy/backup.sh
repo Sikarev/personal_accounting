@@ -8,10 +8,15 @@ backup() {
   local file
   file="/backups/pa-$(date -u +%Y%m%d-%H%M%S).dump"
   # Сначала во временный файл: оборванная копия не должна выглядеть готовой.
-  pg_dump -Fc -f "$file.part"
+  if ! pg_dump -Fc -f "$file.part"; then
+    rm -f "$file.part"
+    return 1
+  fi
   mv "$file.part" "$file"
-  # Старые удаляем только после успешной новой.
-  find /backups -name 'pa-*.dump' -mtime +7 -delete
+  # Старые удаляем только после успешной новой. -mtime +6 — старше 7 полных суток.
+  find /backups -name 'pa-*.dump' -mtime +6 -delete
+  # Хвосты копий, прерванных остановкой контейнера (час — чтобы не тронуть идущую рядом).
+  find /backups -name 'pa-*.dump.part' -mmin +60 -delete
   echo "backup: $file ($(stat -c %s "$file") байт)"
 }
 
@@ -20,8 +25,12 @@ if [[ "${1:-}" == once ]]; then
   exit
 fi
 while true; do
-  # В `if` ошибка не завершает скрипт, но и set -e внутри функции не действует,
-  # поэтому копия — отдельным процессом.
-  if ! bash "$0" once; then echo "backup: ОШИБКА, копия не создана" >&2; fi
-  sleep 86400
+  # Копия — отдельным процессом: в условии `if` set -e внутри функции не действует.
+  if bash "$0" once; then
+    sleep 86400
+  else
+    # После перезагрузки сервера контейнеры стартуют разом, и Postgres может быть не готов.
+    echo "backup: ОШИБКА, копия не создана, повтор через 5 минут" >&2
+    sleep 300
+  fi
 done

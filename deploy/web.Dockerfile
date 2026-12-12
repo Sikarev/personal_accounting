@@ -18,4 +18,5 @@ COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /security-headers.caddy /etc/caddy/security-headers.caddy
 COPY --from=build /src/dist /srv
 # Опечатка в конфигурации должна ронять сборку, а не сайт после выкладки.
-RUN SITE_ADDRESS=localhost caddy validate --config /etc/caddy/Caddyfile
+# validate заводит локальный центр сертификации — его ключу в образе не место.
+RUN SITE_ADDRESS=localhost caddy validate --config /etc/caddy/Caddyfile && rm -rf /data/caddy

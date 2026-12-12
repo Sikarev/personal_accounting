@@ -1,16 +1,11 @@
 name: web
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'web/**'
-      - 'api/openapi.yaml' # из контракта генерируется клиент API
-      - '.github/workflows/web.yml'
+  workflow_call: # пуш в main — через deploy.yml
   pull_request:
     paths:
       - 'web/**'
-      - 'api/openapi.yaml'
+      - 'api/openapi.yaml' # из контракта генерируется клиент API
       - '.github/workflows/web.yml'
 
 concurrency:

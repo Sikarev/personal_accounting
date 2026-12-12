@@ -1,0 +1,65 @@
+# Пуш в main: проверки api и web, затем выкладка на демо-стенд (README, «Автоматическая выкладка»).
+# Отдельных прогонов api.yml и web.yml на main нет: они вызываются отсюда, чтобы выкладка их ждала.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    # Правки документации сайт не меняют.
+    paths: ["api/**", "web/**", "deploy/**", ".github/workflows/**"]
+  workflow_dispatch: # вручную: вкладка Actions → deploy → Run workflow
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    uses: ./.github/workflows/api.yml
+  web:
+    uses: ./.github/workflows/web.yml
+
+  deploy:
+    needs: [api, web]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Секреты лежат в окружении demo, доступном только ветке main. Репозиторий публичный:
+    # прогоны из форков и других веток ключ не получат.
+    environment:
+      name: demo
+      url: https://pa-demo.ru
+    # Две выкладки сразу мешали бы друг другу; начатую не обрываем — она меняет базу.
+    concurrency:
+      group: deploy-demo
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      SSH_KEY: /home/runner/.ssh/pa_demo_ci
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Отпечаток сервера — из секрета, а не ssh-keyscan: иначе первый ответивший
+      # на этом адресе получил бы наши образы и команды.
+      - name: Ключ и связь с сервером
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::В окружении demo нет секрета $name (README, «Автоматическая выкладка»)"
+              exit 1
+            fi
+          done
+          umask 077
+          mkdir -p ~/.ssh
+          # tr: ключ, вставленный из Windows, может прийти с CRLF — ssh его не прочтёт.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$SSH_KEY"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          # До сборки: недоступный сервер виден сразу, а не через несколько минут.
+          ssh -i "$SSH_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 "root@$DEPLOY_HOST" true
+
+      - name: Сборка и выкладка
+        run: bash deploy/deploy.sh "root@$DEPLOY_HOST"

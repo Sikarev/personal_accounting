@@ -1,5 +1,6 @@
 #!/bin/bash
-# Сборка образов на этом компьютере и выкладка на демо-стенд (Git Bash, Docker запущен):
+# Сборка образов и выкладка на демо-стенд. При пуше в main её запускает GitHub Actions
+# (.github/workflows/deploy.yml), вручную — Git Bash, Docker запущен:
 #   bash deploy/deploy.sh root@СЕРВЕР            — собрать и выложить
 #   bash deploy/deploy.sh root@СЕРВЕР ТЕГ        — вернуть уже выложенную версию
 # Ключ — ~/.ssh/pa_demo, другой — SSH_KEY=путь. Возврат меняет только образы: миграции
@@ -9,7 +10,8 @@ cd "$(dirname "$0")/.."
 
 server=${1:?укажите сервер: bash deploy/deploy.sh root@1.2.3.4}
 remote=/opt/pa-demo
-ssh_opts=(-i "${SSH_KEY:-$HOME/.ssh/pa_demo}" -o IdentitiesOnly=yes)
+# ServerAliveInterval — во время ожидания запуска вывода нет, и молчащее соединение могут закрыть.
+ssh_opts=(-i "${SSH_KEY:-$HOME/.ssh/pa_demo}" -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ServerAliveInterval=30)
 # shellcheck disable=SC2029 # пути и тег подставляются здесь намеренно
 run() { ssh "${ssh_opts[@]}" "$server" "$@"; }
 

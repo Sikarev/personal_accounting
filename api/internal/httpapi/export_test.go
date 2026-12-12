@@ -706,11 +706,32 @@ func TestExportSlowClient(t *testing.T) {
 	u := e.newUser(t)
 	acc := e.createAccount(t, u, accountBody("Счёт", "shared", 0))["id"].(string)
 	e.insertManyTx(t, u, acc, 20000)
-	srv := httptest.NewServer(e.h)
+	// Буферы сокетов — маленькие с обеих сторон. На Linux они вырастают до мегабайт,
+	// и ядро будит ждущую запись, только когда освободится заметная их часть: при
+	// дедлайне 300 мс сервер обрывал бы и живого клиента (в работе дедлайн — 30 с).
+	const sockBuf = 64 << 10
+	srv := httptest.NewUnstartedServer(e.h)
+	srv.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
+		if err := c.(*net.TCPConn).SetWriteBuffer(sockBuf); err != nil {
+			t.Errorf("SetWriteBuffer: %v", err)
+		}
+		return ctx
+	}
+	srv.Start()
 	defer srv.Close()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			c, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			return c, c.(*net.TCPConn).SetReadBuffer(sockBuf)
+		},
+	}}
+	defer client.CloseIdleConnections()
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/export/transactions", nil)
 	req.AddCookie(u.cookie)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

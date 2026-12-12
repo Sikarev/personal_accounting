@@ -19,6 +19,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Часть тестов помечена и @visual, и @a11y: в CI они идут ради axe, а эталонов для
+  // Linux нет — без этого флага такие тесты падали бы на сравнении скриншота.
+  ignoreSnapshots: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   expect: {
     toHaveScreenshot: {

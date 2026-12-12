@@ -1,5 +1,5 @@
 #!/bin/bash
-# Первичная настройка чистого сервера Ubuntu 24.04+ (запуск под root, повторный безопасен):
+# Первичная настройка чистого сервера Ubuntu 22.04/24.04 (запуск под root, повторный безопасен):
 #   ssh -i ~/.ssh/pa_demo root@СЕРВЕР 'bash -s' < deploy/setup-server.sh
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive

@@ -1,0 +1,10 @@
+*
+!web/
+!deploy/Caddyfile
+web/node_modules
+web/dist
+web/e2e
+web/storybook-static
+web/test-results
+web/playwright-report
+**/.env*

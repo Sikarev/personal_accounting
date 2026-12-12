@@ -34,6 +34,7 @@ api/                Go-бэкенд
     testdb/         временные БД для тестов
   migrations/       SQL-миграции (goose), встраиваются в бинарник
 web/                React + TypeScript + Vite + Mantine
+deploy/             демо-стенд: образы, compose, Caddy, скрипты сервера (раздел «Демо-стенд»)
 docs/               документация
 docker-compose.yml  Postgres и Mailpit для разработки
 ```
@@ -216,7 +217,7 @@ pnpm perf                          # Lighthouse по экранам + INP быс
 
 **API** ставит заголовки сам на все ответы: CSP `default-src 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, HSTS — только при `APP_ENV=production` (подробно — [docs/api.md](docs/api.md#заголовки-безопасности)).
 
-**Статика** (страница, JS, CSS, шрифты, service worker) — заголовки из **`web/security-headers.json`**: CSP, `Referrer-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`. Это единственный источник: его подключает `vite preview` (`preview.headers` в `web/vite.config.ts`) и должен брать обратный прокси в production (HSTS для статики добавляет прокси). Под `vite preview` идут все e2e — нарушение CSP в консоли валит тест (`e2e/support.ts`). `pnpm dev` идёт **без** CSP: HMR Vite вставляет инлайн-скрипты.
+**Статика** (страница, JS, CSS, шрифты, service worker) — заголовки из **`web/security-headers.json`**: CSP, `Referrer-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`. Это единственный источник: его подключают `vite preview` (`preview.headers` в `web/vite.config.ts`) и Caddy на сервере (`web/scripts/caddy-headers.mjs` при сборке образа; HSTS для статики добавляет `deploy/Caddyfile`). Под `vite preview` идут все e2e — нарушение CSP в консоли валит тест (`e2e/support.ts`). `pnpm dev` идёт **без** CSP: HMR Vite вставляет инлайн-скрипты.
 
 CSP статики и почему так:
 
@@ -237,6 +238,36 @@ CSP статики и почему так:
 `blob:` не нужен: скачивание экспорта создаёт `blob:`-ссылку и переходит по ней с `download` — это навигация-загрузка, на неё CSP не распространяется (проверено e2e `export.spec.ts`). Внешний сервис (мониторинг ошибок и т. п.) потребует добавить его адрес в `connect-src`.
 
 `theme-init.js` не хешируется сборкой (лежит в `public/`): при раздаче статики через прокси ему, как и `index.html` и `sw.js`, нужен `Cache-Control: no-cache`, а не долгий кэш файлов `assets/`.
+
+## Демо-стенд
+
+Закрытый показ знакомым на одном недорогом сервере (VPS в РФ, Ubuntu 24.04, от 1 ядра, 1 ГБ памяти и 15 ГБ диска): Caddy (HTTPS, статика, прокси `/api`), API, Postgres 18 и ежедневная копия базы — контейнеры из `deploy/compose.yml`. Это не полноценный production: нет PITR и мониторинга, копии лежат на том же сервере, юридические тексты — заглушки. Данные в стенд вводят вымышленные, об этом говорит плашка на входе (`VITE_DEMO_MODE=true` при сборке). Ссылку всем подряд не раздавать.
+
+Образы собираются на компьютере разработчика и передаются по SSH; Docker Hub и исходный код серверу не нужны. Команды — из корня репозитория в **Git Bash** (в PowerShell `bash` запускает WSL), Docker Desktop запущен, ключ — `~/.ssh/pa_demo`.
+
+```bash
+# 1. Один раз: Docker, файрвол, вход только по ключу, подкачка
+ssh -i ~/.ssh/pa_demo root@СЕРВЕР 'bash -s' < deploy/setup-server.sh
+# 2. Сборка и выкладка. В первый раз остановится: на сервере ещё нет .env
+bash deploy/deploy.sh root@СЕРВЕР
+# 3. Один раз: адрес сайта и почта (пароль приложения вводится на сервере)
+ssh -t -i ~/.ssh/pa_demo root@СЕРВЕР bash /opt/pa-demo/init-env.sh
+# 4. Запуск уже переданной версии (тег напечатал шаг 2); так же — возврат к прошлой
+bash deploy/deploy.sh root@СЕРВЕР ТЕГ
+```
+
+Дальше каждая новая версия — только шаг 2. Миграции применяются при выкладке сами; возврат к прошлому тегу меняет код, но не откатывает миграции.
+
+- **Адрес** — `1-2-3-4.sslip.io` (IP сервера через дефисы): бесплатно, указывает прямо на сервер, сертификат Caddy получает сам. Свой домен — `SITE_HOST` в `/opt/pa-demo/.env` и A-запись на сервер.
+- **Почта** — обычный ящик с паролем приложения (по умолчанию `smtp.yandex.ru`, порт 465). Без рабочей почты не проверить сброс пароля и приглашения в семью (нужен подтверждённый e-mail).
+- **Логи** — на сервере в `/opt/pa-demo`: `docker compose logs -f api`.
+- **Копия базы** — раз в сутки в `/opt/pa-demo/backups`, хранится 7 дней. Вручную: `docker compose exec backup bash /backup.sh once`. Восстановление (текущие данные заменяются):
+
+```bash
+cd /opt/pa-demo && docker compose stop api
+docker compose exec -T backup pg_restore --clean --if-exists --exit-on-error --single-transaction -d pa /backups/pa-ДАТА.dump
+docker compose start api
+```
 
 ## Миграции
 

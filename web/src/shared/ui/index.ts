@@ -20,6 +20,7 @@ export { CategoryPicker, type CategoryPickerProps } from './CategoryPicker/Categ
 export { DateQuickPicker, type DateQuickPickerProps } from './DateQuickPicker/DateQuickPicker'
 export { EmptyState, type EmptyStateProps } from './EmptyState/EmptyState'
 export { Money, type MoneyProps, type MoneyVariant } from './Money/Money'
+export { DemoNotice } from './DemoNotice/DemoNotice'
 export { OfflineBanner } from './OfflineBanner/OfflineBanner'
 export { notifyWithUndo, type NotifyWithUndoOptions } from './notifyWithUndo/notifyWithUndo'
 export { PendingButton, type PendingButtonProps } from './PendingButton/PendingButton'

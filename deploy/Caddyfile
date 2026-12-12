@@ -1,0 +1,36 @@
+# Обратный прокси: HTTPS (сертификат Caddy получает и продлевает сам), статика и /api.
+# Журнал запросов выключен (умолчание Caddy): адреса с параметрами никуда не пишутся.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Показ закрытый: поисковики не должны индексировать ни страницы, ни ответы API.
+	header X-Robots-Tag "noindex, nofollow"
+
+	# Свои заголовки безопасности API ставит сам. X-Forwarded-For от клиента Caddy
+	# отбрасывает и пишет настоящий адрес; API верит ему по TRUSTED_PROXIES.
+	@api path /api /api/* /healthz
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	# Файлы сборки с хешем в имени: кэш навсегда. Нет файла — честный 404, а не index.html.
+	handle /assets/* {
+		import /etc/caddy/security-headers.caddy
+		root * /srv
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		file_server
+	}
+
+	# Остальное — SPA. index.html, sw.js и theme-init.js без хеша, поэтому всегда с проверкой
+	# на сервере: иначе новая версия не дошла бы до пользователя.
+	handle {
+		import /etc/caddy/security-headers.caddy
+		header Cache-Control "no-cache"
+		header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

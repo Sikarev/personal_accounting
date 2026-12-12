@@ -28,3 +28,6 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+
+# Копии базы демо-стенда (deploy/compose.yml)
+/deploy/backups/

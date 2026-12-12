@@ -17,8 +17,9 @@
 export interface FamilyInviteCreated {
   id: string
   /**
-   * Ссылка для отправки: `APP_BASE_URL` + `/invite?token=…`. Токен больше
-   * нигде не отдаётся.
+   * Ссылка для отправки: `APP_BASE_URL` + `/invite#token=…`. Токен —
+   * во фрагменте: браузер не отправляет его на сервер, и он не попадает
+   * в логи прокси. Токен больше нигде не отдаётся.
    */
   url: string
   expiresAt: string

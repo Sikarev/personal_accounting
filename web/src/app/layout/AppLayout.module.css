@@ -18,6 +18,12 @@
   margin-inline: auto;
 }
 
+/* Mantine сам прибавляет safe-area к высоте футера: calc(var(--app-shell-footer-height) + env(…)).
+   Но в нашей высоте (проп footer в AppLayout) она уже есть — без неё отступ контента под
+   панелью (--app-shell-footer-offset, Mantine берёт его из того же значения) был бы мал.
+   Поэтому высоту задаём без прибавки: иначе отступ двойной, и на iPhone в установленном
+   приложении панель висит над краем экрана (во вкладке браузера safe-area снизу — 0). */
 .footer {
+  height: var(--app-shell-footer-height);
   padding-bottom: env(safe-area-inset-bottom);
 }

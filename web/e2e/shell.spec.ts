@@ -247,6 +247,43 @@ test.describe('mobile: нижняя панель и экран «Ещё»', () =
     },
   )
 
+  // Регресс: Mantine сам прибавляет safe-area к высоте футера; вместе с нашей высотой отступ
+  // получался двойным, и в установленном приложении (PWA) панель висела над краем экрана.
+  // Во вкладке браузера safe-area снизу — 0, поэтому отступ задаём эмуляцией (только Chromium).
+  for (const percent of [100, 200]) {
+    test(
+      `полоска «домой»: отступ под нижней панелью учтён один раз, шрифт ${percent} %`,
+      { tag: '@a11y' },
+      async ({ page }) => {
+        const inset = 34
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset } })
+        await openPage(page, '/')
+        await enlargeFont(page, percent)
+
+        const gaps = await page.evaluate(() => {
+          const footer = document.querySelector('[data-app-bottom-nav]')!
+          const nav = footer.querySelector('nav')!
+          const main = document.querySelector('main')!
+          const style = getComputedStyle(main)
+          return {
+            footerToScreen: window.innerHeight - footer.getBoundingClientRect().bottom,
+            navToScreen: window.innerHeight - nav.getBoundingClientRect().bottom,
+            // Отступ контента под панелью: её высота + обычное поле страницы.
+            mainToFooter:
+              parseFloat(style.paddingBottom) -
+              parseFloat(style.paddingLeft) -
+              footer.getBoundingClientRect().height,
+          }
+        })
+        expect(gaps.footerToScreen).toBeCloseTo(0, 0)
+        // Допуск 1 px — верхняя рамка футера входит в его высоту.
+        expect(Math.abs(gaps.navToScreen - inset)).toBeLessThanOrEqual(1)
+        expect(Math.abs(gaps.mainToFooter)).toBeLessThanOrEqual(1)
+      },
+    )
+  }
+
   test('зоны касания нижней панели не меньше 44 px', { tag: '@a11y' }, async ({ page }) => {
     await openPage(page, '/')
     const nav = page.getByRole('navigation', { name: t.nav.label })

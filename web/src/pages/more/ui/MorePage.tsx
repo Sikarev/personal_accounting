@@ -1,14 +1,11 @@
-import { Box, Loader, NavLink, Paper, ThemeIcon } from '@mantine/core'
-import { IconChevronRight, IconLogout } from '@tabler/icons-react'
-import { Link } from 'react-router'
+import { Box } from '@mantine/core'
+import { IconLogout } from '@tabler/icons-react'
 
 import { ApiStatus } from '@/features/api-status/ui/ApiStatus'
 import { useLogoutAction } from '@/features/auth/hooks/useLogoutAction'
 import { useT } from '@/shared/i18n'
 import { moreItems } from '@/shared/navigation/menu'
-import { PageHeader } from '@/shared/ui'
-import { icons } from '@/theme'
-import classes from '@/shared/ui/SectionMenu/SectionMenu.module.css'
+import { PageHeader, SectionMenu, SectionMenuButton, SectionMenuLink } from '@/shared/ui'
 
 /** Экран «Ещё» (mobile): разделы, которым не хватило места в нижней панели. */
 export function MorePage() {
@@ -22,60 +19,26 @@ export function MorePage() {
   return (
     <>
       <PageHeader title={t.nav.more} />
-      <Paper withBorder radius="lg" className={classes.list}>
+      <SectionMenu>
         {moreItems.map((item) => (
-          <NavLink
+          <SectionMenuLink
             key={item.to}
-            component={Link}
             to={item.to}
             label={t.nav[item.label]}
             description={descriptions[item.label]}
-            leftSection={
-              <ThemeIcon variant="light" size="lg" radius="md" aria-hidden>
-                <item.icon size={icons.size.md} stroke={icons.stroke} />
-              </ThemeIcon>
-            }
-            rightSection={
-              <IconChevronRight
-                size={icons.size.md}
-                stroke={icons.stroke}
-                className={classes.chevron}
-                aria-hidden
-              />
-            }
-            className={classes.item}
-            classNames={{
-              body: classes.body,
-              label: classes.label,
-              description: classes.description,
-              section: classes.section,
-            }}
+            icon={item.icon}
           />
         ))}
-      </Paper>
-      <Paper withBorder radius="lg" mt="lg" className={classes.list}>
-        <NavLink
-          component="button"
-          type="button"
+      </SectionMenu>
+      <SectionMenu mt="lg">
+        <SectionMenuButton
           label={t.auth.logout}
+          icon={IconLogout}
           onClick={logout}
-          // Не disabled: фокус остаётся на пункте (useLogoutAction, техдолг №63).
-          aria-busy={loggingOut || undefined}
-          leftSection={
-            <ThemeIcon variant="light" color="gray" size="lg" radius="md" aria-hidden>
-              {logoutLoader ? (
-                <Loader size={icons.size.md} color="currentColor" />
-              ) : (
-                <IconLogout size={icons.size.md} stroke={icons.stroke} />
-              )}
-            </ThemeIcon>
-          }
-          className={classes.item}
-          // Без classes.section: иконка «Выйти» видна и при крупном шрифте — на её месте
-          // индикатор выхода (useLogoutAction), иначе зрячий не видел бы, что выход идёт.
-          classNames={{ body: classes.body, label: classes.label }}
+          pending={loggingOut}
+          showLoader={logoutLoader}
         />
-      </Paper>
+      </SectionMenu>
       {import.meta.env.DEV && (
         <Box mt="lg">
           <ApiStatus />

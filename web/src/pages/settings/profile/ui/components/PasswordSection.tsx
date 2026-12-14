@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 
 import { useT } from '@/shared/i18n'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import { useFocusAfterToggle } from '../../hooks/useFocusAfterToggle'
 import { PasswordChangeForm } from './PasswordChangeForm'
 
@@ -22,7 +22,7 @@ export function PasswordSection({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <ProfileSection title={t.profile.password.title} description={t.profile.password.description}>
+    <SettingsSection title={t.profile.password.title} description={t.profile.password.description}>
       {editing ? (
         <PasswordChangeForm
           fieldRef={fieldRef}
@@ -48,6 +48,6 @@ export function PasswordSection({ onChanged }: { onChanged?: () => void }) {
           </Button>
         </div>
       )}
-    </ProfileSection>
+    </SettingsSection>
   )
 }

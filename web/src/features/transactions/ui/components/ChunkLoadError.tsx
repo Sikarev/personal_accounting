@@ -4,7 +4,7 @@ import { IconRefresh } from '@tabler/icons-react'
 import { useT } from '@/shared/i18n'
 import { EmptyState } from '@/shared/ui'
 
-export function LoadError() {
+export function ChunkLoadError() {
   const t = useT()
   return (
     <EmptyState

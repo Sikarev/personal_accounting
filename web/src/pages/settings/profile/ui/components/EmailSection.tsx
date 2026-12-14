@@ -7,7 +7,7 @@ import { apiErrorText, useResendVerificationEmail, type MeUser } from '@/shared/
 import { useT } from '@/shared/i18n'
 import { PendingButton } from '@/shared/ui'
 import { icons, semanticColors } from '@/theme'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import { useFocusAfterToggle } from '../../hooks/useFocusAfterToggle'
 import { EmailChangeForm } from './EmailChangeForm'
 import classes from './EmailSection.module.css'
@@ -59,7 +59,7 @@ export function EmailSection({
   }
 
   return (
-    <ProfileSection title={t.profile.email.title}>
+    <SettingsSection title={t.profile.email.title}>
       <Stack gap="xs">
         <Text fw={600} className={classes.wrap}>
           {user.email}
@@ -122,6 +122,6 @@ export function EmailSection({
           </Button>
         </div>
       )}
-    </ProfileSection>
+    </SettingsSection>
   )
 }

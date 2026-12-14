@@ -19,7 +19,7 @@ import { NoOperationsState } from '../components/NoOperationsState'
 import { ReportError } from '../components/ReportError'
 import { ReportSkeleton } from '../components/ReportSkeleton'
 import { TooLongState } from '../components/TooLongState'
-import { type Comparison, ReportBody } from './components/CategoryBody'
+import { type Comparison, CategoryBody } from './components/CategoryBody'
 import common from '../reports.module.css'
 
 const KINDS: ReportKind[] = ['expense', 'income']
@@ -90,7 +90,7 @@ export function CategoryReportTab({
     content = showSkeleton ? <ReportSkeleton /> : null
   } else {
     content = (
-      <ReportBody
+      <CategoryBody
         report={report.data}
         comparison={comparison}
         filters={shownFilters}

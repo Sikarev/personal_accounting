@@ -5,13 +5,13 @@ import { groupActiveAccounts } from '@/entities/account/model/accounts'
 import { apiErrorText, useListAccounts, useListCurrencies, type Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
+import { useSheetState } from '@/shared/lib/useSheetState'
 import { EmptyState, PageHeader, PendingButton, ResponsiveSheet } from '@/shared/ui'
 import { icons } from '@/theme'
 import { useAccountActions } from '../hooks/useAccountActions'
-import { useAccountSheet } from '../hooks/useAccountSheet'
 import { useFocusAfterMove } from '../hooks/useFocusAfterMove'
 import { focusTargets } from '../model/focusTargets'
-import { sheetTitle, type ActFromSheet } from '../model/sheet'
+import { sheetTitle, type ActFromSheet, type Sheet } from '../model/sheet'
 import { AccountsContent } from './components/AccountsContent'
 import { AccountSheetContent } from './components/AccountSheetContent'
 import { AccountsSkeleton } from './components/AccountsSkeleton'
@@ -33,8 +33,8 @@ export function AccountsPage() {
   const groups = groupActiveAccounts(accounts)
   const hasActive = groups.shared.length + groups.private.length > 0
 
-  const accountSheet = useAccountSheet()
-  const { sheet } = accountSheet
+  const accountSheet = useSheetState<Sheet>()
+  const sheet = accountSheet.content
   const { focusWhenMoved, cancelPendingFocus } = useFocusAfterMove(accounts)
 
   const actFromSheet: ActFromSheet = (account, run) => {

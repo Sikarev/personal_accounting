@@ -10,7 +10,7 @@ import { submitErrorState } from '@/shared/lib/submitErrorState'
 import { sameTimezone, timezoneLabel, utcOffsetMinutes } from '@/shared/lib/timezones'
 import { useFormState, type FormErrors } from '@/shared/lib/useFormState'
 import { SubmitForm, TimezoneSelect } from '@/shared/ui'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import classes from './ProfileDataSection.module.css'
 
 /** Ограничение длины имени из контракта (`UserName`). */
@@ -86,7 +86,7 @@ export function ProfileDataSection({ user }: { user: MeUser }) {
   }
 
   return (
-    <ProfileSection title={t.profile.data.title}>
+    <SettingsSection title={t.profile.data.title}>
       <SubmitForm
         onSubmit={submit}
         errorsShown={form.errorsShown}
@@ -131,6 +131,6 @@ export function ProfileDataSection({ user }: { user: MeUser }) {
           </div>
         )}
       </SubmitForm>
-    </ProfileSection>
+    </SettingsSection>
   )
 }

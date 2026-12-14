@@ -1,22 +1,17 @@
 import { Alert, Anchor, Checkbox, Group, Text, TextInput, VisuallyHidden } from '@mantine/core'
 import { IconInfoCircle } from '@tabler/icons-react'
-import { useRef, useState } from 'react'
-import { notifications } from '@mantine/notifications'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { useRef } from 'react'
+import { Link } from 'react-router'
 
-import { browserTimezone } from '@/entities/session/hooks/useTimezone'
-import { useCompleteSignIn } from '@/features/auth/hooks/useCompleteSignIn'
-import { useLogin, useRegister } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { forgetLinkToken, readLinkToken } from '@/shared/lib/linkToken'
-import { safeNextPath } from '@/shared/lib/safeNext'
-import { submitErrorState } from '@/shared/lib/submitErrorState'
-import { useFormState } from '@/shared/lib/useFormState'
 import { paths } from '@/shared/navigation/paths'
 import { AuthLayout, DemoNotice, PasswordField, SubmitForm } from '@/shared/ui'
 import { icons } from '@/theme'
-import { type AuthMode, MAX_LENGTH, type Values, validate, isInviteError } from '../model/authForm'
+import { useAuthForm } from '../hooks/useAuthForm'
+import { MAX_LENGTH, type AuthMode } from '../model/authForm'
+import { AuthModeSwitch } from './components/AuthModeSwitch'
 import { ConsentLabel } from './components/ConsentLabel'
+import { InviteFormError } from './components/InviteFormError'
 import classes from './AuthPage.module.css'
 
 /** Сборка для закрытого показа (deploy/web.Dockerfile). Обычная сборка плашки не содержит. */
@@ -34,108 +29,12 @@ const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
  * возвращает к приглашению (`next`). Переключатель сохраняет параметры, поэтому режим
  * приглашения не теряется.
  */
-
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const t = useT()
-  const location = useLocation()
-  const [params] = useSearchParams()
-  const completeSignIn = useCompleteSignIn()
-  const form = useFormState<Values>({ name: '', email: '', password: '', acceptTerms: false })
-  const [formError, setFormError] = useState<{
-    text: string
-    retryable: boolean
-    /** Приглашение недействительно: со ссылкой «Зарегистрироваться без приглашения». */
-    invite?: boolean
-  } | null>(null)
-
+  const { form, formError, clearError, resetErrors, submit, pending, inviteToken, inviteLost } =
+    useAuthForm(mode)
   const nameRef = useRef<HTMLInputElement>(null)
-  const login = useLogin()
-  const register = useRegister()
-  const pending = login.isPending || register.isPending
   const isRegister = mode === 'register'
-  // Токен приглашения читается из хранилища один раз: если сервер ответит «недействительно»,
-  // токен забывается, а экран остаётся в режиме приглашения со своим сообщением об ошибке.
-  const [storedInvite] = useState(() => readLinkToken('invite'))
-  const inviteRequested = params.has('invite')
-  const inviteToken = (inviteRequested && storedInvite) || null
-  // `?invite=1` без токена — вход или регистрацию открыли в другой вкладке, где ссылки-
-  // приглашения не открывали. Тогда это обычный вход: `next=/invite` вёл бы на
-  // «приглашение недействительно», поэтому он не учитывается.
-  const inviteLost = inviteRequested && !inviteToken
-  const next = safeNextPath(
-    inviteLost ? null : (params.get('next') ?? (inviteToken ? paths.invite : null)),
-  )
-
-  const fieldOverrides = {
-    email: {
-      email_taken: t.auth.validation.emailTaken,
-      invalid_format: t.auth.validation.emailInvalid,
-      required: t.auth.validation.emailRequired,
-    },
-    password: {
-      too_short: t.auth.validation.passwordTooShort,
-      too_long: t.auth.validation.passwordTooLong,
-      required: t.auth.validation.passwordRequired,
-    },
-    name: { required: t.auth.validation.nameRequired },
-  }
-
-  const onError = (error: unknown) => {
-    if (isRegister && isInviteError(error)) {
-      forgetLinkToken('invite')
-      form.showErrors({})
-      setFormError({ text: t.invite.invalidOnRegister, retryable: false, invite: true })
-      return
-    }
-    const fields = isRegister ? ['name', 'email', 'password'] : ['email', 'password']
-    const state = submitErrorState(error, t, fields, fieldOverrides)
-    form.showErrors(state.fieldErrors)
-    setFormError(state.formError ? { text: state.formError, retryable: state.retryable } : null)
-  }
-
-  const submit = () => {
-    const errors = validate(mode, form.values, t)
-    form.showErrors(errors)
-    setFormError(null)
-    if (Object.keys(errors).length > 0) return
-
-    const { name, email, password } = form.values
-    if (isRegister) {
-      register.mutate(
-        {
-          data: {
-            name: name.trim(),
-            email: email.trim(),
-            password,
-            timezone: browserTimezone(),
-            acceptTerms: true,
-            ...(inviteToken ? { inviteToken } : {}),
-          },
-        },
-        {
-          onSuccess: (me) => {
-            if (!inviteToken) return completeSignIn(me, next)
-            forgetLinkToken('invite')
-            // По приглашению человек уже в семье: на главную, а не обратно к приглашению.
-            completeSignIn(me, paths.home)
-            notifications.show({ message: t.invite.joined(me.family.name) })
-          },
-          onError,
-        },
-      )
-    } else {
-      login.mutate(
-        { data: { email: email.trim(), password } },
-        { onSuccess: (me) => completeSignIn(me, next), onError },
-      )
-    }
-  }
-
-  // Переключение режима сбрасывает ошибки: они относились к другой форме.
-  const resetErrors = () => {
-    form.setErrors({})
-    setFormError(null)
-  }
 
   const title = isRegister ? t.auth.register.title : t.auth.login.title
 
@@ -143,22 +42,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     <AuthLayout>
       <VisuallyHidden component="h1">{title}</VisuallyHidden>
       {DEMO_MODE && <DemoNotice />}
-      <nav aria-label={t.auth.modeLabel} className={classes.switch}>
-        {(['login', 'register'] as const).map((m) => (
-          <Link
-            key={m}
-            // Параметры (в том числе next) сохраняются: после регистрации тоже вернёмся туда.
-            to={{ pathname: m === 'login' ? paths.login : paths.register, search: location.search }}
-            replace
-            className={classes.switchItem}
-            data-active={m === mode || undefined}
-            aria-current={m === mode ? 'page' : undefined}
-            onClick={m === mode ? undefined : resetErrors}
-          >
-            {m === 'login' ? t.auth.login.tab : t.auth.register.tab}
-          </Link>
-        ))}
-      </nav>
+      <AuthModeSwitch mode={mode} onSwitch={resetErrors} />
 
       {inviteToken && (
         <Text size="sm" mb="md">
@@ -180,26 +64,13 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         errorsShown={form.errorsShown}
         error={
           formError?.invite ? (
-            <>
-              <Text inherit>{formError.text}</Text>
-              {/* Без параметров: та же форма, но обычная регистрация. Введённое сохранится —
-                  маршрут тот же, компонент тот же, поэтому сообщение снимаем сами, а фокус
-                  с исчезающей ссылки переводим в первое поле. Цвет — текста сообщения: цвет
-                  ссылки на красной подложке не проходит AA. */}
-              <Anchor
-                component={Link}
-                to={paths.register}
-                replace
-                underline="always"
-                c="inherit"
-                onClick={() => {
-                  setFormError(null)
-                  nameRef.current?.focus()
-                }}
-              >
-                {t.invite.registerWithout}
-              </Anchor>
-            </>
+            <InviteFormError
+              text={formError.text}
+              onContinue={() => {
+                clearError()
+                nameRef.current?.focus()
+              }}
+            />
           ) : (
             (formError?.text ?? null)
           )

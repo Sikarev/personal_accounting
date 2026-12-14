@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { FamilyMember } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { ResponsiveSheet } from '@/shared/ui'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import { LeaveContent } from './LeaveContent'
 import common from '../../../ui/settings.module.css'
 
@@ -31,7 +31,7 @@ export function LeaveSection({
     members.filter((m) => m.role === 'owner' && m.userId !== meId).length === 0
 
   return (
-    <ProfileSection title={t.family.leave.title}>
+    <SettingsSection title={t.family.leave.title}>
       <Text>{t.family.leave.text}</Text>
       {soleOwner ? (
         <Text fw={500}>{t.family.leave.soleOwner}</Text>
@@ -55,6 +55,6 @@ export function LeaveSection({
       >
         <LeaveContent />
       </ResponsiveSheet>
-    </ProfileSection>
+    </SettingsSection>
   )
 }

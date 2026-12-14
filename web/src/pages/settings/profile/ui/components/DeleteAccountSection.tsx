@@ -8,7 +8,7 @@ import { useT } from '@/shared/i18n'
 import { paths } from '@/shared/navigation/paths'
 import { ResponsiveSheet } from '@/shared/ui'
 import { icons } from '@/theme'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import { DeleteAccountForm } from './DeleteAccountForm'
 import { FamilyLink } from './FamilyLink'
 import common from '../../../ui/settings.module.css'
@@ -34,7 +34,7 @@ export function DeleteAccountSection({ family }: { family: MeFamily }) {
     members.data.items.filter((m) => m.role === 'owner').length <= 1
 
   return (
-    <ProfileSection title={t.profile.delete.title}>
+    <SettingsSection title={t.profile.delete.title}>
       <Stack gap="xs">
         <Text>{t.profile.delete.intro}</Text>
         <Text>{family.memberCount > 1 ? t.profile.delete.withFamily : t.profile.delete.alone}</Text>
@@ -79,6 +79,6 @@ export function DeleteAccountSection({ family }: { family: MeFamily }) {
       >
         <DeleteAccountForm />
       </ResponsiveSheet>
-    </ProfileSection>
+    </SettingsSection>
   )
 }

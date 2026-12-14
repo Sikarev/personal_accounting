@@ -8,10 +8,10 @@ export type AuthMode = 'login' | 'register'
 export const MAX_LENGTH = { name: 100, email: 254, password: 128 } as const
 const MIN_PASSWORD = 8
 
-export type Values = { name: string; email: string; password: string; acceptTerms: boolean }
+export type AuthFormValues = { name: string; email: string; password: string; acceptTerms: boolean }
 
 /** Клиентская проверка — только очевидное; остальное проверит сервер. */
-export function validate(mode: AuthMode, v: Values, t: Messages): FormErrors {
+export function validateAuthForm(mode: AuthMode, v: AuthFormValues, t: Messages): FormErrors {
   const errors: FormErrors = {}
   if (mode === 'register' && !v.name.trim()) errors.name = t.auth.validation.nameRequired
   if (!v.email.trim()) errors.email = t.auth.validation.emailRequired

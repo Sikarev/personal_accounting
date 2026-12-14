@@ -8,7 +8,7 @@ import classes from './SettingsSection.module.css'
  * быстро переходят между блоками. `children` получает id заголовка — для `aria-labelledby`
  * группы внутри (тема). Общий для «Профиля» и «Семьи».
  */
-export function ProfileSection({
+export function SettingsSection({
   title,
   description,
   children,

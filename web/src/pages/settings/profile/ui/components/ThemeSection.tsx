@@ -2,7 +2,7 @@ import { Text, useMantineColorScheme, type MantineColorScheme } from '@mantine/c
 
 import { useT } from '@/shared/i18n'
 import { SegmentedChoice } from '@/shared/ui'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 
 const SCHEMES: readonly MantineColorScheme[] = ['auto', 'light', 'dark']
 
@@ -15,7 +15,7 @@ export function ThemeSection() {
   const t = useT()
   const { colorScheme, setColorScheme } = useMantineColorScheme()
   return (
-    <ProfileSection title={t.profile.theme.title}>
+    <SettingsSection title={t.profile.theme.title}>
       {(titleId) => (
         <>
           <SegmentedChoice
@@ -29,6 +29,6 @@ export function ThemeSection() {
           </Text>
         </>
       )}
-    </ProfileSection>
+    </SettingsSection>
   )
 }

@@ -6,7 +6,7 @@ import { useT } from '@/shared/i18n'
 import { paths } from '@/shared/navigation/paths'
 import { AuthLayout, EmptyState } from '@/shared/ui'
 
-export function InvalidLink() {
+export function InvalidResetLink() {
   const t = useT()
   return (
     <AuthLayout>

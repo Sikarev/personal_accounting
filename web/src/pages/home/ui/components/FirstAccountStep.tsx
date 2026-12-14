@@ -1,7 +1,8 @@
 import { Paper, Stack, Text } from '@mantine/core'
 import { useMemo } from 'react'
 
-import { AccountForm, type AccountPreset } from '@/features/accounts/ui/AccountForm'
+import type { AccountPreset } from '@/features/accounts/model/accountForm'
+import { AccountForm } from '@/features/accounts/ui/AccountForm'
 import { useOnboarding } from '@/features/onboarding/model/onboardingContext'
 import { useListCurrencies } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -13,6 +14,9 @@ import classes from './FirstAccountStep.module.css'
  * Онбординг, шаг 1: у пользователя ещё нет ни одного счёта. Одна фраза о том, что такое
  * счёт, чипы частых вариантов и компактная форма. Других счетов не навязываем — одного
  * хватит, остальные добавляются потом на экране «Счета».
+ *
+ * Модуль грузится лениво (см. HomePage), поэтому форма счёта, общая с экраном «Счета»,
+ * уходит в отдельный чанк, а не в первую загрузку.
  *
  * После создания `AccountForm` кладёт счёт в кэш списка и перезапрашивает его (как на
  * экране «Счета»), а мы в том же обработчике включаем шаг 2 — React применяет оба

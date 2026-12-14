@@ -10,7 +10,7 @@ import { submitErrorState } from '@/shared/lib/submitErrorState'
 import { useFormState } from '@/shared/lib/useFormState'
 import { paths } from '@/shared/navigation/paths'
 import { AuthLayout, PasswordField, SubmitForm } from '@/shared/ui'
-import { InvalidLink } from './components/InvalidResetLink'
+import { InvalidResetLink } from './components/InvalidResetLink'
 
 const MIN_PASSWORD = 8
 
@@ -28,7 +28,7 @@ export function ResetPasswordPage() {
   const [tokenInvalid, setTokenInvalid] = useState(false)
   const confirm = useConfirmPasswordReset()
 
-  if (!token || tokenInvalid) return <InvalidLink />
+  if (!token || tokenInvalid) return <InvalidResetLink />
 
   const submit = () => {
     const { password } = form.values

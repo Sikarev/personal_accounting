@@ -15,7 +15,7 @@ import { useT } from '@/shared/i18n'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
 import { BusyButton } from '@/shared/ui'
 import { icons } from '@/theme'
-import { ProfileSection } from '../../../ui/components/SettingsSection'
+import { SettingsSection } from '../../../ui/components/SettingsSection'
 import { familyErrorText, refreshRoleIfNotOwner } from '../../model/familyErrors'
 import { ActiveInvites } from './ActiveInvites'
 import { CreatedLink } from './CreatedLink'
@@ -63,7 +63,7 @@ export function InvitesSection({ user }: { user: MeUser }) {
   const needsVerification = !user.emailVerified || unverified
 
   return (
-    <ProfileSection title={t.family.invites.title} description={t.family.invites.description}>
+    <SettingsSection title={t.family.invites.title} description={t.family.invites.description}>
       {needsVerification ? (
         <VerifyEmailNotice email={user.email} />
       ) : (
@@ -103,6 +103,6 @@ export function InvitesSection({ user }: { user: MeUser }) {
           createButtonRef.current?.focus()
         }}
       />
-    </ProfileSection>
+    </SettingsSection>
   )
 }

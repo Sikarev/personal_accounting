@@ -8,7 +8,7 @@ import { PeriodField, ResponsiveSheet } from '@/shared/ui'
 import { icons } from '@/theme'
 import { REPORT_FILTERS } from '../../model/focusTargets'
 import { REPORT_PRESETS } from '../../model/reportFilters'
-import { type Props, ExtraFields } from './ReportExtraFields'
+import { type ReportFieldsProps, ReportExtraFields } from './ReportExtraFields'
 import classes from './ReportFilterBar.module.css'
 
 /**
@@ -18,7 +18,7 @@ import classes from './ReportFilterBar.module.css'
  * Desktop — панель над отчётом, как у ленты. Mobile — период на виду (его меняют чаще
  * всего), счета и участник — в нижней панели по кнопке «Фильтры».
  */
-export function ReportFilterBar(props: Props) {
+export function ReportFilterBar(props: ReportFieldsProps) {
   const t = useT()
   const mobile = useMobileLayout()
   const [opened, setOpened] = useState(false)
@@ -47,7 +47,7 @@ export function ReportFilterBar(props: Props) {
       >
         <div className={classes.filterGrid}>
           {period}
-          <ExtraFields {...props} />
+          <ReportExtraFields {...props} />
         </div>
       </Paper>
     )
@@ -78,7 +78,7 @@ export function ReportFilterBar(props: Props) {
         fullHeight
       >
         <div className={classes.sheetFields}>
-          <ExtraFields {...props} inSheet />
+          <ReportExtraFields {...props} inSheet />
           <Button size="md" fullWidth onClick={() => setOpened(false)}>
             {t.reports.filters.apply}
           </Button>

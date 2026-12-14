@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react'
 
-import { LoadError } from './components/ChunkLoadError'
+import { ChunkLoadError } from './components/ChunkLoadError'
 
 /**
  * Ленивый чанк формы операции не загрузился (нет сети, вышла новая версия) — объяснение
@@ -15,6 +15,6 @@ export class ChunkLoadBoundary extends Component<{ children: ReactNode }, { fail
   }
 
   render() {
-    return this.state.failed ? <LoadError /> : this.props.children
+    return this.state.failed ? <ChunkLoadError /> : this.props.children
   }
 }

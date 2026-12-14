@@ -16,7 +16,7 @@ import common from '../../reports.module.css'
 /** Строка сравнения: текст, «ждём» (место занято) или её нет. */
 export type Comparison = string | 'pending' | null
 
-export function ReportBody({
+export function CategoryBody({
   report,
   comparison,
   filters,

@@ -11,7 +11,7 @@ import type {
   ReportFiltersPatch,
 } from '../../model/reportFilters'
 
-export type Props = {
+export type ReportFieldsProps = {
   filters: ReportFilters
   onChange: (patch: ReportFiltersPatch) => void
   accounts: readonly Account[]
@@ -26,13 +26,13 @@ export type Props = {
 }
 
 /** Счета и участники. */
-export function ExtraFields({
+export function ReportExtraFields({
   filters,
   onChange,
   accounts,
   members,
   inSheet,
-}: Props & { inSheet?: boolean }) {
+}: ReportFieldsProps & { inSheet?: boolean }) {
   const t = useT()
   const comboboxProps = { withinPortal: inSheet === true }
   return (

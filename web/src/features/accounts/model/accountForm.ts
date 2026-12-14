@@ -16,9 +16,22 @@ const DEFAULT_CURRENCY = 'RUB'
 
 // Поля, ошибки которых показываются у поля. Цвета здесь нет: у выбора цвета нет места
 // под ошибку, и нарушение у него уходит общим сообщением над формой (submitErrorState).
-export const FIELDS = ['name', 'type', 'currency', 'initialBalance', 'visibility'] as const
+export const ACCOUNT_FORM_FIELDS = [
+  'name',
+  'type',
+  'currency',
+  'initialBalance',
+  'visibility',
+] as const
 
-export type Values = {
+/** Быстрый вариант нового счёта: чип, который заполняет название и тип. */
+export type AccountPreset = {
+  label: string
+  name: string
+  type: AccountType
+}
+
+export type AccountFormValues = {
   name: string
   type: AccountType
   currency: string
@@ -28,7 +41,10 @@ export type Values = {
   color: AccountColor | null
 }
 
-export function initialValues(account: Account | null, currencies: readonly Currency[]): Values {
+export function accountFormValues(
+  account: Account | null,
+  currencies: readonly Currency[],
+): AccountFormValues {
   if (account) {
     return {
       name: account.name,
@@ -55,7 +71,7 @@ export function initialValues(account: Account | null, currencies: readonly Curr
   }
 }
 
-export function validate(v: Values, minorUnits: number, t: Messages) {
+export function validateAccountForm(v: AccountFormValues, minorUnits: number, t: Messages) {
   const errors: FormErrors = {}
   if (!v.name.trim()) errors.name = t.accounts.form.nameRequired
   const balance = parseMoneyInput(v.initialBalance, minorUnits, t)

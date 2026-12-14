@@ -23,6 +23,9 @@ export {
   type SegmentedChoiceOption,
   type SegmentedChoiceProps,
 } from './SegmentedChoice/SegmentedChoice'
+export { SectionMenu, type SectionMenuProps } from './SectionMenu/SectionMenu'
+export { SectionMenuButton, type SectionMenuButtonProps } from './SectionMenu/SectionMenuButton'
+export { SectionMenuLink, type SectionMenuLinkProps } from './SectionMenu/SectionMenuLink'
 export { SortableList, type SortableListProps } from './SortableList/SortableList'
 export { SubmitForm, type SubmitFormProps } from './SubmitForm/SubmitForm'
 export { useOfflineSubmit, type OfflineSubmit } from './SubmitForm/useOfflineSubmit'

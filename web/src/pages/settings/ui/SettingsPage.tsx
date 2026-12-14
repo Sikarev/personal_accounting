@@ -1,18 +1,8 @@
-import { NavLink, Paper, ThemeIcon } from '@mantine/core'
-import {
-  IconCategory,
-  IconChevronRight,
-  IconDownload,
-  IconUserCircle,
-  IconUsers,
-} from '@tabler/icons-react'
-import { Link } from 'react-router'
+import { IconCategory, IconDownload, IconUserCircle, IconUsers } from '@tabler/icons-react'
 
 import { useT } from '@/shared/i18n'
 import { paths } from '@/shared/navigation/paths'
-import { PageHeader } from '@/shared/ui'
-import { icons } from '@/theme'
-import classes from '@/shared/ui/SectionMenu/SectionMenu.module.css'
+import { PageHeader, SectionMenu, SectionMenuLink } from '@/shared/ui'
 
 /** Меню настроек: «Профиль», «Семья», «Категории» и «Данные». */
 export function SettingsPage() {
@@ -47,37 +37,11 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t.nav.settings} />
-      <Paper withBorder radius="lg" className={classes.list}>
+      <SectionMenu>
         {sections.map((item) => (
-          <NavLink
-            key={item.to}
-            component={Link}
-            to={item.to}
-            label={item.label}
-            description={item.description}
-            leftSection={
-              <ThemeIcon variant="light" size="lg" radius="md" aria-hidden>
-                <item.icon size={icons.size.md} stroke={icons.stroke} />
-              </ThemeIcon>
-            }
-            rightSection={
-              <IconChevronRight
-                size={icons.size.md}
-                stroke={icons.stroke}
-                className={classes.chevron}
-                aria-hidden
-              />
-            }
-            className={classes.item}
-            classNames={{
-              body: classes.body,
-              label: classes.label,
-              description: classes.description,
-              section: classes.section,
-            }}
-          />
+          <SectionMenuLink key={item.to} {...item} />
         ))}
-      </Paper>
+      </SectionMenu>
     </>
   )
 }

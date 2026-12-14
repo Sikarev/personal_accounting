@@ -1,13 +1,14 @@
 import type { Category, CategoryKind } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import type { Messages } from '@/shared/i18n'
 
-export type Dialog =
+/** Что показано в окне экрана «Категории». */
+export type CategoryDialog =
   | { type: 'create'; kind: CategoryKind; parent: Category | null }
   | { type: 'rename'; category: Category }
   | { type: 'move'; category: Category }
   | { type: 'merge'; category: Category }
 
-export function dialogTitle(dialog: Dialog, t: ReturnType<typeof useT>): string {
+export function dialogTitle(dialog: CategoryDialog, t: Messages): string {
   switch (dialog.type) {
     case 'create':
       return dialog.parent

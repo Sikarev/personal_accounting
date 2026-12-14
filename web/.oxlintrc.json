@@ -10,6 +10,92 @@
     {
       "files": ["**/*.stories.tsx", "e2e/**", ".storybook/**"],
       "rules": { "react/no-multi-comp": "off" }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/app/**",
+                  "@/pages/**",
+                  "@/widgets/**",
+                  "@/features/**",
+                  "@/entities/**"
+                ],
+                "message": "shared не знает о слоях выше (docs/web-structure.md, «Слои»)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/entities/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/pages/**", "@/widgets/**", "@/features/**"],
+                "message": "entities импортирует только shared и другие entities (docs/web-structure.md, «Слои»)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/pages/**", "@/widgets/**", "@/features/**"],
+                "message": "features импортирует только entities и shared, соседние features — нет (docs/web-structure.md, «Слои»)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/widgets/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/pages/**", "@/widgets/**"],
+                "message": "widgets импортирует только features, entities и shared (docs/web-structure.md, «Слои»)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/pages/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/app/**", "@/pages/**"],
+                "message": "Экран не импортирует app и другие экраны: общее — в widgets, features или ниже (docs/web-structure.md, «Слои»)."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

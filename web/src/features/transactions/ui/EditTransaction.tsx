@@ -6,9 +6,9 @@ import type { Transaction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
 import { canDelete, canDuplicate } from '../model/permissions'
-import type { RowAction } from '../model/types'
+import { INLINE_EDIT } from '../model/focusTargets'
+import type { RowAction, TransactionFormState } from '../model/types'
 import { TransactionForm } from './TransactionForm'
-import type { TransactionFormState } from './TransactionFormView'
 import classes from './EditTransaction.module.css'
 
 type EditTransactionProps = {
@@ -31,9 +31,6 @@ type EditTransactionProps = {
   /** Показать подсказку «Сохраните или отмените изменения» (пытались открыть другую строку). */
   hint?: boolean
 }
-
-/** Атрибут формы на месте строки: на неё экран возвращает фокус. */
-export const INLINE_EDIT = 'data-inline-edit'
 
 /**
  * Правка операции из списка (лента, последние операции на главной; ux.md, «Лента»): общая форма операции (`TransactionForm`)

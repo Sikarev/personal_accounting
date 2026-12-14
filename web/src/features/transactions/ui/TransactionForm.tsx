@@ -19,8 +19,9 @@ import { paths } from '@/shared/navigation/paths'
 import { EmptyState, PendingButton } from '@/shared/ui'
 import { invalidateWhenQueueSettles, TRANSACTIONS_SCOPE } from '../model/transactionsCache'
 import { notifyTransactionCreated } from '../model/transactionToasts'
+import type { TransactionFormState } from '../model/types'
 import { TransactionFormSkeleton } from './TransactionFormSkeleton'
-import { TransactionFormView, type TransactionFormState } from './TransactionFormView'
+import { TransactionFormView } from './TransactionFormView'
 
 export type TransactionFormProps = {
   /** Правка этой операции (`PUT` тем же телом); без неё — создание. */

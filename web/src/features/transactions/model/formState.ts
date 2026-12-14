@@ -16,6 +16,9 @@ import { formatMoneyInput } from '@/shared/lib/moneyInput'
  * (значения по умолчанию, что сохраняется после «Сохранить», проверка) было легко проверить.
  */
 
+/** Предел комментария в контракте (`TransactionRequest.comment`). */
+export const COMMENT_MAX_LENGTH = 500
+
 export type TransactionFormKind = 'expense' | 'income' | 'transfer'
 export const FORM_KINDS: readonly TransactionFormKind[] = ['expense', 'income', 'transfer']
 

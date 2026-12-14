@@ -1,47 +1,33 @@
-import { Button, Stack, Text, TextInput } from '@mantine/core'
+import { Button, TextInput } from '@mantine/core'
 import { IconArrowRight, IconLock, IconWallet } from '@tabler/icons-react'
-import { notifications } from '@mantine/notifications'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 import { minorUnitsOf } from '@/entities/account/model/accounts'
-import { AccountPicker } from '@/entities/account/ui'
 import { CategoryPicker } from '@/entities/category/ui'
-import {
-  fieldErrorTexts,
-  apiErrorText,
-  NetworkError,
-  type Account,
-  type Category,
-  type Currency,
-  type Transaction,
-  type TransactionDefaults,
-  type TransactionRequest,
+import type {
+  Account,
+  Category,
+  Currency,
+  Transaction,
+  TransactionDefaults,
+  TransactionRequest,
 } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { evaluateAmount } from '@/shared/lib/amountExpression'
-import { formatExchangeRate } from '@/shared/lib/money'
-import { useFormState } from '@/shared/lib/useFormState'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
-import { AmountInput, DateQuickPicker, EmptyState, SubmitForm } from '@/shared/ui'
-import { icons } from '@/theme'
+import { AmountInput, EmptyState, SubmitForm } from '@/shared/ui'
+import { useTransactionForm } from '../hooks/useTransactionForm'
 import {
   activeAccountsInOrder,
-  buildRequest,
-  clearedAfterCreate,
-  initialValues,
-  INLINE_FIELDS,
+  COMMENT_MAX_LENGTH,
   isExchange,
   readonlyReason,
   ROW_FIELDS,
   sourceAccountId,
-  type TransactionFormKind,
-  type TransactionFormValues,
 } from '../model/formState'
+import type { TransactionFormState } from '../model/types'
+import { AccountDateRow } from './components/AccountDateRow'
+import { ExchangeAmount } from './components/ExchangeAmount'
 import { KindSwitch } from './components/KindSwitch'
-import classes from './TransactionForm.module.css'
-
-/** Предел комментария в контракте (`TransactionRequest.comment`). */
-export const COMMENT_MAX_LENGTH = 500
+import classes from './TransactionFormView.module.css'
 
 export type TransactionFormViewProps = {
   /** Все счета (`GET /accounts`): в выборе — только активные. */
@@ -70,10 +56,6 @@ export type TransactionFormViewProps = {
   onStateChange?: (state: TransactionFormState) => void
 }
 
-export type TransactionFormState = { submitting: boolean; dirty: boolean }
-
-type FormError = { text: string; retryable: boolean }
-
 /**
  * Форма операции без загрузки данных: всё приходит пропсами (`TransactionForm` загружает
  * и передаёт; Storybook — показывает любые состояния). Не знает, где стоит — в окне быстрого
@@ -85,7 +67,7 @@ type FormError = { text: string; retryable: boolean }
  *
  * Enter сохраняет из любого поля: текстовые поля отправляют форму сами, а для чипов
  * и переключателя вида (радиокнопки — браузеры по Enter на них форму не отправляют
- * единообразно) — обработчик ниже. Кнопки (счёт, дата) по Enter нажимаются, как обычно.
+ * единообразно) — `handleKeyDown`. Кнопки (счёт, дата) по Enter нажимаются, как обычно.
  */
 export function TransactionFormView({
   accounts,
@@ -102,37 +84,31 @@ export function TransactionFormView({
   onStateChange,
 }: TransactionFormViewProps) {
   const t = useT()
-  const [initial] = useState(() =>
-    initialValues({ accounts, defaults, currencies, today, transaction, template, categories }),
-  )
-  const form = useFormState<TransactionFormValues>(initial)
-  const { values } = form
-  const [formError, setFormError] = useState<FormError | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-  // Флаг в ref, а не только в состоянии: два Enter подряд приходят раньше перерисовки.
-  const submittingRef = useRef(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const amountRef = useRef<HTMLInputElement>(null)
-
-  // Состояние для того, кто держит форму (лента: не переключать строку, пока форма
-  // отправляется или в ней несохранённые изменения).
-  const dirty = (Object.keys(initial) as (keyof TransactionFormValues)[]).some(
-    (key) => values[key] !== initial[key],
-  )
-  useEffect(() => {
-    onStateChange?.({ submitting, dirty })
-  }, [onStateChange, submitting, dirty])
-
-  // Форма могла исчезнуть, пока шёл запрос (окно закрыли «Назад», строку удалили):
-  // тогда ошибку показать негде — она уходит тостом, а не теряется молча.
-  const mountedRef = useRef(true)
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
+  const {
+    values,
+    form,
+    formError,
+    submitting,
+    containerRef,
+    amountRef,
+    clearErrors,
+    changeKind,
+    changeAccount,
+    changeTransfer,
+    submit,
+    handleKeyDown,
+  } = useTransactionForm({
+    accounts,
+    categories,
+    currencies,
+    defaults,
+    today,
+    transaction,
+    template,
+    onSubmit,
+    onSaved,
+    onStateChange,
+  })
   const mobile = useMobileLayout()
 
   const readonly = readonlyReason(transaction)
@@ -167,113 +143,6 @@ export function TransactionFormView({
     .filter((text, i, all) => text && all.indexOf(text) === i)
     .join(' ')
 
-  const clearErrors = (...fields: string[]) =>
-    form.setErrors((prev) => {
-      if (!fields.some((f) => Object.hasOwn(prev, f))) return prev
-      const next = { ...prev }
-      for (const f of fields) delete next[f]
-      return next
-    })
-
-  const changeKind = (next: TransactionFormKind) => {
-    form.setValues((prev) => ({ ...prev, kind: next, categoryId: null }))
-    // Ошибки прежнего вида к новому не относятся.
-    form.setErrors({})
-    setFormError(null)
-  }
-
-  const changeAccount = (field: 'expenseAccountId' | 'incomeAccountId', id: string) => {
-    form.setValue(field, id)
-    clearErrors('accountId')
-  }
-
-  // Перевод: выбрали «Куда» тот же счёт, что «Откуда» (или наоборот), — меняем их местами,
-  // а не показываем ошибку: так обычно и хотели.
-  const changeTransfer = (side: 'from' | 'to', id: string) => {
-    form.setValues((prev) => {
-      const [own, other] =
-        side === 'from'
-          ? (['fromAccountId', 'toAccountId'] as const)
-          : (['toAccountId', 'fromAccountId'] as const)
-      const swap = prev[other] === id ? { [other]: prev[own] } : {}
-      return { ...prev, ...swap, [own]: id }
-    })
-    clearErrors('accountId', 'toAccountId', 'toAmount')
-  }
-
-  const submit = async () => {
-    if (submittingRef.current) return
-    const built = buildRequest(values, accounts, currencies, t)
-    if (!built.ok) {
-      form.showErrors(built.errors)
-      setFormError(null)
-      return
-    }
-    form.showErrors({})
-    setFormError(null)
-    submittingRef.current = true
-    setSubmitting(true)
-    try {
-      const saved = await onSubmit(built.body)
-      if (!transaction) {
-        form.setValues(clearedAfterCreate)
-        amountRef.current?.focus()
-      }
-      onSaved?.(saved)
-    } catch (error) {
-      if (!mountedRef.current) {
-        notifications.show({ color: 'red', message: apiErrorText(error, t) })
-        return
-      }
-      const amountOverrides = {
-        too_small: t.amountInput.notPositive,
-        too_large: t.moneyInput.tooLarge,
-      }
-      const all = fieldErrorTexts(error, t, { amount: amountOverrides, toAmount: amountOverrides })
-      const known = new Set<string>([...INLINE_FIELDS, ...ROW_FIELDS])
-      const hasOther = Object.keys(all).some((f) => !known.has(f))
-      form.showErrors(Object.fromEntries(Object.entries(all).filter(([f]) => known.has(f))))
-      setFormError(
-        hasOther || Object.keys(all).length === 0
-          ? { text: apiErrorText(error, t), retryable: error instanceof NetworkError }
-          : null,
-      )
-    } finally {
-      submittingRef.current = false
-      setSubmitting(false)
-    }
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' || event.defaultPrevented) return
-    const target = event.target
-    if (
-      target instanceof HTMLInputElement &&
-      (target.type === 'radio' || target.type === 'checkbox')
-    ) {
-      event.preventDefault()
-      containerRef.current?.querySelector('form')?.requestSubmit()
-    }
-  }
-
-  const amountValue = evaluateAmount(values.amount, sourceMinorUnits, t)
-  const toAmountValue = exchange
-    ? evaluateAmount(values.toAmount, minorUnitsOf(exchange.to.currency, currencies), t)
-    : null
-  const rate =
-    exchange && amountValue.ok && toAmountValue?.ok
-      ? formatExchangeRate(
-          amountValue.value,
-          exchange.from.currency,
-          toAmountValue.value,
-          exchange.to.currency,
-          {
-            fromMinorUnits: sourceMinorUnits,
-            toMinorUnits: minorUnitsOf(exchange.to.currency, currencies),
-          },
-        )
-      : null
-
   return (
     <div ref={containerRef} onKeyDown={handleKeyDown} className={classes.root}>
       <KindSwitch value={kind} onChange={changeKind} />
@@ -301,54 +170,18 @@ export function TransactionFormView({
           // Телефон: «Сохранить» закреплена внизу окна, содержимое прокручивается над ней.
           stickySubmit={mobile}
         >
-          <Stack gap="xs">
-            <div className={classes.context}>
-              {kind === 'transfer' ? (
-                <>
-                  <AccountPicker
-                    accounts={accounts}
-                    value={values.fromAccountId}
-                    onChange={(id) => changeTransfer('from', id)}
-                    label={t.transactions.from}
-                  />
-                  <IconArrowRight
-                    aria-hidden
-                    size={icons.size.md}
-                    stroke={icons.stroke}
-                    className={classes.separator}
-                  />
-                  <AccountPicker
-                    accounts={accounts}
-                    value={values.toAccountId}
-                    onChange={(id) => changeTransfer('to', id)}
-                    label={t.transactions.to}
-                  />
-                </>
-              ) : (
-                <AccountPicker
-                  accounts={accounts}
-                  value={kind === 'expense' ? values.expenseAccountId : values.incomeAccountId}
-                  onChange={(id) =>
-                    changeAccount(kind === 'expense' ? 'expenseAccountId' : 'incomeAccountId', id)
-                  }
-                  label={t.transactions.account}
-                />
-              )}
-              <DateQuickPicker
-                value={values.date}
-                today={today}
-                onChange={(date) => {
-                  form.setValue('date', date)
-                  clearErrors('date')
-                }}
-              />
-            </div>
-            {rowError && (
-              <Text size="sm" role="alert" className={classes.rowError}>
-                {rowError}
-              </Text>
-            )}
-          </Stack>
+          <AccountDateRow
+            accounts={accounts}
+            values={values}
+            today={today}
+            error={rowError}
+            onAccountChange={changeAccount}
+            onTransferChange={changeTransfer}
+            onDateChange={(date) => {
+              form.setValue('date', date)
+              clearErrors('date')
+            }}
+          />
 
           <AmountInput
             label={exchange ? t.transactions.fromAmount : t.transactions.amount}
@@ -363,22 +196,14 @@ export function TransactionFormView({
           />
 
           {exchange && (
-            <Stack gap="xs">
-              <AmountInput
-                label={t.transactions.toAmount}
-                value={values.toAmount}
-                onChange={(text) => form.setValue('toAmount', text)}
-                currency={exchange.to.currency}
-                minorUnits={minorUnitsOf(exchange.to.currency, currencies)}
-                error={form.errors.toAmount}
-                required
-              />
-              {rate && (
-                <Text size="sm" c="dimmed" className={classes.rate}>
-                  {t.transactions.rate(rate)}
-                </Text>
-              )}
-            </Stack>
+            <ExchangeAmount
+              exchange={exchange}
+              currencies={currencies}
+              amount={values.amount}
+              value={values.toAmount}
+              onChange={(text) => form.setValue('toAmount', text)}
+              error={form.errors.toAmount}
+            />
           )}
 
           {kind !== 'transfer' && (

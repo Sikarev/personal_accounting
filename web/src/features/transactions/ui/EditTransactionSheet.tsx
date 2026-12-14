@@ -3,7 +3,6 @@ import { lazy, Suspense } from 'react'
 import type { Transaction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { ResponsiveSheet } from '@/shared/ui'
-import { useQuickAdd } from '@/widgets/quick-add/model/quickAddContext'
 import type { EditSheetState } from '../hooks/useEditSheet'
 import { ChunkLoadBoundary } from './ChunkLoadBoundary'
 import { TransactionFormSkeleton } from './TransactionFormSkeleton'
@@ -24,6 +23,8 @@ type EditTransactionSheetProps = {
   onEdited: (saved: Transaction) => void
   /** «Удалить»: строка уходит — фокус ставит экран (окно его не возвращает). */
   onDelete: (transaction: Transaction) => void
+  /** «Дублировать»: вызывается, когда окно уже закрылось, — открыть быстрый ввод с образцом. */
+  onDuplicate: (transaction: Transaction) => void
 }
 
 /**
@@ -31,8 +32,8 @@ type EditTransactionSheetProps = {
  * с общей формой и действиями «Дублировать» и «Удалить». Общее для ленты (на mobile)
  * и последних операций на главной.
  *
- * «Дублировать» открывает быстрый ввод с образцом — после того как окно правки закрылось
- * и ушло из истории «Назад»: открытое раньше, оно встало бы поверх уходящей записи.
+ * «Дублировать» (`onDuplicate`) — после того как окно правки закрылось
+ * и ушло из истории «Назад»: быстрый ввод, открытый раньше, встал бы поверх уходящей записи.
  */
 export function EditTransactionSheet({
   sheet,
@@ -40,9 +41,9 @@ export function EditTransactionSheet({
   title,
   onEdited,
   onDelete,
+  onDuplicate,
 }: EditTransactionSheetProps) {
   const t = useT()
-  const quickAdd = useQuickAdd()
   return (
     <ResponsiveSheet
       opened={sheet.opened}
@@ -69,7 +70,7 @@ export function EditTransactionSheet({
                   sheet.closeForRemoval()
                   onDelete(target)
                 } else {
-                  sheet.closeThen(() => quickAdd.open(target))
+                  sheet.closeThen(() => onDuplicate(target))
                 }
               }}
             />

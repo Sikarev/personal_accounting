@@ -25,3 +25,6 @@ export type TransactionDaysProps = {
    */
   headingOrder?: 2 | 3
 }
+
+/** Состояние формы для того, кто её держит (лента — не переключать строку). */
+export type TransactionFormState = { submitting: boolean; dirty: boolean }

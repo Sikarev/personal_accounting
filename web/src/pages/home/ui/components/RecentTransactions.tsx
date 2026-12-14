@@ -1,28 +1,24 @@
-import { Button, Paper, Title } from '@mantine/core'
-import { IconChevronRight, IconListDetails, IconPlus } from '@tabler/icons-react'
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { Button, Title } from '@mantine/core'
+import { IconChevronRight } from '@tabler/icons-react'
+import { useId, useMemo } from 'react'
 import { Link } from 'react-router'
 
 import { useToday } from '@/entities/session/hooks/useTimezone'
 import { transactionTitle } from '@/entities/transaction/model/describeTransaction'
 import { groupByDay, mergeDays } from '@/entities/transaction/model/transactionFeed'
 import { TransactionListSkeleton } from '@/entities/transaction/ui'
-import { useEditSheet } from '@/features/transactions/hooks/useEditSheet'
-import { useTransactionActions } from '@/features/transactions/hooks/useTransactionActions'
-import { rowButtonSelector } from '@/features/transactions/model/focusTargets'
-import type { RowAction } from '@/features/transactions/model/types'
 import { EditTransactionSheet } from '@/features/transactions/ui/EditTransactionSheet'
 import { TransactionDays } from '@/features/transactions/ui/TransactionDays'
-import type { Account, Category, Transaction, TransactionList } from '@/shared/api'
+import type { Account, Category, TransactionList } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
-import { usePendingFocus } from '@/shared/lib/usePendingFocus'
 import { paths } from '@/shared/navigation/paths'
-import { EmptyState } from '@/shared/ui'
 import { icons } from '@/theme'
 import { useQuickAdd } from '@/widgets/quick-add/model/quickAddContext'
-import { focusHomeForm, HOME_PRIMARY_ACTION, RECENT_ALL_LINK } from '../../model/focusTargets'
+import { useRecentEditing } from '../../hooks/useRecentEditing'
+import { RECENT_ALL_LINK } from '../../model/focusTargets'
 import { BlockError } from './BlockError'
+import { RecentEmpty } from './RecentEmpty'
 import classes from './RecentTransactions.module.css'
 
 type Query<T> = {
@@ -70,8 +66,6 @@ export function RecentTransactions({
   const t = useT()
   const today = useToday()
   const quickAdd = useQuickAdd()
-  const actions = useTransactionActions()
-  const sheet = useEditSheet()
   const headingId = useId()
 
   const items = useMemo(() => query.data?.items ?? [], [query.data])
@@ -88,53 +82,7 @@ export function RecentTransactions({
     [categoriesQuery.data],
   )
 
-  // Удалённая строка исчезает вместе с кнопкой, на которой был фокус: фокус — на соседнюю
-  // строку, иначе на главное действие пустого блока или «Все операции». Ставится, когда
-  // строка уже ушла с экрана.
-  const itemsRef = useRef(items)
-  useEffect(() => {
-    itemsRef.current = items
-  })
-  const focusWhenReady = usePendingFocus()
-
-  // Обработчики строк постоянные (строки мемоизированы); свежие данные — из ref.
-  const latest = useRef({ actions, quickAdd, sheet })
-  useEffect(() => {
-    latest.current = { actions, quickAdd, sheet }
-  })
-
-  const remove = useCallback(
-    (transaction: Transaction) => {
-      const list = itemsRef.current
-      const index = list.findIndex((item) => item.id === transaction.id)
-      const neighbors = [list[index + 1], list[index - 1]].filter(Boolean)
-      focusWhenReady(
-        () => !itemsRef.current.some((item) => item.id === transaction.id),
-        [
-          ...neighbors.map((n) => rowButtonSelector(n.id)),
-          `[${HOME_PRIMARY_ACTION}]`,
-          `[${RECENT_ALL_LINK}]`,
-        ],
-      )
-      void latest.current.actions.remove(transaction)
-    },
-    [focusWhenReady],
-  )
-
-  const onAction = useCallback(
-    (action: RowAction, transaction: Transaction) => {
-      if (action === 'delete') return remove(transaction)
-      if (action === 'duplicate') {
-        // Пункт меню к закрытию окна быстрого ввода уже исчез — фокус вернётся на строку.
-        return latest.current.quickAdd.open(transaction, {
-          returnFocus: () =>
-            document.querySelector<HTMLElement>(rowButtonSelector(transaction.id))?.focus(),
-        })
-      }
-      latest.current.sheet.open(transaction.id)
-    },
-    [remove],
-  )
+  const { sheet, sheetTransaction, onAction, remove, edited } = useRecentEditing(items)
 
   // Запрос без данных уже падал — блок ошибки держится и во время повтора: TanStack Query
   // на время повтора сбрасывает `error` и снова считает запрос «ожидающим», и без этого
@@ -144,9 +92,6 @@ export function RecentTransactions({
   )
   const isPending = query.isPending || categoriesQuery.isPending
   const showSkeleton = useDelayedLoading(isPending && failed.length === 0)
-  const sheetTransaction = sheet.editingId
-    ? items.find((item) => item.id === sheet.editingId)
-    : undefined
 
   let content
   if (failed.length > 0) {
@@ -161,39 +106,7 @@ export function RecentTransactions({
   } else if (isPending) {
     content = showSkeleton ? <TransactionListSkeleton groups={2} rowsPerGroup={2} /> : null
   } else if (items.length === 0) {
-    content = (
-      <Paper withBorder radius="lg">
-        <EmptyState
-          icon={IconListDetails}
-          titleOrder={3}
-          title={t.home.emptyTitle}
-          description={withForm ? t.home.emptyDescriptionDesktop : t.home.emptyDescriptionMobile}
-          action={
-            !withForm ? (
-              <Button
-                variant="light"
-                size="md"
-                leftSection={<IconPlus size={icons.size.md} stroke={icons.stroke} />}
-                onClick={() => quickAdd.open()}
-                aria-haspopup="dialog"
-                {...{ [HOME_PRIMARY_ACTION]: true }}
-              >
-                {t.nav.addTransaction}
-              </Button>
-            ) : (
-              <Button
-                variant="light"
-                size="md"
-                onClick={focusHomeForm}
-                {...{ [HOME_PRIMARY_ACTION]: true }}
-              >
-                {t.home.focusForm}
-              </Button>
-            )
-          }
-        />
-      </Paper>
-    )
+    content = <RecentEmpty withForm={withForm} />
   } else {
     content = (
       <TransactionDays
@@ -238,8 +151,9 @@ export function RecentTransactions({
             ? transactionTitle(sheetTransaction, { accountNames, categories }, t)
             : ''
         }
-        onEdited={actions.edited}
+        onEdited={edited}
         onDelete={remove}
+        onDuplicate={(transaction) => quickAdd.open(transaction)}
       />
     </section>
   )

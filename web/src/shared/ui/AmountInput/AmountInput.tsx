@@ -3,11 +3,11 @@ import { useMergedRef } from '@mantine/hooks'
 import { IconCalculator } from '@tabler/icons-react'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 
-import { useT } from '../../i18n'
-import { AMOUNT_INPUT_MAX_LENGTH, evaluateAmount } from '../../lib/amountExpression'
-import { useMobileLayout } from '../../lib/useMobileLayout'
+import { useT } from '@/shared/i18n'
+import { AMOUNT_INPUT_MAX_LENGTH, evaluateAmount } from '@/shared/lib/amountExpression'
+import { useMobileLayout } from '@/shared/lib/useMobileLayout'
+import { icons } from '@/theme'
 import { Money } from '../Money/Money'
-import { icons } from '../../../theme'
 import classes from './AmountInput.module.css'
 
 export type AmountInputProps = {

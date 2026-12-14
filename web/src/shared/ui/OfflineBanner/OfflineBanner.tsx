@@ -1,8 +1,8 @@
 import { Paper, Text } from '@mantine/core'
 import { IconWifiOff } from '@tabler/icons-react'
 
-import { useT } from '../../i18n'
-import { icons } from '../../../theme'
+import { useT } from '@/shared/i18n'
+import { icons } from '@/theme'
 import classes from './OfflineBanner.module.css'
 
 /**

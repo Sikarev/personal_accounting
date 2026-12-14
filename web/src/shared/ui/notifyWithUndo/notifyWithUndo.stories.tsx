@@ -68,6 +68,7 @@ const meta = {
 } satisfies Meta<typeof UndoDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Нажмите «Удалить операцию», затем «Отменить» в тосте — счётчик вернётся. */

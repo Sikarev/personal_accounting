@@ -1,0 +1,16 @@
+.stat {
+  min-width: 0;
+}
+
+.statInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.statValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

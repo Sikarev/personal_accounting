@@ -49,6 +49,7 @@ const meta = {
 } satisfies Meta<typeof Demo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Обычное состояние: Москва. */

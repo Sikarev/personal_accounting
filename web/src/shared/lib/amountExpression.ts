@@ -1,4 +1,4 @@
-import { messages, type Messages } from '../i18n'
+import { messages, type Messages } from '@/shared/i18n'
 import { SPACES } from './moneyInput'
 
 /**

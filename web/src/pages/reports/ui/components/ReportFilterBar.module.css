@@ -1,0 +1,26 @@
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+/* Mobile: период и кнопка «Фильтры» в ряд, кнопка — по нижнему краю поля. При крупном
+   шрифте кнопка переносится под период. */
+.mobileBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-sm);
+}
+
+.mobilePeriod {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.sheetFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}

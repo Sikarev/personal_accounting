@@ -2,9 +2,9 @@ import { Group, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
 import { IconHomeDollar } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
-import { useT } from '../../i18n'
-import { useMobileLayout } from '../../lib/useMobileLayout'
-import { icons } from '../../../theme'
+import { useT } from '@/shared/i18n'
+import { useMobileLayout } from '@/shared/lib/useMobileLayout'
+import { icons } from '@/theme'
 import classes from './AuthLayout.module.css'
 
 export type AuthLayoutProps = {

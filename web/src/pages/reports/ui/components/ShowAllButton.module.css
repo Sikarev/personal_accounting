@@ -1,0 +1,4 @@
+.showAll {
+  align-self: flex-start;
+  min-height: var(--app-touch-target);
+}

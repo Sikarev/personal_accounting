@@ -1,5 +1,5 @@
-import type { Messages } from '../i18n'
-import { formatCount } from '../lib/plural'
+import type { Messages } from '@/shared/i18n'
+import { formatCount } from '@/shared/lib/plural'
 import { ApiError, NetworkError } from './http'
 
 /**

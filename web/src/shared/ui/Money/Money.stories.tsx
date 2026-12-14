@@ -20,6 +20,7 @@ const meta = {
 } satisfies Meta<typeof Money>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Копейки есть — показываем: `12 345,67 ₽`. */

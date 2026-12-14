@@ -1,0 +1,29 @@
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Заголовок блока и ссылка «Все операции» — в ряд, ссылка справа (и на mobile: на 375 px
+   заголовок при нехватке места переносится по словам, а не уводит ссылку на свою строку).
+   При крупном шрифте (порог — global.css) рядом не помещаются — ссылка переносится. */
+.blockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--mantine-spacing-sm);
+}
+
+.blockTitle {
+  min-width: 0;
+}
+
+.blockLink {
+  flex: none;
+}
+
+@container app (width < 20rem) {
+  .blockHeader {
+    flex-wrap: wrap;
+  }
+}

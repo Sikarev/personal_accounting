@@ -1,0 +1,61 @@
+.group {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.groupTitle {
+  margin: 0;
+}
+
+/* «Общие · 2 счёта ▾» — заголовок-кнопка во всю ширину карточки. */
+.disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  min-height: var(--app-touch-target);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  font: inherit;
+  color: var(--mantine-color-text);
+
+  /* Кольцо фокуса внутрь: снаружи его обрезала бы карточка (overflow: hidden). */
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--mantine-spacing-xs) / 2);
+  }
+
+  &:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
+}
+
+.disclosureText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+.chevron {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+
+  &[data-expanded] {
+    transform: rotate(180deg);
+  }
+}
+
+.accountList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Узкая карточка — телефон с крупным системным шрифтом (ux.md, раздел 6: до 200 %).
+   В em: при 200 % порог растёт вместе со шрифтом. Метка скрывается (она декоративна,
+   тип есть текстом), остаток уходит под название. */
+@container home-accounts (max-width: 20em) {
+  .disclosure {
+    padding-inline: var(--mantine-spacing-sm);
+  }
+}

@@ -1,8 +1,8 @@
 import { Text } from '@mantine/core'
 import { useId, useState, type ReactNode } from 'react'
 
-import { useT } from '../../i18n'
-import { useOnline } from '../../lib/network'
+import { useT } from '@/shared/i18n'
+import { useOnline } from '@/shared/lib/network'
 
 export type OfflineSubmit = {
   online: boolean

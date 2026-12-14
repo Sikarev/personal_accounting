@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { ApiError } from '../api'
+import { ApiError } from '@/shared/api'
 
 /**
  * Одноразовые токены из ссылок писем и приглашений (`/verify-email`, `/reset-password`,

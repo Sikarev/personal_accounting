@@ -1,4 +1,4 @@
-import { LOCALE, messages } from '../i18n'
+import { LOCALE, messages } from '@/shared/i18n'
 
 /**
  * Календарная дата: строка `YYYY-MM-DD` (так даты операций приходят из API — без времени)

@@ -2,7 +2,7 @@ import { Button, Paper } from '@mantine/core'
 import { IconListDetails, IconPlus, IconSearch, IconWifiOff } from '@tabler/icons-react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
-import { icons } from '../../../theme'
+import { icons } from '@/theme'
 import { EmptyState } from './EmptyState'
 
 const meta = {
@@ -27,6 +27,7 @@ const meta = {
 } satisfies Meta<typeof EmptyState>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Пустой экран с главным действием — основной вариант. */

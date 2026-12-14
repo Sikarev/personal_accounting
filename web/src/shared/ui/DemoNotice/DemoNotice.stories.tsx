@@ -9,6 +9,7 @@ const meta = {
 } satisfies Meta<typeof DemoNotice>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Плашка над формой входа и регистрации на демо-стенде. */

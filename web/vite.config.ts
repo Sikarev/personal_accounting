@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url'
+
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -96,6 +98,12 @@ function themeColorMeta(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), pwa, themeColorMeta()],
+  resolve: {
+    // `@/shared/ui` вместо `../../../shared/ui`; для типов — `paths` в tsconfig.app.json.
+    // Его же берут Vitest и Storybook. Файлы, которые импортируют этот конфиг и e2e
+    // (`pwaColors.ts`, `ru.ts`), выполняются в Node без Vite — в них алиаса быть не должно.
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   build: {
     // Бюджет проекта — 250 КБ gzip на первую загрузку (ux.md §8), его проверяем отдельно.
     // Ленивый чанк «Отчётов» с графиками (recharts) больше 500 КБ до сжатия осознанно:

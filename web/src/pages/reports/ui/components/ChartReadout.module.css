@@ -1,0 +1,46 @@
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: var(--mantine-spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mantine-spacing-xs);
+}
+
+/* Обозначение серии — той же формы, что на графике: столбец — квадрат цвета, линия
+   разницы — пунктир, линия баланса — сплошная. Так серии различимы и без различения цвета. */
+.legendMarker {
+  flex: none;
+  align-self: center;
+
+  &[data-marker='bar'] {
+    width: var(--mantine-spacing-sm);
+    height: var(--mantine-spacing-md);
+    border-radius: var(--mantine-radius-xs);
+    background-color: var(--marker-color);
+  }
+
+  &[data-marker='line'],
+  &[data-marker='dashed'] {
+    width: var(--mantine-spacing-md);
+    border-top: 2px solid var(--marker-color);
+  }
+
+  &[data-marker='dashed'] {
+    border-top-style: dashed;
+  }
+}

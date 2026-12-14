@@ -1,0 +1,12 @@
+.menuButton {
+  flex: none;
+  width: var(--app-touch-target);
+  height: var(--app-touch-target);
+  min-width: var(--app-touch-target);
+  min-height: var(--app-touch-target);
+}
+
+/* Удаление — цвет «проблемы» из темы (контраст AA в обеих темах), а не red Mantine. */
+.danger {
+  color: var(--app-color-negative);
+}

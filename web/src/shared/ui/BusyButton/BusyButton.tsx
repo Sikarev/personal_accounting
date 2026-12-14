@@ -1,8 +1,8 @@
 import { notifications } from '@mantine/notifications'
 import { useRef, useState } from 'react'
 
-import { useT } from '../../i18n'
-import { useOnline } from '../../lib/network'
+import { useT } from '@/shared/i18n'
+import { useOnline } from '@/shared/lib/network'
 import { PendingButton, type PendingButtonProps } from '../PendingButton/PendingButton'
 
 export type BusyButtonProps = Omit<PendingButtonProps, 'pending' | 'onClick' | 'type'> & {

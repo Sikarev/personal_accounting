@@ -1,0 +1,10 @@
+/* Ссылка «Забыли пароль?» — с зоной касания 44 px по высоте. */
+.forgot {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--app-touch-target);
+}
+
+.consentLabel {
+  overflow-wrap: anywhere;
+}

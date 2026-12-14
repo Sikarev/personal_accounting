@@ -2,11 +2,11 @@ import { Alert, Button, Stack, type MantineColor } from '@mantine/core'
 import { IconAlertCircle } from '@tabler/icons-react'
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 
-import { useT } from '../../i18n'
+import { useT } from '@/shared/i18n'
+import { icons } from '@/theme'
 import { PendingButton } from '../PendingButton/PendingButton'
-import { icons } from '../../../theme'
-import classes from './SubmitForm.module.css'
 import { useOfflineSubmit } from './useOfflineSubmit'
+import classes from './SubmitForm.module.css'
 
 /**
  * Каркас формы с отправкой (вход, регистрация, восстановление пароля, формы счёта):

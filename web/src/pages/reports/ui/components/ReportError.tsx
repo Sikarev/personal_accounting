@@ -1,0 +1,31 @@
+import { IconAlertCircle } from '@tabler/icons-react'
+
+import { apiErrorText } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { EmptyState, PendingButton } from '@/shared/ui'
+import type { FailingQuery } from '../../model/failedQueries'
+import common from '../reports.module.css'
+
+/** Отчёт не загрузился: что случилось и «Повторить». */
+export function ReportError({ failed }: { failed: readonly FailingQuery[] }) {
+  const t = useT()
+  return (
+    <div className={common.card}>
+      <EmptyState
+        icon={IconAlertCircle}
+        title={t.reports.loadError}
+        description={apiErrorText(failed[0]?.error ?? null, t)}
+        action={
+          <PendingButton
+            variant="default"
+            size="md"
+            pending={failed.some((q) => q.isFetching)}
+            onClick={() => failed.forEach((q) => void q.refetch())}
+          >
+            {t.errors.retry}
+          </PendingButton>
+        }
+      />
+    </div>
+  )
+}

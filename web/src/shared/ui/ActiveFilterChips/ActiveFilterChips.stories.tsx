@@ -38,6 +38,7 @@ const meta = {
 } satisfies Meta<typeof ChipsDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Несколько фильтров, длинное название — с многоточием. */

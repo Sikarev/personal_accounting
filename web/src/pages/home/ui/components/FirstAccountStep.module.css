@@ -1,0 +1,4 @@
+/* Форма в одну колонку: на широком экране не растягиваем поля на всю ширину контента. */
+.step {
+  max-width: calc(var(--app-auth-form-width) + 2 * var(--mantine-spacing-lg));
+}

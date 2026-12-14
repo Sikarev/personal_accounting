@@ -1,4 +1,4 @@
-import { LOCALE } from '../i18n'
+import { LOCALE } from '@/shared/i18n'
 
 /** Настоящий знак минуса (U+2212): дефис в суммах выглядит коротким и «прыгает» в колонках. */
 export const MINUS = '−'

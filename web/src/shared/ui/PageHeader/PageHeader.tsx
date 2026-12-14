@@ -3,7 +3,7 @@ import { IconArrowLeft } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { icons } from '../../../theme'
+import { icons } from '@/theme'
 import classes from './PageHeader.module.css'
 
 export type PageHeaderProps = {

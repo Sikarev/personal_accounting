@@ -1,0 +1,47 @@
+/* Как переключатель «Вход / Регистрация»: ссылки с aria-current. Поровну в строке, но не уже
+   подписи: не помещаются (крупный шрифт) — вкладка переносится целиком, слово не рвётся.
+   Шрифт sm — чтобы три вкладки помещались в строку на 375 px. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--mantine-color-default-border);
+  background-color: var(--app-color-surface);
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-touch-target);
+  padding-inline: var(--mantine-spacing-sm);
+  border: 1px solid transparent;
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  text-align: center;
+  color: var(--mantine-color-dimmed);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Активная вкладка — как активный пункт бокового меню, с рамкой акцентного цвета
+     (≥ 3:1 к подложке в обеих темах, WCAG 1.4.11). */
+  &[data-active] {
+    font-weight: 600;
+    color: var(--app-color-accent-text);
+    background-color: var(--mantine-primary-color-light);
+    border-color: var(--app-color-accent-text);
+  }
+}

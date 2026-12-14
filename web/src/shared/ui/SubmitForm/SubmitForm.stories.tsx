@@ -55,6 +55,7 @@ const meta = {
 } satisfies Meta<typeof SubmitForm>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Обычное состояние: поля и кнопка отправки во всю ширину. */

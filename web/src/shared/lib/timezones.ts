@@ -1,6 +1,6 @@
 import type { ComboboxItem, ComboboxItemGroup, OptionsFilter } from '@mantine/core'
 
-import type { Messages } from '../i18n'
+import type { Messages } from '@/shared/i18n'
 import { matchesSearch } from './search'
 
 // Часовые пояса для выбора в профиле: понятные подписи «Москва (UTC+3)» без зависимостей.

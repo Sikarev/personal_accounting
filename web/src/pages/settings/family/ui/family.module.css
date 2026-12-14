@@ -1,0 +1,30 @@
+/* «Настройки → Семья»: списки участников и приглашений. */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.memberText {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Длинные имена и адреса при шрифте 200 % переносятся, а не раздвигают карточку. */
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.fullWidth {
+  align-self: stretch;
+}
+
+/* Последствия исключения и выхода — список с отступом по токену. */
+.consequences {
+  padding-inline-start: var(--mantine-spacing-md);
+}
+
+.skeletonRow {
+  height: var(--app-touch-target);
+}

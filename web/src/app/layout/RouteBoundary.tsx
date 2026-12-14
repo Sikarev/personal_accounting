@@ -1,12 +1,8 @@
-import { Button, Paper, Skeleton, Stack, VisuallyHidden } from '@mantine/core'
-import { IconRefresh } from '@tabler/icons-react'
-import { Component, Suspense, type ReactNode } from 'react'
+import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
-import { useT } from '../../shared/i18n'
-import { useDelayedLoading } from '../../shared/lib/useDelayedLoading'
-import { EmptyState } from '../../shared/ui'
-import classes from './RouteBoundary.module.css'
+import { LoadErrorBoundary } from './components/LoadErrorBoundary'
+import { PageLoading } from './components/PageLoading'
 
 /**
  * Обёртка экранов внутри оболочки (App.tsx) для ленивых маршрутов (`React.lazy`):
@@ -24,53 +20,5 @@ export function RouteBoundary() {
         <Outlet />
       </Suspense>
     </LoadErrorBoundary>
-  )
-}
-
-/** Перехват ошибки рендера возможен только классовым компонентом (так устроен React). */
-class LoadErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    return this.state.failed ? <LoadError /> : this.props.children
-  }
-}
-
-function LoadError() {
-  const t = useT()
-  return (
-    <Paper withBorder radius="lg" mt="lg">
-      <EmptyState
-        icon={IconRefresh}
-        titleOrder={1}
-        title={t.lazyRoute.errorTitle}
-        description={t.lazyRoute.errorDescription}
-        action={
-          <Button variant="light" onClick={() => window.location.reload()}>
-            {t.lazyRoute.reload}
-          </Button>
-        }
-      />
-    </Paper>
-  )
-}
-
-/** Скелетон страницы: заголовок и несколько строк — общий для любого экрана. */
-function PageLoading() {
-  const t = useT()
-  const show = useDelayedLoading(true)
-  if (!show) return null
-  return (
-    <div role="status" aria-live="polite">
-      <VisuallyHidden>{t.common.loading}</VisuallyHidden>
-      <Stack gap="md" aria-hidden>
-        <Skeleton className={classes.title} radius="sm" />
-        <Skeleton className={classes.block} radius="lg" />
-      </Stack>
-    </div>
   )
 }

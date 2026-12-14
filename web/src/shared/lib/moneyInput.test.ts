@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ru as t } from '../i18n/ru'
+import { ru as t } from '@/shared/i18n/ru'
 import { formatMoneyInput, MAX_MONEY_AMOUNT, parseMoneyInput } from './moneyInput'
 
 const value = (text: string, minorUnits = 2) => {

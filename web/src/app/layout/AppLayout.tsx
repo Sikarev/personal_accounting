@@ -1,14 +1,14 @@
 import { AppShell } from '@mantine/core'
 import { Outlet } from 'react-router'
 
-import { QuickAddProvider } from '../../features/quick-add/QuickAddProvider'
-import { EmailVerificationBanner } from '../../features/auth/EmailVerificationBanner'
-import { OnboardingProvider } from '../../features/onboarding/OnboardingProvider'
-import { useMobileLayout } from '../../shared/lib/useMobileLayout'
-import { layout } from '../../theme'
+import { EmailVerificationBanner } from '@/features/auth/ui/EmailVerificationBanner'
+import { OnboardingProvider } from '@/features/onboarding/ui/OnboardingProvider'
+import { useMobileLayout } from '@/shared/lib/useMobileLayout'
+import { layout } from '@/theme'
+import { QuickAddProvider } from '@/widgets/quick-add/ui/QuickAddProvider'
+import { BottomNav } from './components/BottomNav'
+import { Sidebar } from './components/Sidebar'
 import classes from './AppLayout.module.css'
-import { BottomNav } from './BottomNav'
-import { Sidebar } from './Sidebar'
 
 /**
  * Оболочка приложения (requirements, раздел 6):

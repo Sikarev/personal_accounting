@@ -43,6 +43,7 @@ const meta = {
 } satisfies Meta<typeof DateDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 export const Today: Story = {}

@@ -2,9 +2,9 @@ import { Button, Group, Kbd, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import type { FocusEvent, ReactNode } from 'react'
 
-import { messages } from '../../i18n'
-import { matchesMobileLayout } from '../../lib/useMobileLayout'
-import { createUndoStack, undoShortcutLabel } from '../../lib/undoShortcut'
+import { messages } from '@/shared/i18n'
+import { createUndoStack, undoShortcutLabel } from '@/shared/lib/undoShortcut'
+import { matchesMobileLayout } from '@/shared/lib/useMobileLayout'
 import classes from './notifyWithUndo.module.css'
 
 /** Сколько живёт тост с отменой: достаточно, чтобы заметить ошибку и нажать «Отменить». */

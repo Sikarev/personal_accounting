@@ -1,0 +1,20 @@
+/* Быстрые варианты нового счёта (онбординг): чипы переносятся, зона касания ≥ 44 px. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+}
+
+.chipRoot {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chipLabel {
+  height: auto;
+  min-height: var(--app-touch-target);
+  max-width: 100%;
+  white-space: normal;
+  display: inline-flex;
+  align-items: center;
+}

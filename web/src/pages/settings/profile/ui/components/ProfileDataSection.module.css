@@ -1,0 +1,7 @@
+/* Подсказка «браузер в другом поясе» и кнопка под ней. */
+.hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+}

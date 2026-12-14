@@ -1,0 +1,33 @@
+/* Строки доходят до скруглённых краёв карточки — обрезаем по радиусу. Карточка —
+   контейнер: строки перестраиваются по её ширине (крупный шрифт на телефоне). */
+.accountsCard {
+  overflow: hidden;
+  container: home-accounts / inline-size;
+}
+
+.balance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-md);
+}
+
+.noAccounts {
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-md);
+}
+
+.cardFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* Узкая карточка — телефон с крупным системным шрифтом (ux.md, раздел 6: до 200 %).
+   В em: при 200 % порог растёт вместе со шрифтом. Метка скрывается (она декоративна,
+   тип есть текстом), остаток уходит под название. */
+@container home-accounts (max-width: 20em) {
+  .balance {
+    padding-inline: var(--mantine-spacing-sm);
+  }
+}

@@ -1,0 +1,90 @@
+/* Строка счёта: метка · название и тип · остаток. Вся строка — кнопка «открыть». */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+  min-height: calc(var(--app-touch-target) + var(--mantine-spacing-md));
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  color: var(--mantine-color-text);
+
+  /* Кольцо фокуса внутрь: снаружи его обрезала бы карточка (overflow: hidden). */
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--mantine-spacing-xs) / 2);
+  }
+}
+
+.mark {
+  flex: none;
+  display: inline-flex;
+}
+
+/* Название с типом и остаток: в ряд, остаток справа. Огромный остаток не сжимает
+   название в пару букв: под название остаётся не меньше 5em, а остаток переносится
+   на следующую строку (по-прежнему справа). */
+.rowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+}
+
+.rowText {
+  flex: 1 1 5em;
+  min-width: 0;
+}
+
+/* Название и тип счёта. display — классом, а не пропом Text: проп стал бы стилем на
+   элементе, и узкая карточка не смогла бы сменить его на -webkit-box. */
+.line {
+  display: block;
+}
+
+.amount {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* Узкая карточка — телефон с крупным системным шрифтом (ux.md, раздел 6: до 200 %).
+   В em: при 200 % порог растёт вместе со шрифтом. Метка скрывается (она декоративна,
+   тип есть текстом), остаток уходит под название и может переноситься. */
+@container account-list (max-width: 20em) {
+  .mark {
+    display: none;
+  }
+
+  /* Остаток уже под названием — названию вся ширина: до двух строк по словам, а не
+     «Накопления на от…». Длиннее — многоточие. */
+  .rowText .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .row {
+    padding-inline: var(--mantine-spacing-sm);
+  }
+
+  .rowMain {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .rowText {
+    flex: none;
+  }
+
+  /* Остаток с эквивалентом — под названием, по левому краю (как и название). */
+  .rowMain .amount {
+    margin-inline-start: 0;
+    text-align: start;
+    /* Запас: Money wrap переносит по разрядам, этого хватает почти всегда. */
+    overflow-wrap: anywhere;
+  }
+}

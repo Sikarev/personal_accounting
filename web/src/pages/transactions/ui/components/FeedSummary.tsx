@@ -8,7 +8,8 @@ import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
 import { Money, PendingButton } from '@/shared/ui'
 import { Stat } from './Stat'
-import classes from '../TransactionsPage.module.css'
+import common from '../transactions.module.css'
+import classes from './FeedSummary.module.css'
 
 type SummaryQuery = {
   data: TransactionSummary | undefined
@@ -44,14 +45,14 @@ export function FeedSummary({ query, filtered }: { query: SummaryQuery; filtered
     ) : null
   } else if (query.isError && !query.data) {
     content = (
-      <div className={classes.inlineError}>
+      <div className={common.inlineError}>
         <Text size="sm">
           {t.feed.summary.loadError} {apiErrorText(query.error, t)}
         </Text>
         <PendingButton
           variant="default"
           size="sm"
-          className={classes.touchButton}
+          className={common.touchButton}
           pending={query.isFetching}
           onClick={() => void query.refetch()}
         >

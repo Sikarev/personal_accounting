@@ -1,0 +1,43 @@
+.skeletonHeadline {
+  width: min(100%, 22rem);
+  height: var(--mantine-font-size-xl);
+}
+
+.skeletonComparison {
+  width: min(70%, 16rem);
+  height: var(--mantine-font-size-md);
+}
+
+.skeletonDonut {
+  width: var(--app-chart-size);
+  height: var(--app-chart-size);
+  max-width: 100%;
+}
+
+.skeletonRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  min-height: var(--app-touch-target);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.skeletonName {
+  height: var(--mantine-font-size-md);
+}
+
+.skeletonAmount {
+  width: 5rem;
+  height: var(--mantine-font-size-md);
+}
+
+.skeletonTrend {
+  width: 100%;
+  height: var(--app-trend-chart-height);
+}

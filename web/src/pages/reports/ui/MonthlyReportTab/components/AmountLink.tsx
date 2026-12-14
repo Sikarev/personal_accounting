@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { Money } from '@/shared/ui'
 import type { ReportKind } from '../../../model/reportFilters'
 import { CellLabel } from './CellLabel'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
+import classes from '../../components/TrendTable.module.css'
 
 export function AmountLink({
   kind,
@@ -36,7 +37,7 @@ export function AmountLink({
             currency={currency}
             roundToMajor
             wrap
-            className={classes.inlineAmount}
+            className={common.inlineAmount}
           />
           <VisuallyHidden>{context}</VisuallyHidden>
         </Link>

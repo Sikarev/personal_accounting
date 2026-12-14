@@ -11,7 +11,7 @@ import { EmailSection } from './components/EmailSection'
 import { PasswordSection } from './components/PasswordSection'
 import { ProfileDataSection } from './components/ProfileDataSection'
 import { ThemeSection } from './components/ThemeSection'
-import classes from '../../ui/profile.module.css'
+import common from '../../ui/settings.module.css'
 
 /**
  * «Настройки → Профиль»: личные данные (имя, часовой пояс), тема, e-mail, пароль
@@ -36,7 +36,7 @@ export function ProfilePage() {
         title={t.profile.title}
         back={mobile ? { to: paths.settings, label: t.settings.back } : undefined}
       />
-      <Stack gap="lg" className={classes.column}>
+      <Stack gap="lg" className={common.column}>
         {/* key: после смены пользователя (выход и вход другим) формы не держат чужие значения. */}
         <ProfileDataSection key={user.id} user={user} />
         <ThemeSection />

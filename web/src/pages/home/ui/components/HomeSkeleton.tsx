@@ -4,7 +4,7 @@ import { TransactionListSkeleton } from '@/entities/transaction/ui'
 import { useT } from '@/shared/i18n'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
 import { PageHeader } from '@/shared/ui'
-import classes from '../HomePage.module.css'
+import classes from './HomeSkeleton.module.css'
 
 /**
  * Скелетон главной в форме контента: заголовок, баланс со счетами, последние операции.

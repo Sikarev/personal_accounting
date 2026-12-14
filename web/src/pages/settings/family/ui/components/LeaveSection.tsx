@@ -6,7 +6,7 @@ import { useT } from '@/shared/i18n'
 import { ResponsiveSheet } from '@/shared/ui'
 import { ProfileSection } from '../../../ui/components/SettingsSection'
 import { LeaveContent } from './LeaveContent'
-import profileClasses from '../../../ui/profile.module.css'
+import common from '../../../ui/settings.module.css'
 
 /**
  * Выход из семьи (решение Q2). Блок показывается, только если в семье есть кто-то ещё:
@@ -40,7 +40,7 @@ export function LeaveSection({
           <Button
             variant="default"
             size="md"
-            className={profileClasses.danger}
+            className={common.danger}
             onClick={() => setOpened(true)}
           >
             {t.family.leave.open}

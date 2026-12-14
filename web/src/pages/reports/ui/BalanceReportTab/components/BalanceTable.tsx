@@ -6,7 +6,8 @@ import { formatPeriod } from '@/shared/lib/date'
 import { Money } from '@/shared/ui'
 import { tableRows } from '../../../model/trendReport'
 import { ShowAllButton } from '../../components/ShowAllButton'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
+import classes from '../../components/TrendTable.module.css'
 
 /**
  * Таблица баланса — текстовый эквивалент линии: дата точки и остаток на конец этого дня.
@@ -32,7 +33,7 @@ export function BalanceTable({
   return (
     <div className={classes.tableBlock}>
       <table className={classes.trendTable} role="table" id={id} data-columns="2">
-        <caption className={classes.visuallyHidden}>{caption}</caption>
+        <caption className={common.visuallyHidden}>{caption}</caption>
         <thead className={classes.trendHead} role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">
@@ -56,7 +57,7 @@ export function BalanceTable({
                   roundToMajor
                   variant="balance"
                   wrap
-                  className={classes.inlineAmount}
+                  className={common.inlineAmount}
                 />
               </td>
             </tr>

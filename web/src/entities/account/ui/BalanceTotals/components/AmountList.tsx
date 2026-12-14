@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 
 import { Money } from '@/shared/ui/Money/Money'
 import type { CurrencyAmount } from '../../../model/accounts'
-import classes from '../BalanceTotals.module.css'
+import classes from './AmountList.module.css'
 
 /**
  * «500 $», «500 $ и 1 200 €», «500 $, 1 200 € и 30 ¥». Каждая сумма — inline-block:

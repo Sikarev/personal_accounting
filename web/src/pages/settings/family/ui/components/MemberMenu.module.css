@@ -1,0 +1,13 @@
+/* Кнопка меню строки — зона касания 44 px. */
+.menuButton {
+  flex: none;
+  width: var(--app-touch-target);
+  height: var(--app-touch-target);
+  min-width: var(--app-touch-target);
+  min-height: var(--app-touch-target);
+}
+
+/* Пункт «Исключить из семьи…»: цвет «проблемы» из темы (у color="red" в меню контраст ниже AA). */
+.danger {
+  color: var(--app-color-negative);
+}

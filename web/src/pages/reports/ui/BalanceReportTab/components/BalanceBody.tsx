@@ -12,7 +12,7 @@ import { MissingRatesNotice } from '../../components/MissingRatesNotice'
 import { ReportFrame } from '../../components/ReportFrame'
 import { BalanceChart } from './BalanceChart'
 import { BalanceTable } from './BalanceTable'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
 
 export function BalanceBody({
   report,
@@ -44,10 +44,10 @@ export function BalanceBody({
   return (
     <ReportFrame stale={stale}>
       <MissingRatesNotice codes={report.missingRates} text={b.missingRates(report.missingRates)} />
-      <section aria-labelledby={headingId} className={classes.report}>
-        <div className={classes.headline}>
+      <section aria-labelledby={headingId} className={common.report}>
+        <div className={common.headline}>
           {/* Главная мысль экрана — крупно (ux.md, раздел 1). */}
-          <Title order={2} size="xl" id={headingId} className={classes.headlineText}>
+          <Title order={2} size="xl" id={headingId} className={common.headlineText}>
             {b.headline(formatPeriod(last.date, last.date, today))}{' '}
             <Money
               amount={last.balance}
@@ -55,7 +55,7 @@ export function BalanceBody({
               roundToMajor
               variant="balance"
               wrap
-              className={classes.inlineAmount}
+              className={common.inlineAmount}
             />
           </Title>
           {change ? (
@@ -70,7 +70,7 @@ export function BalanceBody({
                     currency={report.currency}
                     roundToMajor
                     wrap
-                    className={classes.inlineAmount}
+                    className={common.inlineAmount}
                   />
                 </>
               )}

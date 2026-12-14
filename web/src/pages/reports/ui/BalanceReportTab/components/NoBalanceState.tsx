@@ -5,13 +5,13 @@ import { Link } from 'react-router'
 import { useT } from '@/shared/i18n'
 import { paths } from '@/shared/navigation/paths'
 import { EmptyState } from '@/shared/ui'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
 
 export function NoBalanceState({ reason }: { reason: 'noAccounts' | 'noneInTotal' }) {
   const t = useT()
   const texts = t.reports.balance[reason]
   return (
-    <div className={classes.card}>
+    <div className={common.card}>
       <EmptyState
         icon={IconWallet}
         title={texts.title}

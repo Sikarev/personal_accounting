@@ -11,7 +11,7 @@ import { icons } from '@/theme'
 import { ProfileSection } from '../../../ui/components/SettingsSection'
 import { DeleteAccountForm } from './DeleteAccountForm'
 import { FamilyLink } from './FamilyLink'
-import classes from '../../../ui/profile.module.css'
+import common from '../../../ui/settings.module.css'
 
 /**
  * Удаление аккаунта — внизу экрана, спокойно: что произойдёт, предложение сначала скачать
@@ -64,7 +64,7 @@ export function DeleteAccountSection({ family }: { family: MeFamily }) {
           <Button
             variant="default"
             size="md"
-            className={classes.danger}
+            className={common.danger}
             onClick={() => setOpened(true)}
           >
             {t.profile.delete.open}

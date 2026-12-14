@@ -1,0 +1,12 @@
+/* Строка участника: текст (имя, роль, e-mail) и меню справа — не переносится. */
+.memberRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-sm);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}

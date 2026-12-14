@@ -7,7 +7,7 @@ import { useT } from '@/shared/i18n'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
 import { icons } from '@/theme'
 import { useQuickAdd } from '@/widgets/quick-add/model/quickAddContext'
-import classes from './Onboarding.module.css'
+import classes from './QuickAddIntro.module.css'
 
 /**
  * Онбординг, шаг 2: первый счёт создан — показываем, где вносить операции. Пока карточка

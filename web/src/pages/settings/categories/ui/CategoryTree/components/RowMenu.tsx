@@ -15,7 +15,7 @@ import type { Messages } from '@/shared/i18n'
 import { icons } from '@/theme'
 import type { RowMoves } from '../../../model/rowMoves'
 import type { CategoryTreeProps } from '../CategoryTree'
-import classes from '../CategoryTree.module.css'
+import classes from './RowMenu.module.css'
 
 export function RowMenu({
   category,

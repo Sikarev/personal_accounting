@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { apiErrorText } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import classes from '../HomePage.module.css'
+import classes from './BlockError.module.css'
 
 /**
  * Ошибка загрузки одного блока главной: что случилось и «Повторить» — в самом блоке,

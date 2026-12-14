@@ -1,0 +1,13 @@
+/* Кнопки — зона касания не ниже 44 px (ux.md, раздел 6). Кнопкам size="md" это
+   уже даёт тема (theme.ts), класс нужен остальным: sm, ActionIcon, ссылки-кнопки. */
+.touchButton {
+  min-height: var(--app-touch-target);
+}
+
+.inlineError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+}

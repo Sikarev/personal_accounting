@@ -9,7 +9,7 @@ import { useT } from '@/shared/i18n'
 import { BusyButton } from '@/shared/ui'
 import { icons } from '@/theme'
 import { familyErrorText, isNotFound, refreshRoleIfNotOwner } from '../../model/familyErrors'
-import classes from '../family.module.css'
+import common from '../family.module.css'
 
 export function RemoveMemberContent({
   member,
@@ -47,8 +47,8 @@ export function RemoveMemberContent({
 
   return (
     <Stack gap="md">
-      <Text className={classes.wrap}>{t.family.remove.lead(member.name)}</Text>
-      <List spacing="xs" className={classes.consequences}>
+      <Text className={common.wrap}>{t.family.remove.lead(member.name)}</Text>
+      <List spacing="xs" className={common.consequences}>
         <List.Item>{t.family.remove.personal}</List.Item>
         <List.Item>{t.family.remove.transfers}</List.Item>
         <List.Item>{t.family.remove.operations}</List.Item>

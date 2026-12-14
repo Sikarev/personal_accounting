@@ -6,7 +6,7 @@ import type { FamilyMember } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
 import type { MemberAction } from '../../model/memberAction'
-import classes from '../family.module.css'
+import classes from './MemberMenu.module.css'
 
 export function MemberMenu({
   member,

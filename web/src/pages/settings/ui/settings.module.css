@@ -4,31 +4,10 @@
   max-width: var(--app-reading-width);
 }
 
-/* Длинные адреса и слова при шрифте 200 % переносятся, а не раздвигают карточку. */
-.title,
-.wrap {
-  overflow-wrap: anywhere;
-}
-
-/* Подсказка «браузер в другом поясе» и кнопка под ней. */
-.hint {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--mantine-spacing-xs);
-}
-
 /* Кнопка, открывающая окно удаления: спокойная (как обычная), красные только текст
    и рамка — смысл «опасно» без кричащего блока. Красная заливка — только у кнопки
    «Удалить аккаунт навсегда» в окне. */
 .danger {
   color: var(--app-color-negative);
   border-color: var(--app-color-negative);
-}
-
-/* Текстовая ссылка-действие («Открыть «Семью»») с зоной касания 44 px по высоте. */
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--app-touch-target);
 }

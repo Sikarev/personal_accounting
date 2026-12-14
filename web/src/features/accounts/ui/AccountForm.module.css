@@ -1,17 +1,3 @@
-/* Валюта и видимость существующего счёта — только для чтения. */
-.facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  align-items: baseline;
-  margin: 0;
-
-  & dd {
-    margin: 0;
-    min-width: 0;
-  }
-}
-
 /* Быстрые варианты нового счёта (онбординг): чипы переносятся, зона касания ≥ 44 px. */
 .chips {
   display: flex;

@@ -11,7 +11,7 @@ import { PERIOD_PRESETS } from '@/shared/lib/period'
 import { PeriodField } from '@/shared/ui'
 import { categoryFilterOptions } from '../../model/filterOptions'
 import type { SetFilters } from '../../model/types'
-import classes from '../TransactionsPage.module.css'
+import classes from './FilterFields.module.css'
 
 export type FieldsProps = {
   filters: FeedFilters

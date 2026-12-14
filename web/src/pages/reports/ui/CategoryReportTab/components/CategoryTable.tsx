@@ -9,7 +9,8 @@ import { OTHER_COLOR, rowColor, type CategoryRow } from '../../../model/category
 import { feedLink, type ReportFilters } from '../../../model/reportFilters'
 import { AmountCell } from './AmountCell'
 import { LeafRow } from './LeafRow'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
+import classes from './CategoryTable.module.css'
 
 /**
  * Таблица отчёта по категориям — полный текстовый эквивалент кольца: все категории (без
@@ -57,8 +58,8 @@ export function CategoryTable({
 
   return (
     <table className={classes.table} role="table">
-      <caption className={classes.visuallyHidden}>{caption}</caption>
-      <thead className={classes.visuallyHidden} role="rowgroup">
+      <caption className={common.visuallyHidden}>{caption}</caption>
+      <thead className={common.visuallyHidden} role="rowgroup">
         <tr role="row">
           <th scope="col" role="columnheader">
             {t.reports.table.category}

@@ -4,7 +4,7 @@ import { apiErrorText } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { EmptyState, PendingButton } from '@/shared/ui'
 import type { FailingQuery } from '../../model/failedQueries'
-import classes from '../ReportsPage.module.css'
+import common from '../reports.module.css'
 
 // Общие блоки вкладок отчётов: состояния «ошибка», «нет операций» и «слишком длинный
 // период», предупреждение о валютах без курса, рамка устаревшего отчёта.
@@ -13,7 +13,7 @@ import classes from '../ReportsPage.module.css'
 export function ReportError({ failed }: { failed: readonly FailingQuery[] }) {
   const t = useT()
   return (
-    <div className={classes.card}>
+    <div className={common.card}>
       <EmptyState
         icon={IconAlertCircle}
         title={t.reports.loadError}

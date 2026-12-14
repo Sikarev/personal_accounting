@@ -1,7 +1,8 @@
 import { Skeleton, VisuallyHidden } from '@mantine/core'
 
 import { useT } from '@/shared/i18n'
-import classes from '../ReportsPage.module.css'
+import common from '../reports.module.css'
+import classes from './ReportSkeleton.module.css'
 
 // Ширины строк таблицы чередуются, чтобы заглушка выглядела как живой список.
 // Детерминированы — скриншотные тесты стабильны.
@@ -15,15 +16,15 @@ const NAME_WIDTHS = ['52%', '38%', '60%', '44%', '30%']
 export function ReportSkeleton({ chart = 'donut' }: { chart?: 'donut' | 'trend' }) {
   const t = useT()
   return (
-    <div role="status" aria-live="polite" className={classes.report}>
+    <div role="status" aria-live="polite" className={common.report}>
       <VisuallyHidden>{t.common.loading}</VisuallyHidden>
-      <div className={classes.headline} aria-hidden>
+      <div className={common.headline} aria-hidden>
         <Skeleton className={classes.skeletonHeadline} radius="sm" />
         <Skeleton className={classes.skeletonComparison} radius="sm" />
       </div>
-      <div className={chart === 'donut' ? classes.reportBody : classes.stack} aria-hidden>
+      <div className={chart === 'donut' ? common.reportBody : common.stack} aria-hidden>
         {chart === 'donut' ? (
-          <div className={classes.chart}>
+          <div className={common.chart}>
             <Skeleton circle className={classes.skeletonDonut} />
           </div>
         ) : (

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 
 import { TransactionListSkeleton } from '@/entities/transaction/ui'
 import { useT } from '@/shared/i18n'
-import classes from '../TransactionsPage.module.css'
+import common from '../transactions.module.css'
+import classes from './LoadMore.module.css'
 
 type LoadMoreProps = {
   hasNextPage: boolean
@@ -54,12 +55,12 @@ export function LoadMore({
   return (
     <div ref={setSentinel} className={classes.loadMore}>
       {isNextPageError ? (
-        <Paper withBorder radius="lg" p="md" className={classes.inlineError} role="alert">
+        <Paper withBorder radius="lg" p="md" className={common.inlineError} role="alert">
           <Text size="sm">{t.feed.nextPageError}</Text>
           <Button
             variant="default"
             size="md"
-            className={classes.touchButton}
+            className={common.touchButton}
             onClick={() => void fetchNextPage()}
           >
             {t.errors.retry}
@@ -72,7 +73,7 @@ export function LoadMore({
           <Button
             variant="default"
             size="md"
-            className={classes.touchButton}
+            className={common.touchButton}
             onClick={() => {
               if (!isFetchingNextPage) void fetchNextPage()
             }}

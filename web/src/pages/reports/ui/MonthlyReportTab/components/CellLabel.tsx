@@ -1,6 +1,6 @@
 import { Text } from '@mantine/core'
 
-import classes from '../../ReportsPage.module.css'
+import classes from '../../components/TrendTable.module.css'
 
 /**
  * Подпись колонки внутри ячейки — видна только в узком блоке, где строка таблицы

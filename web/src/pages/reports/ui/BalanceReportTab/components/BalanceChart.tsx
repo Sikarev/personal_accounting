@@ -14,7 +14,7 @@ import { useChartSelection } from '../../../hooks/useChartSelection'
 import type { ReportFilters } from '../../../model/reportFilters'
 import { crossesZero, pointLabel } from '../../../model/trendReport'
 import { ChartReadout } from '../../components/ChartReadout'
-import classes from '../../ReportsPage.module.css'
+import classes from '../../components/TrendChart.module.css'
 
 /** Точки-маркеры рисуются, пока их немного: на 121 месяце они слились бы в толстую линию. */
 const MAX_DOTS = 31

@@ -12,7 +12,7 @@ import { ConfirmDataLoss } from './ConfirmDataLoss'
 import { InvalidInvite } from './InvalidInvite'
 import { InviteError } from './InviteError'
 import { InviteSummary } from './InviteSummary'
-import classes from '../invite.module.css'
+import common from '../invite.module.css'
 
 /** Вошедший пользователь: «Вступить в семью» и отказы сервера (`useJoinFamily`). */
 export function SignedInInvite({
@@ -62,7 +62,7 @@ export function SignedInInvite({
   return (
     <InviteSummary preview={preview} timezone={timezoneOf(me)}>
       <Stack gap="md">
-        <Text size="sm" ta="center" className={classes.wrap}>
+        <Text size="sm" ta="center" className={common.wrap}>
           {t.invite.signedInAs(me.user.name, me.user.email)}
         </Text>
         {joining.error && <InviteError text={joining.error} />}

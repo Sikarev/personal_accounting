@@ -2,7 +2,7 @@ import { Button } from '@mantine/core'
 
 import { useT } from '@/shared/i18n'
 import { COLLAPSED_ROWS } from '../../model/trendReport'
-import classes from '../ReportsPage.module.css'
+import classes from './ShowAllButton.module.css'
 
 /**
  * «Показать все значения (121)» / «Свернуть» под длинной таблицей трендов. Кнопка

@@ -6,7 +6,8 @@ import { apiErrorText, useResendVerificationEmail } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { BusyButton } from '@/shared/ui'
 import { icons } from '@/theme'
-import classes from '../family.module.css'
+import common from '../family.module.css'
+import classes from './VerifyEmailNotice.module.css'
 
 /** Неподтверждённый e-mail: почему нельзя приглашать и повторное письмо. */
 export function VerifyEmailNotice({ email }: { email: string }) {
@@ -27,7 +28,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
         <Title order={3} size="md">
           {t.family.invites.unverifiedTitle}
         </Title>
-        <Text className={classes.wrap}>{t.family.invites.unverified(email)}</Text>
+        <Text className={common.wrap}>{t.family.invites.unverified(email)}</Text>
         <BusyButton
           variant="default"
           size="md"

@@ -20,7 +20,7 @@ import { ReportError } from '../components/ReportError'
 import { ReportSkeleton } from '../components/ReportSkeleton'
 import { TooLongState } from '../components/TooLongState'
 import { type Comparison, ReportBody } from './components/CategoryBody'
-import classes from '../ReportsPage.module.css'
+import common from '../reports.module.css'
 
 const KINDS: ReportKind[] = ['expense', 'income']
 
@@ -110,7 +110,7 @@ export function CategoryReportTab({
   }
 
   return (
-    <div className={classes.stack}>
+    <div className={common.stack}>
       {/* «Расходы / Доходы» — сегменты, как переключатель вида в форме операции. */}
       <SegmentedChoice
         aria-label={t.reports.kind.label}

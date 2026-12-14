@@ -10,7 +10,7 @@ import type { RowMoves } from '../../../model/rowMoves'
 import type { FlatItem } from '../../../model/treeProjection'
 import type { CategoryTreeProps } from '../CategoryTree'
 import { RowMenu } from './RowMenu'
-import classes from '../CategoryTree.module.css'
+import classes from './SortableRow.module.css'
 
 type SortableRowProps = {
   item: FlatItem

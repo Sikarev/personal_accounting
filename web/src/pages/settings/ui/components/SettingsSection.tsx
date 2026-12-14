@@ -1,7 +1,7 @@
 import { Paper, Stack, Text, Title } from '@mantine/core'
 import { useId, type ReactNode, type Ref } from 'react'
 
-import classes from '../profile.module.css'
+import classes from './SettingsSection.module.css'
 
 /**
  * Блок экрана профиля: карточка с заголовком h2 — по заголовкам диктор и клавиатура

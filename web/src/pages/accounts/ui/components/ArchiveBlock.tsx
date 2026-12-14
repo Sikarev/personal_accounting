@@ -6,7 +6,7 @@ import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
 import { AccountRow } from './AccountRow'
-import layout from '../accounts.module.css'
+import common from '../accounts.module.css'
 import classes from './ArchiveBlock.module.css'
 
 /** «Архив (N)» — раскрывающийся список архивных счетов с «Вернуть». */
@@ -24,7 +24,7 @@ export function ArchiveBlock({
   const listId = useId()
   if (accounts.length === 0) return null
   return (
-    <section className={layout.group}>
+    <section className={common.group}>
       <Title order={2} size="lg">
         <UnstyledButton
           className={classes.disclosure}
@@ -44,7 +44,7 @@ export function ArchiveBlock({
         </UnstyledButton>
       </Title>
       {expanded && (
-        <Paper withBorder radius="lg" className={layout.listCard} id={listId}>
+        <Paper withBorder radius="lg" className={common.listCard} id={listId}>
           <ul className={classes.plainList}>
             {accounts.map((account) => (
               <li key={account.id} className={classes.archivedItem}>

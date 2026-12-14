@@ -20,7 +20,8 @@ import type { MemberAction } from '../../model/memberAction'
 import { MemberMenu } from './MemberMenu'
 import { MembersSkeleton } from './MembersSkeleton'
 import { RemoveMemberSheet } from './RemoveMemberSheet'
-import classes from '../family.module.css'
+import common from '../family.module.css'
+import classes from './MembersSection.module.css'
 
 type Props = {
   query: UseQueryResult<FamilyMemberList, unknown>
@@ -110,7 +111,7 @@ export function MembersSection({ query, meId, isOwner }: Props) {
   } else {
     content = (
       <>
-        <ul className={classes.list}>
+        <ul className={common.list}>
           {members.map((member) => {
             const self = member.userId === meId
             // Себя владелец может только понизить — если есть другой владелец (иначе
@@ -129,8 +130,8 @@ export function MembersSection({ query, meId, isOwner }: Props) {
               // Роль — строкой под именем, меню — справа: на телефоне и при крупном
               // шрифте строка не разваливается на куски.
               <li key={member.userId} className={classes.memberRow}>
-                <div className={classes.memberText}>
-                  <Text fw={500} className={classes.wrap}>
+                <div className={common.memberText}>
+                  <Text fw={500} className={common.wrap}>
                     {member.name}
                     {self && (
                       <Text span c="dimmed" fw={400}>
@@ -140,7 +141,7 @@ export function MembersSection({ query, meId, isOwner }: Props) {
                     )}
                   </Text>
                   <Text size="sm">{t.family.members.roles[member.role]}</Text>
-                  <Text size="sm" c="dimmed" className={classes.wrap}>
+                  <Text size="sm" c="dimmed" className={common.wrap}>
                     {member.email}
                   </Text>
                 </div>

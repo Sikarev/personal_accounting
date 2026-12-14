@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
-import classes from '../SortableList.module.css'
+import classes from './SortableRow.module.css'
 
 export function SortableRow({
   id,

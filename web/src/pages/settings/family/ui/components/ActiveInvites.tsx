@@ -15,7 +15,8 @@ import {
 import { useT } from '@/shared/i18n'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
 import { refreshRoleIfNotOwner } from '../../model/familyErrors'
-import classes from '../family.module.css'
+import common from '../family.module.css'
+import classes from './ActiveInvites.module.css'
 
 /** Действующие приглашения: кто создал, до какого числа, «Отозвать». */
 export function ActiveInvites({ onRevoked }: { onRevoked: (id: string) => void }) {
@@ -62,7 +63,7 @@ export function ActiveInvites({ onRevoked }: { onRevoked: (id: string) => void }
         <div role="status">
           <VisuallyHidden>{t.common.loading}</VisuallyHidden>
         </div>
-        <Skeleton className={classes.skeletonRow} radius="md" aria-hidden />
+        <Skeleton className={common.skeletonRow} radius="md" aria-hidden />
       </div>
     ) : null
   } else if (query.isError) {
@@ -84,13 +85,13 @@ export function ActiveInvites({ onRevoked }: { onRevoked: (id: string) => void }
     )
   } else {
     content = (
-      <ul className={classes.list}>
+      <ul className={common.list}>
         {query.data.items.map((invite) => {
           const until = dayOf(invite.expiresAt)
           return (
             <li key={invite.id} className={classes.member}>
-              <div className={classes.memberText}>
-                <Text className={classes.wrap}>
+              <div className={common.memberText}>
+                <Text className={common.wrap}>
                   {t.family.invites.createdBy(
                     invite.createdBy?.name ?? t.family.invites.deletedAuthor,
                   )}

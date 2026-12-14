@@ -13,7 +13,7 @@ import { useT } from '@/shared/i18n'
 import { EmptyState } from '@/shared/ui'
 import { AccountGroup } from './AccountGroup'
 import { ArchiveBlock } from './ArchiveBlock'
-import layout from '../accounts.module.css'
+import common from '../accounts.module.css'
 
 /** Загруженный экран: итог (или пустое состояние), группы счетов и архив. */
 export function AccountsContent({
@@ -36,7 +36,7 @@ export function AccountsContent({
   const totalId = useId()
 
   return (
-    <div className={layout.stack}>
+    <div className={common.stack}>
       {hasActive ? (
         <Paper withBorder radius="lg" p="md" component="section" aria-labelledby={totalId}>
           <Text id={totalId} size="sm" c="dimmed">

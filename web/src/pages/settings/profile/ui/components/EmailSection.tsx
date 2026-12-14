@@ -10,7 +10,7 @@ import { icons, semanticColors } from '@/theme'
 import { ProfileSection } from '../../../ui/components/SettingsSection'
 import { useFocusAfterToggle } from '../../hooks/useFocusAfterToggle'
 import { EmailChangeForm } from './EmailChangeForm'
-import classes from '../../../ui/profile.module.css'
+import classes from './EmailSection.module.css'
 
 /**
  * E-mail: текущий адрес и статус подтверждения, смена адреса. Смена — по ссылке из письма

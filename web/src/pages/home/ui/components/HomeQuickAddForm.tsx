@@ -5,7 +5,7 @@ import { ChunkLoadBoundary } from '@/features/transactions/ui/ChunkLoadBoundary'
 import { TransactionFormSkeleton } from '@/features/transactions/ui/TransactionFormSkeleton'
 import { useT } from '@/shared/i18n'
 import { HOME_FORM } from '../../model/focusTargets'
-import classes from '../HomePage.module.css'
+import classes from './HomeQuickAddForm.module.css'
 
 // Форма операции с пикерами — отдельным чанком, тем же, что у окна быстрого ввода:
 // первая загрузка (ux.md, раздел 8) её не включает. Главная на desktop начинает грузить

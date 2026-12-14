@@ -7,7 +7,7 @@ import { useListCurrencies } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
 import { PageHeader } from '@/shared/ui'
-import classes from './Onboarding.module.css'
+import classes from './FirstAccountStep.module.css'
 
 /**
  * Онбординг, шаг 1: у пользователя ещё нет ни одного счёта. Одна фраза о том, что такое

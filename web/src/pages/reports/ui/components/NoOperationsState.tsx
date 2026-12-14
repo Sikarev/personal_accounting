@@ -5,7 +5,7 @@ import { useT } from '@/shared/i18n'
 import { EmptyState } from '@/shared/ui'
 import { icons } from '@/theme'
 import { useQuickAdd } from '@/widgets/quick-add/model/quickAddContext'
-import classes from '../ReportsPage.module.css'
+import common from '../reports.module.css'
 
 /**
  * За период нет операций. С фильтром счетов или участника объясняем ими и предлагаем
@@ -25,7 +25,7 @@ export function NoOperationsState({
   const t = useT()
   const quickAdd = useQuickAdd()
   return (
-    <div className={classes.card}>
+    <div className={common.card}>
       <EmptyState
         icon={icon}
         title={title}

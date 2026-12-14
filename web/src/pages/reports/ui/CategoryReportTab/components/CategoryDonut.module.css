@@ -1,0 +1,11 @@
+/* Подпись выбранного сегмента: высота занята всегда (три строки), вёрстка не прыгает. */
+.chartCaption {
+  width: var(--app-chart-size);
+  max-width: 100%;
+  min-height: calc(var(--mantine-font-size-sm) * 1.45 * 2 + var(--mantine-font-size-xs) * 1.4);
+  text-align: center;
+}
+
+.chartCaptionName {
+  overflow-wrap: anywhere;
+}

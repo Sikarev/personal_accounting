@@ -11,7 +11,7 @@ import { paths } from '@/shared/navigation/paths'
 import { icons } from '@/theme'
 import { useCollapsedGroups } from '../../hooks/useCollapsedGroups'
 import { AccountGroup } from './AccountGroup'
-import classes from '../HomePage.module.css'
+import classes from './HomeAccounts.module.css'
 
 /**
  * Баланс и счета — один блок (один запрос `GET /accounts`): крупно общий баланс в рублях

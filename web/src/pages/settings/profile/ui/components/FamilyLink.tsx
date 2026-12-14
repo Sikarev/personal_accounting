@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { useT } from '@/shared/i18n'
 import { paths } from '@/shared/navigation/paths'
-import classes from '../../../ui/profile.module.css'
+import classes from './FamilyLink.module.css'
 
 /**
  * Ссылка на «Настройки → Семья», где назначают другого владельца. Из открытого окна —

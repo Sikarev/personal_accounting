@@ -1,7 +1,7 @@
 import { Text } from '@mantine/core'
 import type { CSSProperties, ReactNode } from 'react'
 
-import classes from '../ReportsPage.module.css'
+import classes from './ChartReadout.module.css'
 
 export type ReadoutItem = {
   key: string

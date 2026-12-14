@@ -3,7 +3,7 @@ import { Text } from '@mantine/core'
 import { AccountBalance, AccountMark } from '@/entities/account/ui'
 import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import classes from '../HomePage.module.css'
+import classes from './AccountRow.module.css'
 
 /** Строка счёта, как на «Счетах»: метка · название и тип · остаток (у валютного — с эквивалентом). */
 export function AccountRow({ account }: { account: Account }) {

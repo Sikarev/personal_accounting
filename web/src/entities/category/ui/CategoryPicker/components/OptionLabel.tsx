@@ -1,5 +1,5 @@
 import { CATEGORY_PATH_SEPARATOR, type CategoryOption } from '../../../model/categoryTree'
-import classes from '../CategoryPicker.module.css'
+import classes from './OptionLabel.module.css'
 
 /** У подкатегории имя родителя приглушено: глаз сразу находит само название. */
 export function OptionLabel({ option }: { option: CategoryOption | undefined }) {

@@ -20,6 +20,7 @@ import { BalanceReportTab } from './BalanceReportTab/BalanceReportTab'
 import { CategoryReportTab } from './CategoryReportTab/CategoryReportTab'
 import { ReportFilterBar } from './components/ReportFilterBar'
 import { MonthlyReportTab } from './MonthlyReportTab/MonthlyReportTab'
+import common from './reports.module.css'
 import classes from './ReportsPage.module.css'
 
 export type ReportTab = 'categories' | 'monthly' | 'balance'
@@ -77,7 +78,7 @@ export function ReportsPage({ tab }: { tab: ReportTab }) {
   return (
     <>
       <PageHeader title={t.nav.reports} />
-      <div className={classes.stack}>
+      <div className={common.stack}>
         <nav aria-label={t.reports.tabsLabel} className={classes.tabs}>
           {TABS.map((item) => (
             <Link

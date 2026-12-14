@@ -2,7 +2,7 @@ import { Stack, Text } from '@mantine/core'
 
 import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import classes from '../AccountForm.module.css'
+import classes from './ReadOnlyFacts.module.css'
 
 /** Валюта и видимость существующего счёта: только для чтения. */
 export function ReadOnlyFacts({ account }: { account: Account }) {

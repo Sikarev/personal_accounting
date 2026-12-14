@@ -1,0 +1,159 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.row {
+  border-bottom: 1px solid var(--mantine-color-default-border);
+
+  /* Сегмент этой категории под указателем в кольце. */
+  &[data-highlight] {
+    background-color: var(--app-color-surface);
+  }
+}
+
+/* Колонка названий — 60 %: иначе таблица отдавала бы длинным названиям место сумм, и суммы
+   переносились бы по разрядам уже при обычном шрифте. Суммам не хватает 40 % — сжимается она. */
+.nameCell {
+  width: 60%;
+  padding: var(--mantine-spacing-xs) 0;
+  text-align: start;
+  font-weight: inherit;
+  vertical-align: middle;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+
+  .row[data-level='1'] & {
+    padding-inline-start: var(--mantine-spacing-lg);
+  }
+}
+
+/* Кнопка раскрытия — зона касания 44 px; стрелка поворачивается вниз, когда открыто. */
+.expand {
+  flex: none;
+  width: var(--app-touch-target);
+  height: var(--app-touch-target);
+
+  & svg {
+    transition: transform 150ms ease;
+  }
+
+  &[data-open] svg {
+    transform: rotate(90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand svg {
+    transition: none;
+  }
+}
+
+.expandSpacer {
+  flex: none;
+  width: var(--app-touch-target);
+}
+
+/* Метка цвета категории — та же, что у её сегмента в кольце. */
+.swatch {
+  flex: none;
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xs);
+}
+
+/* Название — ссылка в ленту во всю доступную ширину, зона касания 44 px. */
+.nameLink,
+.nameText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--app-touch-target);
+  color: var(--mantine-color-text);
+}
+
+/* Длинное название — не больше двух строк с многоточием (рядом сумма, ux.md раздел 4).
+   Обрезка — на внутреннем элементе: отступы у обрезаемого блока показали бы третью строку. */
+.nameClamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.nameLink {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--mantine-radius-xs);
+  }
+}
+
+.amountCell {
+  padding: var(--mantine-spacing-xs) 0 var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  text-align: end;
+  vertical-align: middle;
+}
+
+.totalRow {
+  & .nameCell,
+  & .amountCell {
+    padding-top: var(--mantine-spacing-sm);
+  }
+}
+
+/* Узкий блок относительно шрифта (телефон при шрифте 200 %): строка в две — название
+   во всю ширину, под ним сумма и доля. В колонку рядом с суммой название влезало бы
+   по две буквы. Порог в rem растёт со шрифтом: при обычном шрифте на 375 px — в строку.
+   Роли ARIA в разметке сохраняют смысл таблицы при смене display. */
+@container report (max-width: 20rem) {
+  .table,
+  .table tbody,
+  .table tfoot {
+    display: block;
+  }
+
+  .row,
+  .totalRow {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nameCell {
+    display: block;
+    width: 100%;
+  }
+
+  /* Отступ под стрелку (44 px, при шрифте 200 % — 88) съедал бы четверть ширины у каждой
+     строки: стрелка уходит в конец строки названия, отступы-заглушки убираются. */
+  .expandSpacer {
+    display: none;
+  }
+
+  .expand {
+    order: 1;
+  }
+
+  .amountCell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    column-gap: var(--mantine-spacing-sm);
+    padding-top: 0;
+  }
+}

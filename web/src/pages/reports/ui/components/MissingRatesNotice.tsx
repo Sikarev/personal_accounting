@@ -3,7 +3,7 @@ import { IconInfoCircle } from '@tabler/icons-react'
 
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
-import classes from '../ReportsPage.module.css'
+import classes from './MissingRatesNotice.module.css'
 
 /** Валюты без единого курса ЦБ: их операции (у баланса — счета) в отчёт не вошли. */
 export function MissingRatesNotice({

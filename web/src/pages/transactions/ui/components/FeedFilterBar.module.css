@@ -1,0 +1,27 @@
+/* Desktop: поля в сетке, столько колонок, сколько помещается; вид операций — во всю ширину. */
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+/* Mobile: поиск и кнопка «Фильтры» в ряд; кнопка по нижнему краю поля (над полем — подпись).
+   При крупном шрифте кнопка переносится под поиск. */
+.mobileBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-sm);
+}
+
+.mobileSearch {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.sheetFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}

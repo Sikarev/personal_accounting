@@ -19,7 +19,7 @@ import { NoOperationsState } from '../../components/NoOperationsState'
 import { ReportFrame } from '../../components/ReportFrame'
 import { MonthlyChart } from './MonthlyChart'
 import { MonthlyTable } from './MonthlyTable'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
 
 export function MonthlyBody({
   report,
@@ -63,10 +63,10 @@ export function MonthlyBody({
   return (
     <ReportFrame stale={stale}>
       <MissingRatesNotice codes={report.missingRates} />
-      <section aria-labelledby={headingId} className={classes.report}>
-        <div className={classes.headline}>
+      <section aria-labelledby={headingId} className={common.report}>
+        <div className={common.headline}>
           {/* Главная мысль экрана — крупно (ux.md, раздел 1). */}
-          <Title order={2} size="xl" id={headingId} className={classes.headlineText}>
+          <Title order={2} size="xl" id={headingId} className={common.headlineText}>
             {periodLead(filters, today, t)}{' '}
             {direction === 'equal' ? (
               m.equal
@@ -78,7 +78,7 @@ export function MonthlyBody({
                   currency={report.currency}
                   roundToMajor
                   wrap
-                  className={classes.inlineAmount}
+                  className={common.inlineAmount}
                 />
               </>
             )}
@@ -91,7 +91,7 @@ export function MonthlyBody({
                 currency={report.currency}
                 roundToMajor
                 wrap
-                className={classes.inlineAmount}
+                className={common.inlineAmount}
               />{' '}
               {m.averageTail(formatCount(average.months, m.fullMonths))}
             </Text>

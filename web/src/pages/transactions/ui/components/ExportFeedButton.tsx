@@ -6,7 +6,8 @@ import { DownloadButtonIcon } from '@/features/export/ui/DownloadButtonIcon'
 import { getExportTransactionsUrl, type ExportTransactionsParams } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
-import classes from '../TransactionsPage.module.css'
+import common from '../transactions.module.css'
+import classes from './ExportFeedButton.module.css'
 
 /**
  * «Скачать CSV» — операции ленты с текущими фильтрами (те же параметры, что у списка).
@@ -33,7 +34,7 @@ export function ExportFeedButton({
       <Button
         variant="default"
         size="md"
-        className={classes.touchButton}
+        className={common.touchButton}
         leftSection={<DownloadButtonIcon icon={IconDownload} loading={loading} />}
         aria-busy={loading || undefined}
         onClick={start}

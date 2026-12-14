@@ -5,7 +5,7 @@ import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { SortableList } from '@/shared/ui'
 import { AccountRow } from './AccountRow'
-import layout from '../accounts.module.css'
+import common from '../accounts.module.css'
 
 /** Группа активных счетов («Общие» или «Личные») с порядком перетаскиванием. */
 export function AccountGroup({
@@ -26,7 +26,7 @@ export function AccountGroup({
   // Пустая группа не показывается.
   if (accounts.length === 0) return null
   return (
-    <section aria-labelledby={headingId} className={layout.group}>
+    <section aria-labelledby={headingId} className={common.group}>
       <div>
         <Title id={headingId} order={2} size="lg">
           {title}
@@ -37,7 +37,7 @@ export function AccountGroup({
           </Text>
         )}
       </div>
-      <Paper withBorder radius="lg" className={layout.listCard}>
+      <Paper withBorder radius="lg" className={common.listCard}>
         <SortableList
           items={accounts}
           getId={(a) => a.id}

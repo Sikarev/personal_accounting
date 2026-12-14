@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import type { CategoryLeaf } from '../../../model/categoryReport'
 import { AmountCell } from './AmountCell'
-import classes from '../../ReportsPage.module.css'
+import classes from './CategoryTable.module.css'
 
 export function LeafRow({
   leaf,

@@ -6,7 +6,7 @@ import { dayOf } from '@/entities/session/hooks/useDayOf'
 import type { InvitePreview } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'
-import classes from '../invite.module.css'
+import common from '../invite.module.css'
 
 /** Шапка приглашения: в какую семью, кто пригласил, до какого числа. */
 export function InviteSummary({
@@ -33,10 +33,10 @@ export function InviteSummary({
         <ThemeIcon size={icons.badgeSize} radius="xl" variant="light" aria-hidden>
           <IconUsersGroup size={icons.size.xl} stroke={icons.stroke} />
         </ThemeIcon>
-        <Title order={1} size="lg" ta="center" className={classes.wrap}>
+        <Title order={1} size="lg" ta="center" className={common.wrap}>
           {t.invite.title(preview.familyName)}
         </Title>
-        <Text ta="center" className={classes.wrap}>
+        <Text ta="center" className={common.wrap}>
           {details}
         </Text>
         <Text size="sm" c="dimmed" ta="center">

@@ -1,0 +1,17 @@
+.kinds {
+  grid-column: 1 / -1;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Зона касания чипа — не меньше 44 px (ux.md, раздел 6); при крупном шрифте растёт. */
+.chipLabel {
+  height: auto;
+  min-height: var(--app-touch-target);
+  display: inline-flex;
+  align-items: center;
+}

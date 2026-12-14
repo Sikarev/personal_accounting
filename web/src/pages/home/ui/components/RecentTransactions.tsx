@@ -23,7 +23,7 @@ import { icons } from '@/theme'
 import { useQuickAdd } from '@/widgets/quick-add/model/quickAddContext'
 import { focusHomeForm, HOME_PRIMARY_ACTION, RECENT_ALL_LINK } from '../../model/focusTargets'
 import { BlockError } from './BlockError'
-import classes from '../HomePage.module.css'
+import classes from './RecentTransactions.module.css'
 
 type Query<T> = {
   data: T | undefined

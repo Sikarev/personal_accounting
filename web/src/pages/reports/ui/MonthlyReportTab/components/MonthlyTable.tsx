@@ -8,7 +8,8 @@ import { monthLabel, tableRows, type MonthlyTotals } from '../../../model/trendR
 import { ShowAllButton } from '../../components/ShowAllButton'
 import { AmountLink } from './AmountLink'
 import { CellLabel } from './CellLabel'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
+import classes from '../../components/TrendTable.module.css'
 
 /**
  * Таблица отчёта по месяцам — текстовый эквивалент графика: месяц, доходы, расходы,
@@ -45,7 +46,7 @@ export function MonthlyTable({
   return (
     <div className={classes.tableBlock}>
       <table className={classes.trendTable} role="table" id={id} data-columns="4">
-        <caption className={classes.visuallyHidden}>{caption}</caption>
+        <caption className={common.visuallyHidden}>{caption}</caption>
         <thead className={classes.trendHead} role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">
@@ -95,7 +96,7 @@ export function MonthlyTable({
                       roundToMajor
                       variant="flow"
                       wrap
-                      className={classes.inlineAmount}
+                      className={common.inlineAmount}
                     />
                   </span>
                 </td>
@@ -116,7 +117,7 @@ export function MonthlyTable({
                 roundToMajor
                 wrap
                 fw={600}
-                className={classes.inlineAmount}
+                className={common.inlineAmount}
               />
             </td>
             <td role="cell" className={classes.trendCell}>
@@ -127,7 +128,7 @@ export function MonthlyTable({
                 roundToMajor
                 wrap
                 fw={600}
-                className={classes.inlineAmount}
+                className={common.inlineAmount}
               />
             </td>
             <td role="cell" className={classes.trendCell}>
@@ -138,7 +139,7 @@ export function MonthlyTable({
                 roundToMajor
                 variant="flow"
                 wrap
-                className={classes.inlineAmount}
+                className={common.inlineAmount}
                 fw={600}
               />
             </td>

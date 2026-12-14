@@ -9,7 +9,7 @@ import { submitErrorState } from '@/shared/lib/submitErrorState'
 import { useFormState } from '@/shared/lib/useFormState'
 import { paths } from '@/shared/navigation/paths'
 import { AuthLayout, EmptyState, SubmitForm } from '@/shared/ui'
-import classes from './auth.module.css'
+import classes from './ForgotPasswordPage.module.css'
 
 /**
  * «Забыли пароль?»: e-mail → письмо со ссылкой на `/reset-password`.

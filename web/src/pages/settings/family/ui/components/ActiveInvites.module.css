@@ -1,0 +1,13 @@
+/* Строка приглашения: текст слева, «Отозвать» справа. При крупном шрифте кнопка
+   переносится под текст, а не сжимает его до буквы в строке. */
+.member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-sm);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+}

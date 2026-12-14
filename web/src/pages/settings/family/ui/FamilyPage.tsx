@@ -8,7 +8,7 @@ import { PageHeader } from '@/shared/ui'
 import { InvitesSection } from './components/InvitesSection'
 import { LeaveSection } from './components/LeaveSection'
 import { MembersSection } from './components/MembersSection'
-import classes from '../../ui/profile.module.css'
+import common from '../../ui/settings.module.css'
 
 /**
  * «Настройки → Семья» (requirements 5.3): участники и роли, приглашения (только владельцу),
@@ -34,7 +34,7 @@ export function FamilyPage() {
         title={t.family.title}
         back={mobile ? { to: paths.settings, label: t.settings.back } : undefined}
       />
-      <Stack gap="lg" className={classes.column}>
+      <Stack gap="lg" className={common.column}>
         <MembersSection query={members} meId={user.id} isOwner={isOwner} />
         {isOwner && <InvitesSection user={user} />}
         {/* Единственному участнику выходить некуда (409 sole_member) — блока нет вовсе. */}

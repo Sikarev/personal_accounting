@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { TransactionListSkeleton } from '@/entities/transaction/ui'
 import { useT } from '@/shared/i18n'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
-import classes from '../HomePage.module.css'
+import classes from './RecentTransactions.module.css'
 
 /** Пока грузится чанк последних операций: заголовок блока и скелетон (если дольше 300 мс). */
 export function RecentFallback() {

@@ -8,7 +8,7 @@ import { formatCount } from '@/shared/lib/plural'
 import { icons } from '@/theme'
 import type { AccountGroupKey } from '../../model/collapsedGroups'
 import { AccountRow } from './AccountRow'
-import classes from '../HomePage.module.css'
+import classes from './AccountGroup.module.css'
 
 export function AccountGroup({
   group,

@@ -1,7 +1,7 @@
 import { Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 
-import classes from '../TransactionsPage.module.css'
+import classes from './Stat.module.css'
 
 export function Stat({
   label,

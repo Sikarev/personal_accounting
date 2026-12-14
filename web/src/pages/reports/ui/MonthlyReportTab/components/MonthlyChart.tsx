@@ -15,7 +15,7 @@ import { useChartSelection } from '../../../hooks/useChartSelection'
 import { monthFeedLink, type ReportFilters, type ReportKind } from '../../../model/reportFilters'
 import { axisMin, monthLabel } from '../../../model/trendReport'
 import { ChartReadout } from '../../components/ChartReadout'
-import classes from '../../ReportsPage.module.css'
+import classes from '../../components/TrendChart.module.css'
 
 type Row = { month: string; income: number; expense: number; difference: number }
 

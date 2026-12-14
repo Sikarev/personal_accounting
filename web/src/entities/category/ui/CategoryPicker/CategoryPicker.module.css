@@ -62,11 +62,3 @@
   display: flex;
   align-items: center;
 }
-
-.optionText {
-  overflow-wrap: anywhere;
-}
-
-.parent {
-  color: var(--mantine-color-dimmed);
-}

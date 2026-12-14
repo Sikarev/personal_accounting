@@ -1,0 +1,14 @@
+/* Как скелетон RouteBoundary: высота заголовка экрана (h1, шрифт xl) — вёрстка не прыгает. */
+.skeletonLabel {
+  width: 8rem;
+  height: var(--mantine-font-size-sm);
+}
+
+.skeletonBalance {
+  width: 12rem;
+  height: var(--mantine-font-size-xl);
+}
+
+.skeletonRow {
+  height: var(--mantine-font-size-md);
+}

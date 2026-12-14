@@ -11,7 +11,8 @@ import { chartColors, layout } from '@/theme'
 import { OTHER_COLOR, type Segment } from '../../../model/categoryReport'
 import { feedLink, type ReportFilters } from '../../../model/reportFilters'
 import { formatShare } from '../../../model/reportPeriod'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
+import classes from './CategoryDonut.module.css'
 
 /** Толщина кольца, px; диаметр — `layout.chartSize`. */
 const THICKNESS = 36
@@ -75,7 +76,7 @@ export function CategoryDonut({
 
   return (
     <div
-      className={classes.chart}
+      className={common.chart}
       aria-hidden
       onPointerDown={(e) => {
         pointer.current = e.pointerType

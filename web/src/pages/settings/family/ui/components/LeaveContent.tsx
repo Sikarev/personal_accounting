@@ -11,7 +11,7 @@ import { useT } from '@/shared/i18n'
 import { BusyButton } from '@/shared/ui'
 import { icons } from '@/theme'
 import { familyErrorText, isNotFound } from '../../model/familyErrors'
-import classes from '../family.module.css'
+import common from '../family.module.css'
 
 /**
  * Содержимое окна: последствия, предложение сначала скачать архив и красная кнопка.
@@ -53,7 +53,7 @@ export function LeaveContent() {
 
   return (
     <Stack gap="md">
-      <List spacing="xs" className={classes.consequences}>
+      <List spacing="xs" className={common.consequences}>
         <List.Item>{t.family.leave.newFamily}</List.Item>
         <List.Item>{t.family.leave.personal}</List.Item>
         <List.Item>{t.family.leave.transfers}</List.Item>

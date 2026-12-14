@@ -1,0 +1,4 @@
+/* Объяснение «подтвердите e-mail» — спокойная подложка, не тревожная. */
+.notice {
+  background-color: var(--app-color-surface);
+}

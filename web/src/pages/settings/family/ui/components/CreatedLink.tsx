@@ -7,7 +7,7 @@ import type { FamilyInviteCreated } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useMobileLayout } from '@/shared/lib/useMobileLayout'
 import { icons } from '@/theme'
-import classes from '../family.module.css'
+import common from '../family.module.css'
 
 /**
  * Только что созданная ссылка: поле только для чтения (фокус в него — диктор прочитает
@@ -49,7 +49,7 @@ export function CreatedLink({ invite }: { invite: FamilyInviteCreated }) {
   }
 
   return (
-    <Stack gap="sm" className={classes.fullWidth}>
+    <Stack gap="sm" className={common.fullWidth}>
       <TextInput
         ref={inputRef}
         size="md"

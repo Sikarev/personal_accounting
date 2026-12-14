@@ -8,7 +8,7 @@ import { icons } from '@/theme'
 import { ROW_MENU } from '../../model/focusTargets'
 import { canDelete, canDuplicate } from '../../model/permissions'
 import type { RowAction, TransactionDaysProps } from '../../model/types'
-import classes from '../TransactionDays.module.css'
+import classes from './RowMenu.module.css'
 
 /**
  * Меню строки: «Изменить» (то же, что касание строки), «Дублировать» — кроме корректировки

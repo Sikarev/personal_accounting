@@ -11,7 +11,7 @@ import { MissingRatesNotice } from '../../components/MissingRatesNotice'
 import { ReportFrame } from '../../components/ReportFrame'
 import { CategoryDonut } from './CategoryDonut'
 import { CategoryTable } from './CategoryTable'
-import classes from '../../ReportsPage.module.css'
+import common from '../../reports.module.css'
 
 /** Строка сравнения: текст, «ждём» (место занято) или её нет. */
 export type Comparison = string | 'pending' | null
@@ -59,10 +59,10 @@ export function ReportBody({
   return (
     <ReportFrame stale={stale}>
       {notice}
-      <section aria-labelledby={headingId} className={classes.report}>
-        <div className={classes.headline}>
+      <section aria-labelledby={headingId} className={common.report}>
+        <div className={common.headline}>
           {/* Главная мысль экрана — крупно (ux.md, раздел 1). */}
-          <Title order={2} size="xl" id={headingId} className={classes.headlineText}>
+          <Title order={2} size="xl" id={headingId} className={common.headlineText}>
             {periodLead(filters, today, t)}{' '}
             {filters.kind === 'expense' ? t.reports.headline.spent : t.reports.headline.received}{' '}
             <Money amount={report.total} currency={report.currency} roundToMajor wrap />
@@ -75,7 +75,7 @@ export function ReportBody({
             comparison !== null && <Text c="dimmed">{comparison}</Text>
           )}
         </div>
-        <div className={classes.reportBody}>
+        <div className={common.reportBody}>
           <CategoryDonut
             segments={segments}
             total={report.total}

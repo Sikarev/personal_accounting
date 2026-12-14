@@ -9,7 +9,8 @@ import { icons } from '@/theme'
 import type { SetFilters, SearchState } from '../../model/types'
 import { type FieldsProps, FilterFields } from './FilterFields'
 import { SearchField } from './SearchField'
-import classes from '../TransactionsPage.module.css'
+import common from '../transactions.module.css'
+import classes from './FeedFilterBar.module.css'
 
 /**
  * Фильтры ленты (requirements 5.8). На desktop — панель над лентой: фильтров немного,
@@ -52,7 +53,7 @@ export function FeedFilterBar(
       <Button
         variant="default"
         size="md"
-        className={classes.touchButton}
+        className={common.touchButton}
         leftSection={<IconAdjustmentsHorizontal size={icons.size.md} stroke={icons.stroke} />}
         onClick={() => setOpened(true)}
       >

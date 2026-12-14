@@ -47,6 +47,7 @@ import { ExportFeedButton } from './components/ExportFeedButton'
 import { FeedFilterBar } from './components/FeedFilterBar'
 import { FeedSummary } from './components/FeedSummary'
 import { LoadMore } from './components/LoadMore'
+import common from './transactions.module.css'
 import classes from './TransactionsPage.module.css'
 
 /**
@@ -312,7 +313,7 @@ export function TransactionsPage() {
             <PendingButton
               variant="default"
               size="md"
-              className={classes.touchButton}
+              className={common.touchButton}
               pending={failed.some((q) => q.isFetching)}
               onClick={() => failed.forEach((q) => void q.refetch())}
             >

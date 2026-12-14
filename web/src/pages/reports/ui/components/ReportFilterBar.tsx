@@ -9,7 +9,7 @@ import { icons } from '@/theme'
 import { REPORT_FILTERS } from '../../model/focusTargets'
 import { REPORT_PRESETS } from '../../model/reportFilters'
 import { type Props, ExtraFields } from './ReportExtraFields'
-import classes from '../ReportsPage.module.css'
+import classes from './ReportFilterBar.module.css'
 
 /**
  * Фильтры отчёта (requirements 5.10): период, счета, участник. Изменения применяются сразу,

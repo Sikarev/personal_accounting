@@ -11,7 +11,7 @@ import { sameTimezone, timezoneLabel, utcOffsetMinutes } from '@/shared/lib/time
 import { useFormState, type FormErrors } from '@/shared/lib/useFormState'
 import { SubmitForm, TimezoneSelect } from '@/shared/ui'
 import { ProfileSection } from '../../../ui/components/SettingsSection'
-import classes from '../../../ui/profile.module.css'
+import classes from './ProfileDataSection.module.css'
 
 /** Ограничение длины имени из контракта (`UserName`). */
 const NAME_MAX = 100

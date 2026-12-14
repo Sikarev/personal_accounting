@@ -3,7 +3,7 @@ import { Text } from '@mantine/core'
 import { useT } from '@/shared/i18n'
 import { Money } from '@/shared/ui'
 import { formatShare } from '../../../model/reportPeriod'
-import classes from '../../ReportsPage.module.css'
+import classes from './CategoryTable.module.css'
 
 /** Сумма (до рублей, ux.md раздел 2) и под ней доля от общего итога. */
 export function AmountCell({

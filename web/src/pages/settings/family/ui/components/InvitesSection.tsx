@@ -20,7 +20,7 @@ import { familyErrorText, refreshRoleIfNotOwner } from '../../model/familyErrors
 import { ActiveInvites } from './ActiveInvites'
 import { CreatedLink } from './CreatedLink'
 import { VerifyEmailNotice } from './VerifyEmailNotice'
-import classes from '../family.module.css'
+import common from '../family.module.css'
 
 /**
  * Приглашения (только владелец): создать ссылку, показать её один раз (API больше её
@@ -86,7 +86,7 @@ export function InvitesSection({ user }: { user: MeUser }) {
               color="red"
               variant="light"
               role="alert"
-              className={classes.fullWidth}
+              className={common.fullWidth}
               icon={<IconAlertCircle size={icons.size.md} stroke={icons.stroke} />}
             >
               {error}

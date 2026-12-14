@@ -1,4 +1,5 @@
-// ——— Период ———
+// Готовые периоды для фильтров: «Этот месяц», «12 месяцев», «Свой период» — поле `PeriodField`,
+// фильтры ленты и отчётов.
 
 export type PeriodPreset =
   'all' | 'thisMonth' | 'lastMonth' | 'last12Months' | 'thisYear' | 'custom'

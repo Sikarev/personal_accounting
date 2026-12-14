@@ -63,7 +63,7 @@ const ReportsPage = lazy(() =>
 )
 
 // Публичные страницы (вход, восстановление пароля, документы) — вне оболочки.
-// Их список для обработки 401 — `isPublicPath` в navigation.ts; новый публичный маршрут
+// Их список для обработки 401 — `isPublicPath` в shared/navigation/paths.ts; новый публичный маршрут
 // добавляется и туда.
 export function App() {
   return (

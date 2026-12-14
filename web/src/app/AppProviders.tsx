@@ -27,7 +27,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   // oxlint-disable-next-line react/refs
   const [queryClient] = useState(() => {
     const client = createQueryClient({
-      // 401 на любом запросе — сессия кончилась: на экран входа (features/auth/unauthorized.ts).
+      // 401 на любом запросе — сессия кончилась: на экран входа (features/auth/model/unauthorized.ts).
       onUnauthorized: () => handleUnauthorized(client, navigateRef.current),
     })
     return client

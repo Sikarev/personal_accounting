@@ -34,7 +34,7 @@ const DataPage = lazy(() =>
 )
 // Экран приглашения открывают редко и по ссылке — отдельным чанком, хоть он и публичный.
 const InvitePage = lazy(() =>
-  import('../pages/invite/InvitePage').then((m) => ({ default: m.InvitePage })),
+  import('@/pages/invite/ui/InvitePage').then((m) => ({ default: m.InvitePage })),
 )
 const FamilyPage = lazy(() =>
   import('../pages/settings/FamilyPage').then((m) => ({ default: m.FamilyPage })),

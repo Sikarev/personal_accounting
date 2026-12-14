@@ -7,7 +7,7 @@
   },
   "overrides": [
     {
-      "files": ["src/pages/accounts/**/*.tsx"],
+      "files": ["src/pages/accounts/**/*.tsx", "src/pages/invite/**/*.tsx"],
       "rules": {
         "react/no-multi-comp": "error"
       }

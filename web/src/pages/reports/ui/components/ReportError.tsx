@@ -6,9 +6,6 @@ import { EmptyState, PendingButton } from '@/shared/ui'
 import type { FailingQuery } from '../../model/failedQueries'
 import common from '../reports.module.css'
 
-// Общие блоки вкладок отчётов: состояния «ошибка», «нет операций» и «слишком длинный
-// период», предупреждение о валютах без курса, рамка устаревшего отчёта.
-
 /** Отчёт не загрузился: что случилось и «Повторить». */
 export function ReportError({ failed }: { failed: readonly FailingQuery[] }) {
   const t = useT()

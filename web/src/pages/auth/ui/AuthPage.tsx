@@ -29,6 +29,7 @@ const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true'
  * возвращает к приглашению (`next`). Переключатель сохраняет параметры, поэтому режим
  * приглашения не теряется.
  */
+
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const t = useT()
   const { form, formError, clearError, resetErrors, submit, pending, inviteToken, inviteLost } =

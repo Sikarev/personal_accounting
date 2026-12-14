@@ -22,6 +22,7 @@ const TODAY = '2026-11-24'
 const A = '01a1faf8-0000-7000-8000-0000000000a1'
 const U = '01a1faf8-0000-7000-8000-000000000001'
 const C = '01a1faf8-0000-7000-8000-0000000000c1'
+
 const parse = (query: string) => parseReportFilters(new URLSearchParams(query), TODAY)
 
 const NOVEMBER: ReportFilters = {

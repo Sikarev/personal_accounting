@@ -5,7 +5,9 @@
 export type AccountGroupKey = 'shared' | 'private'
 
 export type CollapsedGroups = Record<AccountGroupKey, boolean>
+
 export const COLLAPSED_GROUPS_KEY = 'pa:home:collapsedAccountGroups'
+
 const NONE: CollapsedGroups = { shared: false, private: false }
 
 /** Разобрать сохранённое значение; мусор и чужой формат — «ничего не свёрнуто». */
@@ -21,7 +23,7 @@ export function parseCollapsedGroups(raw: string | null): CollapsedGroups {
   }
 }
 
-export function read(): CollapsedGroups {
+export function readCollapsedGroups(): CollapsedGroups {
   try {
     return parseCollapsedGroups(window.localStorage.getItem(COLLAPSED_GROUPS_KEY))
   } catch {
@@ -29,7 +31,7 @@ export function read(): CollapsedGroups {
   }
 }
 
-export function write(value: CollapsedGroups) {
+export function writeCollapsedGroups(value: CollapsedGroups) {
   try {
     window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(value))
   } catch {

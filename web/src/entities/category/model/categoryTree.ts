@@ -16,6 +16,7 @@ export type CategoryNode = Category & {
 
 /** Разделитель «Родитель › Подкатегория» в подписях. */
 export const CATEGORY_PATH_SEPARATOR = ' › '
+
 const isActive = (c: Category) => c.archivedAt === null
 
 /**

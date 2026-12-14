@@ -6,6 +6,7 @@ import { detectPreset, presetPeriod } from '@/shared/lib/period'
 // потрачено 84 300 ₽ — на 12 % меньше, чем в октябре»).
 
 export type ReportPeriod = { from: string; to: string }
+
 const parts = (date: string) => date.split('-').map(Number) as [number, number, number]
 const pad = (n: number) => String(n).padStart(2, '0')
 const lastDay = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()

@@ -9,6 +9,7 @@ import { monthEnd, type ReportFilters } from './reportFilters'
 // легко выходит за 2^53, а `Money` принимает `bigint` без потери точности.
 
 type Period = Pick<ReportFilters, 'from' | 'to'>
+
 const parts = (date: string) => date.split('-').map(Number) as [number, number, number]
 
 /** Деление с округлением «половина от нуля» — как округляет API (docs/api.md, «Пересчёт»). */

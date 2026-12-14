@@ -12,6 +12,7 @@ export const LOCALE = 'ru-RU'
  * В компонентах используйте `useT()`.
  */
 export const messages: Messages = ru
+
 const I18nContext = createContext<Messages>(messages)
 
 /** Провайдер понадобится, когда появится второй язык; до тех пор работает значение по умолчанию. */

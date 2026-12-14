@@ -19,6 +19,7 @@ import { ApiError } from '@/shared/api'
 
 /** Куда сохраняется токен страницы: ключ `sessionStorage`. */
 export type LinkTokenScope = 'verify-email' | 'reset-password' | 'confirm-email' | 'invite'
+
 const storageKey = (scope: LinkTokenScope) => `linkToken:${scope}`
 
 /**

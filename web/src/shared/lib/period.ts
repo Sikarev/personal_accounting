@@ -13,6 +13,7 @@ export const PERIOD_PRESETS = [
 ] as const satisfies readonly PeriodPreset[]
 
 export type Period = { from: string | null; to: string | null }
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (year: number, month: number, day: number) => `${year}-${pad(month)}-${pad(day)}`
 

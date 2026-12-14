@@ -23,6 +23,7 @@ const feedKey = () => getListTransactionsInfiniteQueryKey()
 
 /** Все обычные списки (`useListTransactions`) — у бесконечных ключ начинается с 'infinite'. */
 const listKey = () => getListTransactionsQueryKey()
+
 const pagesOf = (data: ListData): TransactionList[] => ('pages' in data ? data.pages : [data])
 
 function withPages<T extends ListData>(data: T, pages: TransactionList[]): T {

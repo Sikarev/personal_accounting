@@ -13,6 +13,7 @@ const A = '01a1faf8-0000-7000-8000-0000000000a1'
 const B = '01a1faf8-0000-7000-8000-0000000000a2'
 const C = '01a1faf8-0000-7000-8000-0000000000c1'
 const U = '01a1faf8-0000-7000-8000-000000000001'
+
 const parse = (query: string) => parseFilters(new URLSearchParams(query))
 
 describe('parseFilters', () => {

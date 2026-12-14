@@ -7,6 +7,7 @@ import { LOCALE, messages } from '@/shared/i18n'
 export type CalendarDateInput = string | Date
 
 type CalendarDate = { year: number; month: number; day: number }
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
 function toCalendarDate(input: CalendarDateInput): CalendarDate {

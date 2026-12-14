@@ -64,6 +64,7 @@ export const NothingSelected: Story = { args: { initialValue: null } }
 
 /** Счетов нет: кнопка «Нет счетов», в окне — действие «Создать счёт». */
 export const Empty: Story = { args: { accounts: [], initialValue: null, withEmptyAction: true } }
+
 const single = storyAccount({ name: 'Карта', balance: 1_250_050 })
 
 /** Один счёт. */
@@ -100,6 +101,7 @@ const negative = [
 
 /** Отрицательные остатки: у карты — цветом проблемы, у кредитки минус — норма. */
 export const Negative: Story = { args: { accounts: negative, initialValue: negative[0].id } }
+
 const privateOnly = storyAccounts.filter((a) => a.visibility === 'private')
 
 /** Только личные счета — группа «Общие» не показывается. */

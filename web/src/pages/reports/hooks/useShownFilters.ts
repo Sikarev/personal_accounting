@@ -2,9 +2,6 @@ import { useState } from 'react'
 
 import type { ReportFilters } from '../model/reportFilters'
 
-// Общее для запросов вкладок отчётов: защита от «старые данные под новыми фильтрами»
-// и выбор запросов, из-за которых показывать нечего.
-
 type ReportQuery = {
   data?: unknown
   isPlaceholderData: boolean

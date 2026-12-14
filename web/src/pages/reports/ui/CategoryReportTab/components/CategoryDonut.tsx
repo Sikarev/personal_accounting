@@ -16,6 +16,7 @@ import classes from './CategoryDonut.module.css'
 
 /** Толщина кольца, px; диаметр — `layout.chartSize`. */
 const THICKNESS = 36
+
 const OTHER_KEY = 'other'
 
 /**

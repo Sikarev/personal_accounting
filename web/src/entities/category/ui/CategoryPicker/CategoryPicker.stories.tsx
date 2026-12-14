@@ -38,6 +38,7 @@ const basic = tree([
 
 // Архивные в выборе не показываются.
 basic.push(cat('Старое хобби', null, true))
+
 const byName = (list: Category[], name: string) => list.find((c) => c.name === name)!.id
 
 const frequentBasic = ['Продукты', 'Такси', 'Кафе и рестораны', 'Метро', 'Аптека', 'Молочное'].map(

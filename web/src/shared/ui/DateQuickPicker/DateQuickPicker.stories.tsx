@@ -45,12 +45,16 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
+
 export const Today: Story = {}
+
 export const Yesterday: Story = { args: { initialValue: '2026-11-22' } }
 
 /** Другой день этого года — «Пн, 16 ноября»; прошлого года — с годом. */
 export const OtherDay: Story = { args: { initialValue: '2026-11-16' } }
+
 export const LastYear: Story = { args: { initialValue: '2025-12-31' } }
+
 export const Disabled: Story = { args: { disabled: true } }
 
 /** Окно выбора: «Вчера» одним касанием. */

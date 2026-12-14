@@ -8,9 +8,9 @@ import {
   IconTrash,
 } from '@tabler/icons-react'
 
+import { groupActiveAccounts } from '@/entities/account/model/accounts'
 import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { groupActiveAccounts } from '@/shared/lib/accounts'
 import { icons } from '@/theme'
 import type { AccountActions } from '../../hooks/useAccountActions'
 import type { ActFromSheet } from '../../model/sheet'

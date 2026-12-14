@@ -1,8 +1,8 @@
 import { Button, Loader, type ButtonProps } from '@mantine/core'
 import type { ComponentPropsWithoutRef, MouseEvent, ReactNode, Ref } from 'react'
 
-import { useDelayedLoading } from '../../lib/useDelayedLoading'
-import { icons } from '../../../theme'
+import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
+import { icons } from '@/theme'
 
 export type PendingButtonProps = Omit<ButtonProps, 'loading'> &
   Omit<ComponentPropsWithoutRef<'button'>, keyof ButtonProps> & {

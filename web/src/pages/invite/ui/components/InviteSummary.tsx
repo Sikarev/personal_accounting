@@ -2,7 +2,7 @@ import { Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconUsersGroup } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
-import { dayOf } from '@/features/family/useDayOf'
+import { dayOf } from '@/entities/session/hooks/useDayOf'
 import type { InvitePreview } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { icons } from '@/theme'

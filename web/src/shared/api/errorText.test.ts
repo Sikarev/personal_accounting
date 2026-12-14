@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ru as t } from '../i18n/ru'
+import { ru as t } from '@/shared/i18n/ru'
 import { apiErrorText, fieldErrorTexts, tooManyRequestsText } from './errorText'
 import { ApiError, NetworkError, UNKNOWN_ERROR_CODE } from './http'
 

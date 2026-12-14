@@ -3,15 +3,16 @@ import { notifications } from '@mantine/notifications'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { minorUnitsOf } from '@/entities/account/model/accounts'
+import { accountMutationOptions, upsertAccount } from '@/entities/account/model/accountsCache'
+import { AccountBalance } from '@/entities/account/ui'
+import { undoTransaction } from '@/features/transactions/model/transactionToasts'
 import { useAdjustAccountBalance, type Account, type Currency } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { minorUnitsOf } from '@/shared/lib/accounts'
 import { parseMoneyInput } from '@/shared/lib/moneyInput'
 import { submitErrorState } from '@/shared/lib/submitErrorState'
 import { useFormState } from '@/shared/lib/useFormState'
-import { AccountBalance, Money, notifyWithUndo, SubmitForm } from '@/shared/ui'
-import { accountMutationOptions, upsertAccount } from '@/features/accounts/accountsCache'
-import { undoTransaction } from '@/features/transactions/transactionToasts'
+import { Money, notifyWithUndo, SubmitForm } from '@/shared/ui'
 
 /**
  * Корректировка остатка: пользователь вводит, сколько денег на счёте на самом деле,

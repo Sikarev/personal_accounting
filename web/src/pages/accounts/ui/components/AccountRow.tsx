@@ -1,8 +1,9 @@
 import { Text, UnstyledButton } from '@mantine/core'
 
+import { AccountBalance, AccountMark } from '@/entities/account/ui'
 import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { AccountBalance, AccountMark, Money } from '@/shared/ui'
+import { Money } from '@/shared/ui'
 import classes from './AccountRow.module.css'
 
 /** Строка счёта; ставится внутрь карточки `listCard` — по её ширине перестраивается. */

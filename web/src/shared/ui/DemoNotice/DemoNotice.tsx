@@ -1,8 +1,8 @@
 import { Alert } from '@mantine/core'
 import { IconInfoCircle } from '@tabler/icons-react'
 
-import { useT } from '../../i18n'
-import { icons } from '../../../theme'
+import { useT } from '@/shared/i18n'
+import { icons } from '@/theme'
 
 /**
  * Предупреждение закрытого показа: данные вымышленные, стенд могут очистить.

@@ -1,4 +1,4 @@
-import { LOCALE } from '../i18n'
+import { LOCALE } from '@/shared/i18n'
 
 /**
  * Приводит строку к виду для поиска (ux.md, «Быстрый ввод»: без учёта регистра и «ё/е»):

@@ -2,18 +2,12 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
-import { handleUnauthorized } from '../features/auth/unauthorized'
-import { createQueryClient } from '../shared/api'
+import { handleUnauthorized } from '@/features/auth/model/unauthorized'
+import { createQueryClient } from '@/shared/api'
+import { ThemeColorMeta } from './components/ThemeColorMeta'
 import { AppUpdatePrompt } from './layout/AppUpdatePrompt'
 import { NetworkBanner } from './layout/NetworkBanner'
-import { useThemeColorMeta } from './themeColor'
 import { ThemeProviders } from './ThemeProviders'
-
-/** Цвет строки состояния по выбранной теме (только приложение: в Storybook меток нет). */
-function ThemeColorMeta() {
-  useThemeColorMeta()
-  return null
-}
 
 /**
  * Все провайдеры приложения. Роутер — снаружи (main.tsx), чтобы тесты могли подставить свой;

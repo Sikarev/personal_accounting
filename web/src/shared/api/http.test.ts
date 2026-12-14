@@ -11,6 +11,7 @@ import {
 import { shouldRetry } from './queryClient'
 
 const fetchMock = vi.fn<typeof fetch>()
+
 vi.stubGlobal('fetch', fetchMock)
 
 afterEach(() => {

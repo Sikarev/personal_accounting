@@ -61,6 +61,7 @@ const meta = {
 } satisfies Meta<typeof SheetDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Панель открыта, внутри — пустое состояние (как заглушка быстрого ввода). */

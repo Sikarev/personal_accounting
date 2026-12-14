@@ -1,5 +1,5 @@
-import { useOnline } from '../../shared/lib/network'
-import { OfflineBanner } from '../../shared/ui'
+import { useOnline } from '@/shared/lib/network'
+import { OfflineBanner } from '@/shared/ui'
 import classes from './NetworkBanner.module.css'
 
 /**

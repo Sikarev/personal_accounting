@@ -1,10 +1,10 @@
 import { Button, Stack } from '@mantine/core'
 import { Link } from 'react-router'
 
-import { inviteAuthSearch, paths } from '@/app/navigation'
-import { timezoneOf } from '@/features/auth/session'
+import { timezoneOf } from '@/entities/session/hooks/useTimezone'
 import type { InvitePreview } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import { inviteAuthSearch, paths } from '@/shared/navigation/paths'
 import { InviteSummary } from './InviteSummary'
 
 /** Приглашение для гостя: зарегистрироваться сразу в семью или войти и вернуться сюда. */

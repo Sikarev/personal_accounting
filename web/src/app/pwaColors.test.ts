@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from '@mantine/core'
 import { describe, expect, it } from 'vitest'
 
-import { theme } from '../theme'
+import { theme } from '@/theme'
 import { pwaColors } from './pwaColors'
 
 /** `#fff` → `#ffffff`: Mantine хранит белый коротко. */

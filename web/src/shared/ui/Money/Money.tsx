@@ -1,8 +1,8 @@
 import { Text, type TextProps } from '@mantine/core'
 import type { ReactNode } from 'react'
 
-import { formatMoneyParts, moneyTone, type MoneyVariant } from '../../lib/money'
-import { semanticColors } from '../../../theme'
+import { formatMoneyParts, moneyTone, type MoneyVariant } from '@/shared/lib/money'
+import { semanticColors } from '@/theme'
 import classes from './Money.module.css'
 
 export type { MoneyVariant }

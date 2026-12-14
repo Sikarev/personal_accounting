@@ -31,6 +31,7 @@ const meta = {
 } satisfies Meta<typeof AuthLayout>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Форма в карточке по центру экрана (desktop). */

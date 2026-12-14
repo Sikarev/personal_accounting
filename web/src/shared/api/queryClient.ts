@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 
-import { syncQueryOnlineManager } from '../lib/network'
+import { syncQueryOnlineManager } from '@/shared/lib/network'
 import { ApiError, NetworkError } from './http'
 
 /**

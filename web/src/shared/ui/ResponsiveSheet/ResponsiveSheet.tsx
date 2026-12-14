@@ -1,13 +1,14 @@
 import { Drawer, Modal } from '@mantine/core'
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
-import { useInRouterContext, useLocation, useNavigate, useNavigationType } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { useInRouterContext } from 'react-router'
 
-import { useT } from '../../i18n'
-import { useCloseOnBack } from '../../lib/useCloseOnBack'
-import { useMobileLayout } from '../../lib/useMobileLayout'
-import { icons } from '../../../theme'
-import classes from './ResponsiveSheet.module.css'
+import { useT } from '@/shared/i18n'
+import { useCloseOnBack } from '@/shared/lib/useCloseOnBack'
+import { useMobileLayout } from '@/shared/lib/useMobileLayout'
+import { icons } from '@/theme'
+import { RouterSync } from './components/RouterSync'
 import { useToastsBelowSheetHeader } from './toastOffset'
+import classes from './ResponsiveSheet.module.css'
 
 export type ResponsiveSheetProps = {
   opened: boolean
@@ -146,34 +147,4 @@ export function ResponsiveSheet({
       </Modal>
     </>
   )
-}
-
-/**
- * Связь окна с React Router (`useCloseOnBack`): замена адреса изнутри открытого окна
- * (`replace: true` — фильтры, вкладки) стирает метку окна в `history.state` — возвращаем её;
- * переход с заменой адреса для закрытия окна — через роутер, чтобы он увидел новый адрес.
- */
-function RouterSync({
-  onReplace,
-  replaceUrlRef,
-}: {
-  onReplace: () => void
-  replaceUrlRef: RefObject<((url: string) => void) | null>
-}) {
-  const location = useLocation()
-  const navigationType = useNavigationType()
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    replaceUrlRef.current = (url) => {
-      const { pathname, search, hash } = new URL(url)
-      void navigate(pathname + search + hash, { replace: true })
-    }
-  }, [navigate, replaceUrlRef])
-
-  useEffect(() => {
-    if (navigationType === 'REPLACE') onReplace()
-  }, [location, navigationType, onReplace])
-
-  return null
 }

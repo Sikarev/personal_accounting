@@ -1,5 +1,5 @@
+import { archivedAccounts, groupActiveAccounts } from '@/entities/account/model/accounts'
 import type { Account } from '@/shared/api'
-import { archivedAccounts, groupActiveAccounts } from '@/shared/lib/accounts'
 
 /** Атрибуты, по которым экран находит, куда поставить фокус после архива и удаления. */
 const FOCUS = {

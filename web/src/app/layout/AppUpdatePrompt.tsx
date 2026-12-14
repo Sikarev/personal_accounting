@@ -3,8 +3,8 @@ import { notifications } from '@mantine/notifications'
 import { useEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
-import { useT } from '../../shared/i18n'
-import { isOnline } from '../../shared/lib/network'
+import { useT } from '@/shared/i18n'
+import { isOnline } from '@/shared/lib/network'
 
 /** Как часто открытая вкладка спрашивает сервер о новой версии. */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000

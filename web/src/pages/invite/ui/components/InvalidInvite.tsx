@@ -2,8 +2,8 @@ import { Button } from '@mantine/core'
 import { IconLinkOff } from '@tabler/icons-react'
 import { Link } from 'react-router'
 
-import { paths } from '@/app/navigation'
 import { useT } from '@/shared/i18n'
+import { paths } from '@/shared/navigation/paths'
 import { EmptyState } from '@/shared/ui'
 
 /** Приглашение недействительно: использовано, отозвано, истекло или ссылка неполная. */

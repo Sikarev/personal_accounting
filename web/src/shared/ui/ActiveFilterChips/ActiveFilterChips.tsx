@@ -2,8 +2,8 @@ import { Button } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 
-import { icons } from '../../../theme'
-import { useT } from '../../i18n'
+import { useT } from '@/shared/i18n'
+import { icons } from '@/theme'
 import classes from './ActiveFilterChips.module.css'
 
 /** Активный фильтр: подпись и что сбросить, чтобы его убрать (`without` — патч фильтров). */

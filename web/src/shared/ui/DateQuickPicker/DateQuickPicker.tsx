@@ -3,10 +3,10 @@ import { useDisclosure } from '@mantine/hooks'
 import { IconCalendar, IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 
-import { useT } from '../../i18n'
-import { formatOpDate, isCalendarDate, shiftDate } from '../../lib/date'
+import { useT } from '@/shared/i18n'
+import { formatOpDate, isCalendarDate, shiftDate } from '@/shared/lib/date'
+import { icons } from '@/theme'
 import { ResponsiveSheet } from '../ResponsiveSheet/ResponsiveSheet'
-import { icons } from '../../../theme'
 import classes from './DateQuickPicker.module.css'
 
 export type DateQuickPickerProps = {

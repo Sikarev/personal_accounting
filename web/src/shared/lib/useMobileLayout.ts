@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 
-import { theme } from '../../theme'
+import { theme } from '@/theme'
 
 const sm = theme.breakpoints?.sm ?? DEFAULT_THEME.breakpoints.sm
 

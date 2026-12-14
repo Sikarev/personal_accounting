@@ -1,4 +1,4 @@
-import { messages, type Messages } from '../i18n'
+import { messages, type Messages } from '@/shared/i18n'
 
 /** Предел суммы из контракта (`MoneyAmount`): ±10^15 минимальных единиц. */
 export const MAX_MONEY_AMOUNT = 1_000_000_000_000_000
@@ -14,6 +14,7 @@ export type ParseMoneyResult =
 // другого места приложения тоже разберётся — кроме знака валюты. Общие с разбором
 // выражений в поле суммы (amountExpression.ts).
 export const SPACES = /[\s   ]/g
+
 // Знак минус: дефис с клавиатуры или настоящий «−» (U+2212), который показывает Money.
 const NUMBER = /^([-−])?(\d*)(?:[.,](\d*))?$/
 

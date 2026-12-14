@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, userEvent, within } from 'storybook/test'
 
-import { icons } from '../../../theme'
+import { icons } from '@/theme'
 import { BusyButton } from './BusyButton'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -49,6 +49,7 @@ const meta = {
 } satisfies Meta<typeof Demo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Быстрый ответ: индикатор не мигает. */

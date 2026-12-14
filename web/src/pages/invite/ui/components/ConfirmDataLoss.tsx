@@ -1,8 +1,8 @@
 import { Button, Stack, Text } from '@mantine/core'
 import { IconDownload } from '@tabler/icons-react'
 
-import { DownloadButtonIcon } from '@/features/export/DownloadButtonIcon'
-import { useDownload } from '@/features/export/useDownload'
+import { useDownload } from '@/features/export/hooks/useDownload'
+import { DownloadButtonIcon } from '@/features/export/ui/DownloadButtonIcon'
 import { getExportAllUrl } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { BusyButton } from '@/shared/ui'

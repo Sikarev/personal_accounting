@@ -4,6 +4,7 @@ import { downloadFile, fetchFile, fileNameFromDisposition } from './download'
 import { ApiError, NetworkError } from './http'
 
 const fetchMock = vi.fn<typeof fetch>()
+
 vi.stubGlobal('fetch', fetchMock)
 
 afterEach(() => {

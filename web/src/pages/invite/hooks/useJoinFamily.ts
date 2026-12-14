@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { useSwitchFamily } from '@/features/family/useSwitchFamily'
+import { useSwitchFamily } from '@/features/family/hooks/useSwitchFamily'
 import { ApiError, apiErrorText, useAcceptInvite } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { forgetLinkToken } from '@/shared/lib/linkToken'

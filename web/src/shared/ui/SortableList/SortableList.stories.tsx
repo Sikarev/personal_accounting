@@ -60,6 +60,7 @@ const meta = {
 } satisfies Meta<typeof SortableDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Несколько элементов. */

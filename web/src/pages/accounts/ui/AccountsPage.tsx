@@ -1,9 +1,9 @@
 import { Button, Paper } from '@mantine/core'
 import { IconAlertCircle, IconPlus } from '@tabler/icons-react'
 
+import { groupActiveAccounts } from '@/entities/account/model/accounts'
 import { apiErrorText, useListAccounts, useListCurrencies, type Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { groupActiveAccounts } from '@/shared/lib/accounts'
 import { useDelayedLoading } from '@/shared/lib/useDelayedLoading'
 import { EmptyState, PageHeader, PendingButton, ResponsiveSheet } from '@/shared/ui'
 import { icons } from '@/theme'

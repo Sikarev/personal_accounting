@@ -1,6 +1,6 @@
 import { PasswordInput, type PasswordInputProps } from '@mantine/core'
 
-import { useT } from '../../i18n'
+import { useT } from '@/shared/i18n'
 import classes from './PasswordField.module.css'
 
 export type PasswordFieldProps = Omit<PasswordInputProps, 'autoComplete'> & {

@@ -2,6 +2,14 @@ import { Button, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useQueryClient } from '@tanstack/react-query'
 
+import { groupActiveAccounts } from '@/entities/account/model/accounts'
+import {
+  accountMutationOptions,
+  cancelAccountsFetch,
+  patchAccounts,
+  readAccounts,
+  upsertAccount,
+} from '@/entities/account/model/accountsCache'
 import {
   apiErrorText,
   ApiError,
@@ -13,15 +21,7 @@ import {
   type Account,
 } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { groupActiveAccounts } from '@/shared/lib/accounts'
 import { notifyWithUndo } from '@/shared/ui'
-import {
-  accountMutationOptions,
-  cancelAccountsFetch,
-  patchAccounts,
-  readAccounts,
-  upsertAccount,
-} from '@/features/accounts/accountsCache'
 
 /**
  * Действия со счетами, которые выполняются сразу, без подтверждения (ux.md, принцип 4):

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ApiError, NetworkError } from '../api'
-import { ru as t } from '../i18n/ru'
+import { ApiError, NetworkError } from '@/shared/api'
+import { ru as t } from '@/shared/i18n/ru'
 import { submitErrorState } from './submitErrorState'
 
 const validation = (errors: { field: string; code: string }[]) =>

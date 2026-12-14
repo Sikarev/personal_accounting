@@ -2,7 +2,7 @@ import { Box, Text } from '@mantine/core'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 
-import { PERIOD_PRESETS, type Period } from '../../lib/transactionFilters'
+import { PERIOD_PRESETS, type Period } from '@/shared/lib/period'
 import { PeriodField, type PeriodFieldProps } from './PeriodField'
 
 const TODAY = '2026-11-24'
@@ -41,6 +41,7 @@ const meta = {
 } satisfies Meta<typeof PeriodDemo>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Лента: «Всё время» по умолчанию, границы необязательны. */

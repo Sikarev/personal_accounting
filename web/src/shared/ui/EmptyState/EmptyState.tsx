@@ -2,7 +2,7 @@ import { Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import type { Icon } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 
-import { icons } from '../../../theme'
+import { icons } from '@/theme'
 import classes from './EmptyState.module.css'
 
 export type EmptyStateProps = {

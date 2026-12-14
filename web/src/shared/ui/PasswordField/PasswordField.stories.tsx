@@ -21,6 +21,7 @@ const meta = {
 } satisfies Meta<typeof PasswordField>
 
 export default meta
+
 type Story = StoryObj<typeof meta>
 
 /** Пароль скрыт — состояние по умолчанию. */

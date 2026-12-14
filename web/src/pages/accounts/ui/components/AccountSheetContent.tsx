@@ -1,4 +1,4 @@
-import { AccountForm } from '@/features/accounts/AccountForm'
+import { AccountForm } from '@/features/accounts/ui/AccountForm'
 import type { Account, Currency } from '@/shared/api'
 import type { AccountActions } from '../../hooks/useAccountActions'
 import type { ActFromSheet, Sheet } from '../../model/sheet'

@@ -2,10 +2,15 @@ import { Paper, Text } from '@mantine/core'
 import { IconWallet } from '@tabler/icons-react'
 import { useId, type ReactNode } from 'react'
 
+import {
+  archivedAccounts,
+  balanceSummary,
+  groupActiveAccounts,
+} from '@/entities/account/model/accounts'
+import { BalanceTotals } from '@/entities/account/ui'
 import type { Account } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { archivedAccounts, balanceSummary, groupActiveAccounts } from '@/shared/lib/accounts'
-import { BalanceTotals, EmptyState } from '@/shared/ui'
+import { EmptyState } from '@/shared/ui'
 import { AccountGroup } from './AccountGroup'
 import { ArchiveBlock } from './ArchiveBlock'
 import layout from '../accounts.module.css'

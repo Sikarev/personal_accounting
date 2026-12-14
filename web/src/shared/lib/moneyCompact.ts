@@ -1,4 +1,4 @@
-import { LOCALE } from '../i18n'
+import { LOCALE } from '@/shared/i18n'
 import { getMinorUnits, MINUS } from './money'
 
 // Отдельно от money.ts: нужен только графикам отчётов и попадает в их ленивый чанк,

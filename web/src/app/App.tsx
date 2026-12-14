@@ -1,20 +1,22 @@
 import { lazy } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Route, Routes } from 'react-router'
 
-import { RedirectIfAuthenticated, RequireAuth } from '../features/auth/RouteGuards'
-import { AuthPage } from '../pages/auth/AuthPage'
-import { ConfirmEmailPage } from '../pages/auth/ConfirmEmailPage'
-import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
-import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
-import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage'
-import { HomePage } from '../pages/home/HomePage'
-import { LegalPage } from '../pages/LegalPage'
-import { MorePage } from '../pages/MorePage'
-import { NotFoundPage } from '../pages/NotFoundPage'
-import { SettingsPage } from '../pages/settings/SettingsPage'
+import { RedirectIfAuthenticated } from '@/features/auth/ui/RedirectIfAuthenticated'
+import { RequireAuth } from '@/features/auth/ui/RequireAuth'
+import { AuthPage } from '@/pages/auth/ui/AuthPage'
+import { ConfirmEmailPage } from '@/pages/auth/ui/ConfirmEmailPage'
+import { ForgotPasswordPage } from '@/pages/auth/ui/ForgotPasswordPage'
+import { ResetPasswordPage } from '@/pages/auth/ui/ResetPasswordPage'
+import { VerifyEmailPage } from '@/pages/auth/ui/VerifyEmailPage'
+import { HomePage } from '@/pages/home/ui/HomePage'
+import { LegalPage } from '@/pages/legal/ui/LegalPage'
+import { MorePage } from '@/pages/more/ui/MorePage'
+import { NotFoundPage } from '@/pages/not-found/ui/NotFoundPage'
+import { SettingsPage } from '@/pages/settings/ui/SettingsPage'
+import { paths } from '@/shared/navigation/paths'
+import { ReportsRedirect } from './components/ReportsRedirect'
 import { AppLayout } from './layout/AppLayout'
 import { RouteBoundary } from './layout/RouteBoundary'
-import { paths } from './navigation'
 
 // Лёгкие экраны грузятся вместе с оболочкой. Тяжёлые — отдельным чанком по маршруту
 // (React.lazy), чтобы не тратить бюджет JS первой загрузки (ux.md, раздел 8):
@@ -26,36 +28,39 @@ import { paths } from './navigation'
 const AccountsPage = lazy(() =>
   import('@/pages/accounts/ui/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
+
 const CategoriesPage = lazy(() =>
-  import('../pages/settings/CategoriesPage').then((m) => ({ default: m.CategoriesPage })),
+  import('@/pages/settings/categories/ui/CategoriesPage').then((m) => ({
+    default: m.CategoriesPage,
+  })),
 )
+
 const DataPage = lazy(() =>
-  import('../pages/settings/DataPage').then((m) => ({ default: m.DataPage })),
+  import('@/pages/settings/data/ui/DataPage').then((m) => ({ default: m.DataPage })),
 )
+
 // Экран приглашения открывают редко и по ссылке — отдельным чанком, хоть он и публичный.
 const InvitePage = lazy(() =>
   import('@/pages/invite/ui/InvitePage').then((m) => ({ default: m.InvitePage })),
 )
+
 const FamilyPage = lazy(() =>
-  import('../pages/settings/FamilyPage').then((m) => ({ default: m.FamilyPage })),
+  import('@/pages/settings/family/ui/FamilyPage').then((m) => ({ default: m.FamilyPage })),
 )
+
 const ProfilePage = lazy(() =>
-  import('../pages/settings/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+  import('@/pages/settings/profile/ui/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
+
 const TransactionsPage = lazy(() =>
-  import('../pages/transactions/TransactionsPage').then((m) => ({
+  import('@/pages/transactions/ui/TransactionsPage').then((m) => ({
     default: m.TransactionsPage,
   })),
 )
-const ReportsPage = lazy(() =>
-  import('../pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
-)
 
-/** `/reports` — на первую вкладку; фильтры из адреса сохраняются. */
-function ReportsRedirect() {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: paths.reportsCategories, search }} replace />
-}
+const ReportsPage = lazy(() =>
+  import('@/pages/reports/ui/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+)
 
 // Публичные страницы (вход, восстановление пароля, документы) — вне оболочки.
 // Их список для обработки 401 — `isPublicPath` в navigation.ts; новый публичный маршрут

@@ -1,14 +1,14 @@
 import { Select, type SelectProps } from '@mantine/core'
 import { useMemo, useState } from 'react'
 
-import { useT } from '../../i18n'
+import { useT } from '@/shared/i18n'
 import {
   allTimezoneOptions,
   filterTimezones,
   findTimezoneOption,
   timezoneLabel,
   timezoneOptions,
-} from '../../lib/timezones'
+} from '@/shared/lib/timezones'
 
 export type TimezoneSelectProps = Omit<
   SelectProps,

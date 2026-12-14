@@ -24,7 +24,7 @@ import { paths } from './navigation'
 // часовых поясов, «Семья» — участники и приглашения. Загрузку и ошибку загрузки чанка
 // обрабатывает RouteBoundary — для всех ленивых экранов сразу, свой Suspense не нужен.
 const AccountsPage = lazy(() =>
-  import('../pages/accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })),
+  import('@/pages/accounts/ui/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
 const CategoriesPage = lazy(() =>
   import('../pages/settings/CategoriesPage').then((m) => ({ default: m.CategoriesPage })),

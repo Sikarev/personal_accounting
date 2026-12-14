@@ -1,0 +1,14 @@
+/* Действия со счётом под формой: в ряд, переносятся на узком экране. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-sm);
+  padding-top: var(--mantine-spacing-md);
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+/* «Выше» / «Ниже» — пара кнопок, переносится вместе. */
+.order {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+}

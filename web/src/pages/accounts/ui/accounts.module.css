@@ -1,0 +1,29 @@
+/* Общая раскладка блоков экрана «Счета»; стили одного компонента — в его модуле. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* Строки списка доходят до скруглённых краёв карточки — обрезаем по радиусу.
+   Карточка — контейнер `account-list`: строки (AccountRow, ArchiveBlock) перестраиваются
+   по её ширине. */
+.listCard {
+  overflow: hidden;
+  container: account-list / inline-size;
+}
+
+/* Узкая карточка — порог и обоснование в AccountRow.module.css. Ручка перетаскивания
+   (88 px при шрифте 200 %) съела бы место у названия. Порядок остаётся доступен через
+   «Выше» / «Ниже» в окне счёта. */
+@container account-list (max-width: 20em) {
+  .listCard [data-sortable-handle] {
+    display: none;
+  }
+}

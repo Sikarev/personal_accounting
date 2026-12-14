@@ -11,17 +11,17 @@ import {
   useReorderAccounts,
   useUnarchiveAccount,
   type Account,
-} from '../../shared/api'
-import { useT } from '../../shared/i18n'
-import { groupActiveAccounts } from '../../shared/lib/accounts'
-import { notifyWithUndo } from '../../shared/ui'
+} from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { groupActiveAccounts } from '@/shared/lib/accounts'
+import { notifyWithUndo } from '@/shared/ui'
 import {
   accountMutationOptions,
   cancelAccountsFetch,
   patchAccounts,
   readAccounts,
   upsertAccount,
-} from '../../features/accounts/accountsCache'
+} from '@/features/accounts/accountsCache'
 
 /**
  * Действия со счетами, которые выполняются сразу, без подтверждения (ux.md, принцип 4):
@@ -239,3 +239,5 @@ export function useAccountActions() {
 
   return { archive, unarchive, remove, reorder }
 }
+
+export type AccountActions = ReturnType<typeof useAccountActions>

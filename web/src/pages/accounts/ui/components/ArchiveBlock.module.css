@@ -1,0 +1,57 @@
+/* «Архив (N)» — заголовок-кнопка, раскрывающая список. */
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-height: var(--app-touch-target);
+  font: inherit;
+  color: var(--mantine-color-text);
+}
+
+.chevron {
+  color: var(--mantine-color-dimmed);
+
+  &[data-expanded] {
+    transform: rotate(180deg);
+  }
+}
+
+.plainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Узкая карточка (порог — как в AccountRow.module.css): «Вернуть» под строкой, иначе
+   название сжимается до пары букв. */
+@container account-list (max-width: 20em) {
+  .archivedItem {
+    flex-wrap: wrap;
+    padding-bottom: var(--mantine-spacing-xs);
+  }
+
+  .rowGrow {
+    flex-basis: 100%;
+  }
+}
+
+.rowGrow {
+  flex: 1;
+  min-width: 0;
+}
+
+.archivedItem {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  padding-inline-end: var(--mantine-spacing-sm);
+
+  & + & {
+    border-top: 1px solid var(--mantine-color-default-border);
+  }
+
+  /* Подсветка наведения — на всю строку, вместе с кнопкой «Вернуть». */
+  &:hover {
+    background-color: var(--mantine-color-default-hover);
+  }
+}
